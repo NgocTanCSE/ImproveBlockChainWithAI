@@ -26,7 +26,7 @@ jobs:
 
       - name: Sync to Hugging Face
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_TOKEN: ${{ secrets.FORBLOCKCHAINDETECT }}
         run: |
           pip install --upgrade huggingface_hub
           python -c "import os; from huggingface_hub import HfApi; api = HfApi(); api.upload_folder(repo_id='tancse2005/Detect-transferring-threat-by-AI-with-Blockchain', folder_path='.', repo_type='space', token=os.environ['HF_TOKEN'])"
