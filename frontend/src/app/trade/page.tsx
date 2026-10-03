@@ -377,7 +377,7 @@ export default function TradingConsole() {
         <BrutalistPanel label="[ LỊCH SỬ GIAO DỊCH // LIVE LEDGER ]" className="p-3">
           <div className="flex items-center justify-between mb-2">
             <p className="text-[0.65rem] uppercase tracking-wider text-text-muted">
-              {from ? formatAddress(from) : "--"} · giao dịch gần nhất
+              {fromAddr ? formatAddress(fromAddr) : "--"} · giao dịch gần nhất
             </p>
             <Button variant="ghost" size="sm" onClick={refreshHistory}>
               <RefreshCw className="h-3 w-3" />
@@ -401,7 +401,7 @@ export default function TradingConsole() {
                   {history.map((tx) => (
                     <tr key={tx.tx_hash} className="border-b border-border-weak">
                       <td className="text-xs text-text-secondary">
-                        {new Date(tx.timestamp).toLocaleTimeString()}
+                        {tx.timestamp ? new Date(tx.timestamp).toLocaleTimeString() : "--"}
                       </td>
                       <td>
                         <Badge

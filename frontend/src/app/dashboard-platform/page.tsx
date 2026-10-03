@@ -276,9 +276,9 @@ export default function AdminPlatform() {
               <tbody>
                 {alerts.length === 0 ? (
                   <tr><td colSpan={5} className="py-6 text-center text-text-secondary">Không có cảnh báo.</td></tr>
-                ) : alerts.map((a) => (
-                  <tr key={(a as any).alert_id || a.id} className="border-b border-border-weak font-mono text-xs">
-                    <td className="text-text-muted">{formatDate(new Date((a as any).detected_at || (a as any).created_at))}</td>
+                ) : alerts.map((a, idx) => (
+                  <tr key={a.alert_id || idx} className="border-b border-border-weak font-mono text-xs">
+                    <td className="text-text-muted">{formatDate(new Date(a.detected_at || (a as any).created_at))}</td>
                     <td className="text-accent-green">{formatAddress((a as any).wallet_address)}</td>
                     <td className="text-text-secondary">{(a as any).alert_type}</td>
                     <td>

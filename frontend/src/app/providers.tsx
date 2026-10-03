@@ -39,7 +39,7 @@ function TopNav() {
               {n.label}
             </Link>
           );
-        });
+        })}
         <span className="ml-auto text-[0.6rem] text-text-muted">
           [ BRUTALIST-CRT // DIRECT URLs OK ]
         </span>

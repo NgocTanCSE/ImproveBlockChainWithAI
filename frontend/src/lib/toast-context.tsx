@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
-type ToastTone = "success" | "error" | "info";
+type ToastTone = "success" | "error" | "info" | "warning";
 
 type ToastItem = {
   id: number;
@@ -42,7 +42,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-100"
                 : item.tone === "error"
                   ? "border-red-500/40 bg-red-500/15 text-red-100"
-                  : "border-border-weak bg-bg-elevated/15 text-text-primary",
+                  : item.tone === "warning"
+                    ? "border-amber-500/40 bg-amber-500/15 text-amber-100"
+                    : "border-border-weak bg-bg-elevated/15 text-text-primary",
             ].join(" ")}
           >
             {item.message}
