@@ -749,3 +749,140 @@ export async function fetchOrganizations(): Promise<{ count: number; items: Orga
   return data;
 }
 
+
+// ============================================================
+// Trading console + Stress-test + Platform endpoints
+// ============================================================
+export interface Account {
+  address: string;
+  label: string | null;
+  entity_type: string;
+  account_status: string;
+  risk_score: number;
+  balance_eth: number;
+  total_transactions: number;
+}
+
+export interface DemoTransferResult {
+  status: "success" | "warning" | "blocked";
+  tx_hash?: string;
+  risk_score: number;
+  risk_level: string;
+  risk_categories?: Record<string, unknown>;
+  allowed: boolean;
+  message: string;
+  sender_balance_eth: number;
+  sender_balance_wei?: string;
+  receiver_risk_score?: number;
+  receiver_risk_level?: string;
+}
+
+export interface StressCommand {
+  action: "start" | "stop";
+  rate?: number;        // transactions per second
+  case_mix?: "mixed" | "threats" | "normal";
+  duration?: number;    // seconds, 0 = run until stopped
+  seed?: string;
+}
+
+export interface StressStatus {
+  running: boolean;
+  rate: number;
+  case_mix: string;
+  injected: number;
+  detected: number;
+  blocked: number;
+  accuracy: number;
+  true_positives: number;
+  false_positives: number;
+  uptime_s: number;
+}
+
+export interface StressEvent {
+  tx_hash: string;
+  from: string;
+  to: string;
+  value_eth: number;
+  case_type: string;
+  case_label: string;
+  is_threat: boolean;
+  risk_score: number;
+  risk_level: string;
+  risk_categories: Record<string, unknown>;
+  detected: boolean;
+  is_tp: boolean;
+  is_fp: boolean;
+  blocked: boolean;
+  timestamp: string;
+  error?: string;
+}
+
+/** 20 seed accounts (no auth required). */
+export async function fetchAccounts(limit = 20): Promise<Account[]> {
+  const res = await authFetch(`${API_BASE}/accounts?limit=${limit}`);
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? data : data.accounts || [];
+}
+
+/** Real transfer — hits BE /send (persist + AI risk + DB ledger). No-auth mode. */
+export async function sendTransfer(
+  sender: string,
+  receiver: string,
+  amount: number,
+  chain = "ethereum",
+  asset = "ETH",
+): Promise<DemoTransferResult> {
+  const res = await authFetch(`${API_BASE}/send`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sender, receiver, amount, chain, asset }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(extractErrorMessage(body, `Transfer failed (${res.status})`));
+  }
+  const payload = await res.json();
+  const data = unwrapApiResponse<DemoTransferResult>(payload);
+  // /send returns risk fields at top level (status/tx_hash/risk_*). Normalise.
+  return {
+    status: data.status === "success" ? "success" : /block/i.test(String(data.status)) ? "blocked" : "warning",
+    tx_hash: data.tx_hash,
+    risk_score: typeof data.receiver_risk_score === "number" ? data.receiver_risk_score : data.risk_score || 0,
+    risk_level: data.receiver_risk_level || data.risk_level || "LOW",
+    allowed: data.status === "success",
+    message: data.message || (data.status === "success" ? "Transfer completed" : "Transfer blocked"),
+    sender_balance_eth: data.sender_balance_eth ?? 0,
+  };
+}
+
+export async function controlStressTest(cmd: StressCommand): Promise<{ ok: boolean; running: boolean; message: string }> {
+  const res = await authFetch(`${API_BASE}/admin/stress`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(cmd),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(extractErrorMessage(body, `Stress control failed (${res.status})`));
+  }
+  return res.json();
+}
+
+export async function fetchStressStatus(): Promise<StressStatus> {
+  const res = await authFetch(`${API_BASE}/admin/stress/status`);
+  if (!res.ok) {
+    return {
+      running: false, rate: 0, case_mix: "mixed", injected: 0, detected: 0,
+      blocked: 0, accuracy: 0, true_positives: 0, false_positives: 0, uptime_s: 0,
+    };
+  }
+  return res.json();
+}
+
+export async function fetchStressEvents(limit = 50): Promise<StressEvent[]> {
+  const res = await authFetch(`${API_BASE}/admin/stress/events?limit=${limit}`);
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data.events || [];
+}

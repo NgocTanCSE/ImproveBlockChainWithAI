@@ -3361,3 +3361,12 @@ def revoke_api_key(org_id: str, admin: User = Depends(require_admin), database_s
         logger.exception(f"Failed to revoke API key: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
+# ============================================================
+# Stress-test orchestration routes (demo / evaluation harness)
+# Mounted here at the end so the router is registered after the
+# app factory. No circular import: stress_service does not import
+# from app.main.
+# ============================================================
+from app.services.stress_service import router as stress_router  # noqa: E402
+app.include_router(stress_router)
