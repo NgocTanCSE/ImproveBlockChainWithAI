@@ -49,13 +49,10 @@ ETHERSCAN_BASE_URL: str = "https://api.etherscan.io/v2/api"
 ETHERSCAN_CHAIN_ID: int = 1  # Ethereum Mainnet
 ETHERSCAN_REQUEST_TIMEOUT: int = 10
 
-# Alchemy Configuration
-ALCHEMY_API_KEY: str = os.getenv("ALCHEMY_API_KEY", "")
-ALCHEMY_ETH_RPC_URL: str = f"https://eth-mainnet.g.alchemy.com/v2/{ALCHEMY_API_KEY}"
-ALCHEMY_BSC_RPC_URL: str = f"https://bnb-mainnet.g.alchemy.com/v2/{ALCHEMY_API_KEY}"
-ALCHEMY_REQUEST_TIMEOUT: int = 15
-ALCHEMY_MAX_RETRIES: int = 3
-ALCHEMY_RETRY_DELAY: int = 2
+# --- Alchemy Configuration REMOVED (using DB-only transaction data) ---
+# Alchemy API key and RPC URLs no longer used — all blockchain data
+# comes from seeded DB transactions (see seed_demo_transactions.py).
+# If you need real-time chain data later, re-add Alchemy client.
 
 # Database Configuration
 DATABASE_URL: str = os.getenv(
@@ -65,7 +62,11 @@ DATABASE_URL: str = os.getenv(
 DATABASE_URL = _normalize_database_url(DATABASE_URL)
 
 # Model Paths
-MODEL_DIRECTORY: str = "app/services"
+# AI model artifacts co-locate with the AI modules inside the top-level `ai/`
+# package. ai_engine.py / train_model.py / retrain_from_feedback.py resolve
+# model_dir to the module's own directory (dirname(__file__)), so this is
+# intentionally empty and kept only for backward compatibility.
+MODEL_DIRECTORY: str = ""
 RISK_MODEL_FILENAME: str = "risk_model.pkl"
 SCALER_FILENAME: str = "scaler.pkl"
 FEATURES_FILENAME: str = "model_features.pkl"

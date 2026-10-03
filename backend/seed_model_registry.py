@@ -38,7 +38,7 @@ def _seed_model_registry(session: Session):
         id=uuid.UUID(_uuid_str()),
         model_name="risk_predictor",
         version="v1.0",
-        artifact_uri="/app/services/risk_model.pkl",
+        artifact_uri="/app/ai/risk_model.pkl",
         framework="pkl",
         is_active=True,
         promoted_at=datetime.now(timezone.utc),

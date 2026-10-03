@@ -32,10 +32,10 @@ export default function LogVolumeTrend({ logs }: { logs: any[] }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data}>
           <Tooltip 
-            contentStyle={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 8 }}
-            labelStyle={{ color: "#94a3b8", fontSize: 10 }}
+            contentStyle={{ background: "#1A1A1A", border: "2px solid #525262", color: "#EAEAEA" }}
+            labelStyle={{ color: "#525262", fontSize: 10 }}
           />
-          <Bar dataKey="count" fill="#2dd4bf" radius={[4, 4, 0, 0]} opacity={0.6} />
+          <Bar dataKey="count" fill="#A9A9B3" radius={[4, 4, 0, 0]} opacity={0.6} />
         </BarChart>
       </ResponsiveContainer>
     </div>

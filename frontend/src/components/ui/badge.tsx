@@ -4,32 +4,32 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-none border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-cyber-neon-cyan/20 text-cyber-neon-cyan border-cyber-neon-cyan/50",
+          "border-transparent bg-cyber-neon-cyan/15 text-cyber-neon-cyan border-cyber-neon-cyan/20",
         secondary:
-          "border-transparent bg-cyber-bg-elevated text-cyber-text-secondary border-cyber-border",
+          "border-transparent bg-bg-elevated text-text-secondary border-border-weak",
         destructive:
-          "border-transparent bg-cyber-neon-red/20 text-cyber-neon-red border-cyber-neon-red/50",
+          "border-transparent bg-cyber-neon-red/15 text-cyber-neon-red border-cyber-neon-red/20",
         success:
-          "border-transparent bg-cyber-neon-green/20 text-cyber-neon-green border-cyber-neon-green/50",
+          "border-transparent bg-cyber-neon-green/15 text-cyber-neon-green border-cyber-neon-green/20",
         warning:
-          "border-transparent bg-cyber-neon-orange/20 text-cyber-neon-orange border-cyber-neon-orange/50",
+          "border-transparent bg-cyber-neon-orange/15 text-cyber-neon-orange border-cyber-neon-orange/20",
         info:
-          "border-transparent bg-cyber-neon-blue/20 text-cyber-neon-blue border-cyber-neon-blue/50",
-        outline: "text-cyber-text-primary border-cyber-border",
+          "border-transparent bg-cyber-neon-blue/15 text-cyber-neon-blue border-cyber-neon-blue/20",
+        outline: "text-text-primary border-border-weak",
         // Risk level badges
         critical:
-          "border-transparent bg-cyber-neon-red/20 text-cyber-neon-red border-cyber-neon-red/50 animate-pulse",
+          "border-transparent bg-cyber-neon-red/15 text-cyber-neon-red border-cyber-neon-red/20 animate-pulse",
         high:
-          "border-transparent bg-cyber-neon-orange/20 text-cyber-neon-orange border-cyber-neon-orange/50",
+          "border-transparent bg-cyber-neon-orange/15 text-cyber-neon-orange border-cyber-neon-orange/20",
         medium:
-          "border-transparent bg-cyber-neon-yellow/20 text-cyber-neon-yellow border-cyber-neon-yellow/50",
+          "border-transparent bg-cyber-neon-yellow/15 text-cyber-neon-yellow border-cyber-neon-yellow/20",
         low:
-          "border-transparent bg-cyber-neon-green/20 text-cyber-neon-green border-cyber-neon-green/50",
+          "border-transparent bg-cyber-neon-green/15 text-cyber-neon-green border-cyber-neon-green/20",
       },
     },
     defaultVariants: {

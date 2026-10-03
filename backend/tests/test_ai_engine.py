@@ -3,7 +3,7 @@
 import pytest
 from unittest.mock import MagicMock, patch
 
-from app.services.ai_engine import MultiAgentDetectionEngine, MLRiskPredictor
+from ai.ai_engine import MultiAgentDetectionEngine, MLRiskPredictor
 
 
 def _sample_transactions(count: int = 10, base_address: str = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") -> list:

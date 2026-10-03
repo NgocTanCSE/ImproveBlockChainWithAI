@@ -79,10 +79,10 @@ export default function UserHistoryPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-white">
+          <h1 className="text-2xl font-semibold text-text-primary">
             Transaction History
           </h1>
-          <p className="text-slate-400 mt-1">
+          <p className="text-text-muted mt-1">
             View your transaction history and blocked transfers
           </p>
         </div>
@@ -92,13 +92,13 @@ export default function UserHistoryPage() {
           onClick={() => refetch()}
           disabled={isLoading}
         >
-          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "" : ""}`} />
           Refresh
         </Button>
       </div>
 
       {/* Wallet Search */}
-      <Card className="border-slate-700/50 bg-slate-800/30">
+      <Card className="border-border-weak bg-bg-elevated">
         <CardContent className="pt-4">
           <div className="flex gap-3">
             <Input
@@ -112,18 +112,18 @@ export default function UserHistoryPage() {
             </Button>
           </div>
           <div className="flex items-center justify-between mt-3">
-            <p className="text-xs text-slate-500">
-              Currently viewing: <span className="font-mono text-slate-400">{formatAddress(walletAddress)}</span>
+            <p className="text-xs text-text-primary">
+              Currently viewing: <span className="font-mono text-text-muted">{formatAddress(walletAddress)}</span>
             </p>
             {balanceLoading ? (
-              <div className="flex items-center gap-2 text-slate-400 text-sm">
-                <RefreshCw className="h-4 w-4 animate-spin" />
+              <div className="flex items-center gap-2 text-text-muted text-sm">
+                <RefreshCw className="h-4 w-4 " />
                 <span>Loading balance...</span>
               </div>
             ) : balance ? (
-              <div className="flex items-center gap-2 bg-slate-500/10 border border-slate-500/30 rounded-lg px-3 py-1.5">
-                <Wallet className="h-4 w-4 text-slate-400" />
-                <span className="text-sm font-semibold text-slate-100">
+              <div className="flex items-center gap-2 bg-bg-elevated border border-border-weak rounded-none px-3 py-1.5">
+                <Wallet className="h-4 w-4 text-text-muted" />
+                <span className="text-sm font-semibold text-text-primary">
                   {balance.balance_eth.toFixed(4)} ETH
                 </span>
               </div>
@@ -134,58 +134,58 @@ export default function UserHistoryPage() {
 
       {/* Summary Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="border-slate-700/50 bg-slate-800/30">
+        <Card className="border-border-weak bg-bg-elevated">
           <CardContent className="flex items-center gap-4 pt-6">
-            <div className="p-3 rounded-lg bg-slate-500/10 border border-slate-500/20">
-              <CheckCircle2 className="h-5 w-5 text-slate-400" />
+            <div className="p-3 rounded-none bg-bg-elevated border border-border-weak">
+              <CheckCircle2 className="h-5 w-5 text-text-muted" />
             </div>
             <div>
-              <p className="text-2xl font-semibold text-white">
+              <p className="text-2xl font-semibold text-text-primary">
                 {history?.summary?.total_transactions || 0}
               </p>
-              <p className="text-sm text-slate-400">Total Transactions</p>
+              <p className="text-sm text-text-muted">Total Transactions</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-700/50 bg-slate-800/30">
+        <Card className="border-border-weak bg-bg-elevated">
           <CardContent className="flex items-center gap-4 pt-6">
-            <div className="p-3 rounded-lg bg-slate-500/10 border border-slate-500/20">
-              <Ban className="h-5 w-5 text-slate-400" />
+            <div className="p-3 rounded-none bg-bg-elevated border border-border-weak">
+              <Ban className="h-5 w-5 text-text-muted" />
             </div>
             <div>
-              <p className="text-2xl font-semibold text-white">
+              <p className="text-2xl font-semibold text-text-primary">
                 {history?.summary?.total_blocked || 0}
               </p>
-              <p className="text-sm text-slate-400">Blocked Transfers</p>
+              <p className="text-sm text-text-muted">Blocked Transfers</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-700/50 bg-slate-800/30">
+        <Card className="border-border-weak bg-bg-elevated">
           <CardContent className="flex items-center gap-4 pt-6">
-            <div className="p-3 rounded-lg bg-slate-500/10 border border-slate-500/20">
-              <AlertTriangle className="h-5 w-5 text-slate-400" />
+            <div className="p-3 rounded-none bg-bg-elevated border border-border-weak">
+              <AlertTriangle className="h-5 w-5 text-text-muted" />
             </div>
             <div>
-              <p className="text-2xl font-semibold text-white">
+              <p className="text-2xl font-semibold text-text-primary">
                 {history?.summary?.total_warnings || 0}
               </p>
-              <p className="text-sm text-slate-400">Warnings Received</p>
+              <p className="text-sm text-text-muted">Warnings Received</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-700/50 bg-slate-800/30">
+        <Card className="border-border-weak bg-bg-elevated">
           <CardContent className="flex items-center gap-4 pt-6">
-            <div className="p-3 rounded-lg bg-slate-500/10 border border-slate-500/20">
-              <Shield className="h-5 w-5 text-slate-400" />
+            <div className="p-3 rounded-none bg-bg-elevated border border-border-weak">
+              <Shield className="h-5 w-5 text-text-muted" />
             </div>
             <div>
-              <p className="text-2xl font-semibold text-white">
+              <p className="text-2xl font-semibold text-text-primary">
                 {3 - (history?.summary?.warning_count || 0)}/3
               </p>
-              <p className="text-sm text-slate-400">Warnings Left</p>
+              <p className="text-sm text-text-muted">Warnings Left</p>
             </div>
           </CardContent>
         </Card>
@@ -193,16 +193,16 @@ export default function UserHistoryPage() {
 
       {/* Tabs for different history views */}
       <Tabs defaultValue="transactions" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 bg-slate-800/50">
-          <TabsTrigger value="transactions" className="data-[state=active]:bg-slate-700">
+        <TabsList className="grid w-full grid-cols-3 bg-bg-elevated">
+          <TabsTrigger value="transactions" className="data-[state=active]:bg-bg-elevated">
             <CheckCircle2 className="h-4 w-4 mr-2" />
             Transactions
           </TabsTrigger>
-          <TabsTrigger value="blocked" className="data-[state=active]:bg-slate-700">
+          <TabsTrigger value="blocked" className="data-[state=active]:bg-bg-elevated">
             <Ban className="h-4 w-4 mr-2" />
             Blocked
           </TabsTrigger>
-          <TabsTrigger value="warnings" className="data-[state=active]:bg-slate-700">
+          <TabsTrigger value="warnings" className="data-[state=active]:bg-bg-elevated">
             <AlertTriangle className="h-4 w-4 mr-2" />
             Warnings
           </TabsTrigger>
@@ -210,23 +210,23 @@ export default function UserHistoryPage() {
 
         {/* Transactions Tab */}
         <TabsContent value="transactions">
-          <Card className="border-slate-700/50 bg-slate-800/30">
+          <Card className="border-border-weak bg-bg-elevated">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg text-white">
-                <History className="h-5 w-5 text-slate-400" />
+              <CardTitle className="flex items-center gap-2 text-lg text-text-primary">
+                <History className="h-5 w-5 text-text-muted" />
                 Transaction History
               </CardTitle>
-              <CardDescription className="text-slate-400">
+              <CardDescription className="text-text-muted">
                 All successful transactions for this wallet
               </CardDescription>
             </CardHeader>
             <CardContent>
               {isLoading ? (
                 <div className="flex items-center justify-center py-12">
-                  <RefreshCw className="h-8 w-8 animate-spin text-slate-400" />
+                  <RefreshCw className="h-8 w-8  text-text-muted" />
                 </div>
               ) : history?.successful_transactions?.length === 0 ? (
-                <div className="text-center py-12 text-slate-400">
+                <div className="text-center py-12 text-text-muted">
                   <History className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>No transactions found</p>
                 </div>
@@ -237,26 +237,26 @@ export default function UserHistoryPage() {
                     return (
                       <div
                         key={t.id}
-                        className="flex items-center justify-between p-4 rounded-lg bg-slate-800/50 border border-slate-700/50"
+                        className="flex items-center justify-between p-4 rounded-none bg-bg-elevated border border-border-weak"
                       >
                         <div className="flex items-center gap-4">
                           <div
-                            className={`p-2.5 rounded-lg ${t.direction === "sent"
-                              ? "bg-slate-500/10 border border-slate-500/20"
-                              : "bg-slate-500/10 border border-slate-500/20"
+                            className={`p-2.5 rounded-none ${t.direction === "sent"
+                              ? "bg-bg-elevated border border-border-weak"
+                              : "bg-bg-elevated border border-border-weak"
                               }`}
                           >
                             {t.direction === "sent" ? (
-                              <ArrowUpRight className="h-5 w-5 text-slate-400" />
+                              <ArrowUpRight className="h-5 w-5 text-text-muted" />
                             ) : (
-                              <ArrowDownLeft className="h-5 w-5 text-slate-400" />
+                              <ArrowDownLeft className="h-5 w-5 text-text-muted" />
                             )}
                           </div>
                           <div>
-                            <p className="font-medium text-white">
+                            <p className="font-medium text-text-primary">
                               {t.direction === "sent" ? "Sent" : "Received"}
                             </p>
-                            <p className="text-sm text-slate-400 font-mono">
+                            <p className="text-sm text-text-muted font-mono">
                               {t.direction === "sent"
                                 ? `To: ${formatAddress(t.to_address)}`
                                 : `From: ${formatAddress(t.from_address)}`}
@@ -265,13 +265,13 @@ export default function UserHistoryPage() {
                         </div>
                         <div className="text-right">
                           <p
-                            className={`font-semibold ${t.direction === "sent" ? "text-slate-400" : "text-slate-400"
+                            className={`font-semibold ${t.direction === "sent" ? "text-text-muted" : "text-text-muted"
                               }`}
                           >
                           {t.direction === "sent" ? "-" : "+"}
                           {t.amount_eth?.toFixed(4) || "0.0000"} ETH
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-text-primary">
                           {t.timestamp ? formatDate(t.timestamp) : "Pending"}
                         </p>
                       </div>
@@ -290,23 +290,23 @@ export default function UserHistoryPage() {
 
         {/* Blocked Transfers Tab */}
         <TabsContent value="blocked">
-          <Card className="border-slate-700/50 bg-slate-800/30">
+          <Card className="border-border-weak bg-bg-elevated">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg text-white">
-                <Ban className="h-5 w-5 text-slate-400" />
+              <CardTitle className="flex items-center gap-2 text-lg text-text-primary">
+                <Ban className="h-5 w-5 text-text-muted" />
                 Blocked Transfers
               </CardTitle>
-              <CardDescription className="text-slate-400">
+              <CardDescription className="text-text-muted">
                 Transfers that were blocked by the AI protection system
               </CardDescription>
             </CardHeader>
             <CardContent>
               {isLoading ? (
                 <div className="flex items-center justify-center py-12">
-                  <RefreshCw className="h-8 w-8 animate-spin text-slate-400" />
+                  <RefreshCw className="h-8 w-8  text-text-muted" />
                 </div>
               ) : history?.blocked_transfers?.length === 0 ? (
-                <div className="text-center py-12 text-slate-400">
+                <div className="text-center py-12 text-text-muted">
                   <Shield className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>No blocked transfers</p>
                   <p className="text-sm mt-1">Your transfers are safe!</p>
@@ -314,29 +314,29 @@ export default function UserHistoryPage() {
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow className="border-slate-700">
-                      <TableHead className="text-slate-300">Time</TableHead>
-                      <TableHead className="text-slate-300">To Address</TableHead>
-                      <TableHead className="text-slate-300">Amount</TableHead>
-                      <TableHead className="text-slate-300">Risk Score</TableHead>
-                      <TableHead className="text-slate-300">Reason</TableHead>
+                    <TableRow className="border-border-weak">
+                      <TableHead className="text-text-secondary">Time</TableHead>
+                      <TableHead className="text-text-secondary">To Address</TableHead>
+                      <TableHead className="text-text-secondary">Amount</TableHead>
+                      <TableHead className="text-text-secondary">Risk Score</TableHead>
+                      <TableHead className="text-text-secondary">Reason</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {history?.blocked_transfers?.map((transfer: BlockedTransfer) => (
-                      <TableRow key={transfer.id} className="border-slate-700/50">
-                        <TableCell className="text-slate-300">
+                      <TableRow key={transfer.id} className="border-border-weak">
+                        <TableCell className="text-text-secondary">
                           <div className="flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-slate-500" />
+                            <Clock className="h-4 w-4 text-text-primary" />
                             <span className="text-sm">
                               {formatDate(transfer.blocked_at)}
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="font-mono text-sm text-slate-300">
+                        <TableCell className="font-mono text-sm text-text-secondary">
                           {formatAddress(transfer.receiver_address)}
                         </TableCell>
-                        <TableCell className="text-white font-medium">
+                        <TableCell className="text-text-primary font-medium">
                           {transfer.amount_eth?.toFixed(4) || "0.0000"} ETH
                         </TableCell>
                         <TableCell>
@@ -360,24 +360,24 @@ export default function UserHistoryPage() {
 
         {/* Warnings Tab */}
         <TabsContent value="warnings">
-          <Card className="border-slate-700/50 bg-slate-800/30">
+          <Card className="border-border-weak bg-bg-elevated">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg text-white">
-                <AlertTriangle className="h-5 w-5 text-slate-400" />
+              <CardTitle className="flex items-center gap-2 text-lg text-text-primary">
+                <AlertTriangle className="h-5 w-5 text-text-muted" />
                 Risk Warnings
               </CardTitle>
-              <CardDescription className="text-slate-400">
+              <CardDescription className="text-text-muted">
                 Warnings received when attempting risky transfers (3 strikes = suspension)
               </CardDescription>
             </CardHeader>
             <CardContent>
               {isLoading ? (
                 <div className="flex items-center justify-center py-12">
-                  <RefreshCw className="h-8 w-8 animate-spin text-slate-400" />
+                  <RefreshCw className="h-8 w-8  text-text-muted" />
                 </div>
               ) : history?.warnings?.length === 0 ? (
-                <div className="text-center py-12 text-slate-400">
-                  <CheckCircle2 className="h-12 w-12 mx-auto mb-4 text-slate-400 opacity-50" />
+                <div className="text-center py-12 text-text-muted">
+                  <CheckCircle2 className="h-12 w-12 mx-auto mb-4 text-text-muted opacity-50" />
                   <p>No warnings on record</p>
                   <p className="text-sm mt-1">You have a clean record!</p>
                 </div>
@@ -386,22 +386,22 @@ export default function UserHistoryPage() {
                   {history?.warnings?.map((warning: UserWarning) => (
                     <div
                       key={warning.id}
-                      className="p-4 rounded-lg bg-slate-800/50 border border-slate-500/20"
+                      className="p-4 rounded-none bg-bg-elevated border border-border-weak"
                     >
                       <div className="flex items-start justify-between">
                         <div className="flex items-start gap-3">
-                          <div className="p-2 rounded-lg bg-slate-500/10">
-                            <AlertTriangle className="h-5 w-5 text-slate-400" />
+                          <div className="p-2 rounded-none bg-bg-elevated">
+                            <AlertTriangle className="h-5 w-5 text-text-muted" />
                           </div>
                           <div>
-                            <p className="font-medium text-white">
+                            <p className="font-medium text-text-primary">
                               Warning #{warning.warning_number}: {warning.warning_type?.replace(/_/g, " ")}
                             </p>
-                            <p className="text-sm text-slate-400 mt-1">
+                            <p className="text-sm text-text-muted mt-1">
                               Attempted transfer to:{" "}
                               <span className="font-mono">{formatAddress(warning.target_address)}</span>
                             </p>
-                            <p className="text-sm text-slate-500 mt-1">
+                            <p className="text-sm text-text-primary mt-1">
                               Risk Score: <span className={getRiskColor(warning.risk_score)}>{warning.risk_score}%</span>
                             </p>
                           </div>
@@ -413,7 +413,7 @@ export default function UserHistoryPage() {
                           >
                             {warning.user_action === "cancelled" ? "Cancelled" : "Ignored"}
                           </Badge>
-                          <p className="text-xs text-slate-500 mt-2">
+                          <p className="text-xs text-text-primary mt-2">
                             {formatDate(warning.created_at)}
                           </p>
                         </div>

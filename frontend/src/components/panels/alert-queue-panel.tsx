@@ -41,15 +41,15 @@ function AlertSeverityCard({ alertsSummary, alerts }: { alertsSummary: AlertsSum
   ];
 
   return (
-    <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
-      <p className="text-sm font-semibold text-white">Severity mix</p>
+    <div className="rounded-none border border-border-weak bg-bg-panel p-4">
+      <p className="text-sm font-semibold text-text-primary">Severity mix</p>
       <div className="mt-3 h-[260px]">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-            <XAxis dataKey="name" tick={{ fill: "#94a3b8", fontSize: 11 }} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-            <Tooltip cursor={{ fill: "rgba(255, 255, 255, 0.05)" }} contentStyle={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12 }} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#525262" vertical={false} />
+            <XAxis dataKey="name" tick={{ fill: "#525262", fontSize: 11 }} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fill: "#525262", fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+            <Tooltip cursor={{ stroke: "#8888A0", strokeWidth: 1 }} contentStyle={{ background: "#1A1A1A", border: "2px solid #525262", color: "#EAEAEA" }} />
             <Bar dataKey="value" radius={[10, 10, 0, 0]}>
               {chartData.map((entry, index) => (
                 <Cell key={entry.name} fill={ROLE_COLORS.security_analyst[index]} />
@@ -131,7 +131,7 @@ export default function AlertQueuePanel({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-primary" />
             <input
               value={searchTerm}
               onChange={(event) => {
@@ -139,7 +139,7 @@ export default function AlertQueuePanel({
                 setPage(1);
               }}
               placeholder="Search wallet, type, message"
-              className="h-10 w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 text-sm text-slate-200 outline-none transition focus:border-slate-500/50"
+              className="h-10 w-full rounded-none border border-border-weak bg-bg-panel pl-9 pr-3 text-sm text-text-primary outline-none transition focus:border-border-weak"
             />
           </div>
           <select
@@ -148,7 +148,7 @@ export default function AlertQueuePanel({
               setSeverityFilter(event.target.value);
               setPage(1);
             }}
-            className="h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-slate-200 outline-none"
+            className="h-10 rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none"
           >
             <option value="all">All severities</option>
             <option value="CRITICAL">CRITICAL</option>
@@ -158,18 +158,18 @@ export default function AlertQueuePanel({
           </select>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-slate-700">
-          <table className="min-w-full divide-y divide-slate-800 text-sm">
-            <thead className="bg-slate-900/80 text-slate-400">
+        <div className="overflow-hidden rounded-none border border-border-weak">
+          <table className="min-w-full border-t-2 border-border-weak text-sm">
+            <thead className="bg-bg-panel text-text-muted">
               <tr>
-                <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("wallet")} className="hover:text-white">Wallet</button></th>
-                <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("severity")} className="hover:text-white">Severity</button></th>
-                <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("type")} className="hover:text-white">Type</button></th>
-                <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("time")} className="hover:text-white">Time</button></th>
+                <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("wallet")} className="hover:text-text-primary">Wallet</button></th>
+                <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("severity")} className="hover:text-text-primary">Severity</button></th>
+                <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("type")} className="hover:text-text-primary">Type</button></th>
+                <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("time")} className="hover:text-text-primary">Time</button></th>
                 <th className="px-4 py-3 text-left font-medium">Detail</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800 bg-slate-950/60 text-slate-200">
+            <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
               {pagedAlerts.map((alert) => (
                 <tr key={alert.alert_id}>
                   <td className="px-4 py-3">{formatAddress(alert.wallet_address)}</td>
@@ -177,7 +177,7 @@ export default function AlertQueuePanel({
                   <td className="px-4 py-3">{alert.alert_type}</td>
                   <td className="px-4 py-3">{formatDateTime(alert.detected_at)}</td>
                   <td className="px-4 py-3">
-                    <Link href={`/insights/wallet/${encodeURIComponent(alert.wallet_address)}${contextQuery}`} className="inline-flex items-center gap-1 text-slate-300 hover:text-slate-200">
+                    <Link href={`/insights/wallet/${encodeURIComponent(alert.wallet_address)}${contextQuery}`} className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary">
                       Wallet
                       <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
@@ -186,7 +186,7 @@ export default function AlertQueuePanel({
               ))}
               {pagedAlerts.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-sm text-slate-500">No alerts match current filters.</td>
+                  <td colSpan={5} className="px-4 py-6 text-center text-sm text-text-primary">No alerts match current filters.</td>
                 </tr>
               ) : null}
             </tbody>

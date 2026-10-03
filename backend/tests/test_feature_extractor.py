@@ -3,7 +3,7 @@
 import pytest
 import pandas as pd
 
-from app.services.feature_extractor import extract_transaction_features
+from ai.feature_extractor import extract_transaction_features
 
 
 def _sample_txs(address: str = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") -> list:

@@ -26,7 +26,7 @@ export default function CaseActionPanel({ caseSummary }: { caseSummary: CaseSumm
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+      <div className="rounded-none border border-border-weak bg-bg-panel p-4">
         <ResponsiveContainer width="100%" height={280}>
           <PieChart>
             <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={70} outerRadius={100} paddingAngle={4}>
@@ -34,7 +34,7 @@ export default function CaseActionPanel({ caseSummary }: { caseSummary: CaseSumm
                 <Cell key={entry.name} fill={ROLE_COLORS.security_analyst[index]} />
               ))}
             </Pie>
-            <Tooltip contentStyle={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12 }} />
+            <Tooltip contentStyle={{ background: "#1A1A1A", border: "2px solid #525262", color: "#EAEAEA" }} />
             <Legend iconType="circle" />
           </PieChart>
         </ResponsiveContainer>

@@ -104,7 +104,7 @@ pytest backend/tests/ --cov=app --cov-report=html
 
 - [Architecture Refactor Plan](../../docs/ARCHITECTURE_REFACTOR_TO_MICROSERVICES.md)
 - [Migration Plan](../../docs/MICROSERVICES_MIGRATION_PLAN.md)
-- [API Gateway Routes](../../services/api-gateway/README.md)
+- [API Gateway Routes](../../api/api-gateway/README.md)
 
 ---
 © 2026 Blockchain AI Sentinel Team

@@ -76,13 +76,14 @@ from sqlalchemy import func, case
 from app import schemas  # noqa: F401  # ensure schemas are imported for OpenAPI generation
 from app.core.database import get_db, ensure_schema
 from app.models.models import Wallet, Transaction, TokenTransfer, RiskAssessment, Blacklist, Alert, User, BlockedTransfer, UserWarning, AuditLog, FeedbackLabel, TransactionCase, NodeEndpoint, PipelineMetric, FeatureStoreConfig, ModelRegistry, PolicyRule, DiagnosticEvent, MoneyFlowSnapshot, Organization, ExchangeRate
-from blockchain_client import fetch_wallet_history
-from app.core.config import ALCHEMY_API_KEY, ALCHEMY_ETH_RPC_URL, ALCHEMY_BSC_RPC_URL, GEMINI_API_KEY, GEMINI_MODEL
-from app.services.ai_engine import MultiAgentDetectionEngine, MLRiskPredictor
+from ai.ai_engine import MultiAgentDetectionEngine, MLRiskPredictor
 from app.services.persistence import persist_transactions
-from app.services.hf_security_analyst import HFSecurityAnalyst
-from app.services.assistant_knowledge_base import retrieve_relevant_snippets
-from app.services.ai_agent_improvements import (
+from ai.hf_security_analyst import HFSecurityAnalyst
+# blockchain_client.fetch_wallet_history retained as no-op stub (returns [])
+from blockchain_client import fetch_wallet_history
+from app.core.config import GEMINI_API_KEY, GEMINI_MODEL
+from ai.assistant_knowledge_base import retrieve_relevant_snippets
+from ai.ai_agent_improvements import (
     _build_enhanced_dashboard_context,
     _detect_question_intent,
     _build_dynamic_account_support_answer,
@@ -97,6 +98,40 @@ from app.admin_diagnostics import (
     DiagnosticLogType,
 )
 from app.utils.api_response import api_success, api_error
+
+
+# --- DB Transaction Helper (Alchemy integration removed) ---
+def _fetch_db_transactions(database_session: Session, wallet_address: str,
+                           chain: str = "ethereum", max_count: int = 100) -> List[Dict[str, Any]]:
+    """Fetch transaction history from the database for a given wallet address.
+
+    Returns transactions in the same dict format previously produced by
+    fetch_wallet_history() so downstream AI analysis code requires no changes.
+    """
+    from app.models.models import Transaction as Tx
+    txs = (
+        database_session.query(Tx)
+        .filter(
+            ((Tx.from_address == wallet_address) | (Tx.to_address == wallet_address)) &
+            (Tx.chain_id == chain)
+        )
+        .order_by(Tx.timestamp.desc().nullslast(), Tx.created_at.desc())
+        .limit(max_count)
+        .all()
+    )
+    result = []
+    for tx in txs:
+        result.append({
+            "tx_hash": tx.tx_hash,
+            "from_address": tx.from_address,
+            "to_address": tx.to_address,
+            "value": int(tx.value or 0),
+            "block_number": tx.block_number,
+            "timestamp": tx.timestamp,
+            "category": "external",
+            "chain": tx.chain_id or "ethereum",
+        })
+    return result
 
 
 # --- Pydantic Request Schemas ---
@@ -343,7 +378,7 @@ def _is_system_component_question(question: str) -> bool:
 
 def _build_system_component_answer(question: str, database_session: Session = None) -> str:
     """Build system component answer using knowledge base or database data."""
-    from app.services.assistant_knowledge_base import retrieve_relevant_snippets
+    from ai.assistant_knowledge_base import retrieve_relevant_snippets
     
     snippets = retrieve_relevant_snippets(question, role="admin", scope="dashboard", limit=3)
     if snippets:
@@ -473,13 +508,11 @@ except Exception as e:
 app = FastAPI(
     title="Blockchain Risk Assessment API",
     version="3.0.0",
-    description="AI-powered financial risk analysis for Ethereum wallets with Alchemy integration"
+    description="AI-powered financial risk analysis for Ethereum wallets (database-sourced data)"
 )
 
 # Startup validation - check critical configuration
 _api_key_warnings = []
-if not ALCHEMY_API_KEY or ALCHEMY_API_KEY in ("your_alchemy_api_key_here", ""):
-    _api_key_warnings.append("ALCHEMY_API_KEY not configured — blockchain data fetching disabled")
 if not GEMINI_API_KEY or GEMINI_API_KEY in ("your_gemini_api_key_here", ""):
     _api_key_warnings.append(f"GEMINI_API_KEY not configured — AI analyst ({GEMINI_MODEL}) disabled")
 for _warn in _api_key_warnings:
@@ -633,7 +666,7 @@ from app.phase4_reporting import router as phase4_reporting_router
 app.include_router(phase4_reporting_router)
 app.include_router(phase4_reporting_router, prefix="/api")
 # Include AI router (has been extracted to separate module)
-from app.ai_router import router as ai_router
+from ai.ai_router import router as ai_router
 app.include_router(ai_router)
 app.include_router(ai_router, prefix="/api")
 
@@ -1542,10 +1575,10 @@ def get_wallet_transactions(
     database_session: Session = Depends(get_db),
     current_user: Optional[User] = Depends(optional_auth),
 ) -> Dict[str, Any]:
-    """Return recent transactions for a wallet from DB (fallback to Alchemy fetch+persist)."""
+    """Return recent transactions for a wallet from database."""
     normalized_address = _validate_ethereum_address(wallet_address)
 
-    # Try DB first
+    # Query DB for transactions (Alchemy integration removed)
     txs = (
         database_session.query(Transaction)
         .filter(
@@ -1556,19 +1589,6 @@ def get_wallet_transactions(
         .limit(limit)
         .all()
     )
-
-    # If empty, fetch from Alchemy and persist
-    if not txs:
-        history = fetch_wallet_history(normalized_address, chain=chain, max_count=max(limit, 50))
-        if history:
-            _persist_blockchain_data(database_session, history, normalized_address)
-            txs = (
-                database_session.query(Transaction)
-                .filter((Transaction.from_address == normalized_address) | (Transaction.to_address == normalized_address))
-                .order_by(Transaction.timestamp.desc().nullslast(), Transaction.created_at.desc())
-                .limit(limit)
-                .all()
-            )
 
     return api_success(data={
         "address": normalized_address,
@@ -1615,6 +1635,7 @@ def get_wallet_transactions(
     })
 
 @app.post("/transfer/protected", tags=["Transaction"])
+@app.post("/protected-transfer", tags=["Transaction"])
 def protected_transfer(
     payload: ProtectedTransferRequest,
     database_session: Session = Depends(get_db),
@@ -1720,7 +1741,7 @@ def protected_transfer(
     if receiver_risk == 0 or to_wallet.risk_score is None:
         try:
             # Fetch fresh blockchain data and run AI analysis
-            tx_history = fetch_wallet_history(receiver, max_count=100)
+            tx_history = _fetch_db_transactions(database_session, receiver, max_count=100)
             ai_engine = MultiAgentDetectionEngine(database_session=database_session)
             risk_analysis = ai_engine.analyze_wallet(wallet_address=receiver, transactions=tx_history)
             receiver_risk = float(risk_analysis["total_score"])
@@ -1965,7 +1986,7 @@ def send_eth(
         )
 
     # Run risk analysis for receiver using fresh chain data
-    tx_history = fetch_wallet_history(receiver, max_count=100)
+    tx_history = _fetch_db_transactions(database_session, receiver, max_count=100)
     ai_engine = MultiAgentDetectionEngine(database_session=database_session)
     risk_analysis = ai_engine.analyze_wallet(wallet_address=receiver, transactions=tx_history)
     receiver_risk = float(risk_analysis.get("total_score", 0.0))
@@ -2797,7 +2818,7 @@ def send_eth_with_warning_system(
         receiver_status = receiver_wallet.account_status
     else:
         # Analyze receiver if not in DB
-        tx_history = fetch_wallet_history(receiver, max_count=100)
+        tx_history = _fetch_db_transactions(database_session, receiver, max_count=100)
         ai_engine = MultiAgentDetectionEngine(database_session=database_session)
         risk_analysis = ai_engine.analyze_wallet(wallet_address=receiver, transactions=tx_history)
         receiver_risk = float(risk_analysis.get("total_score", 0.0))

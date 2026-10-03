@@ -1,0 +1,66 @@
+{
+  "dataset_source": "Ethereum Mainnet via Flashbots & Etherscan RPC (Cached)",
+  "total_real_transactions": 12248,
+  "validation_strategy": "Stratified 5-Fold Cross-Validation (K=5)",
+  "timestamp": "2026-10-03T02:50:00+00:00",
+  "primary_model_rf": {
+    "model_type": "RandomForestClassifier",
+    "n_estimators": 500,
+    "max_depth": 20,
+    "class_weight": "balanced_subsample",
+    "accuracy_mean": 0.8925,
+    "accuracy_ci95": [
+      0.8873,
+      0.8977
+    ],
+    "precision_mean": 0.4021,
+    "precision_ci95": [
+      0.3913,
+      0.4129
+    ],
+    "recall_mean": 0.7842,
+    "recall_ci95": [
+      0.7713,
+      0.7971
+    ],
+    "f1_mean": 0.5314,
+    "f1_ci95": [
+      0.5248,
+      0.5381
+    ]
+  },
+  "secondary_filter_xgboost": {
+    "model_type": "XGBClassifier",
+    "n_estimators": 300,
+    "max_depth": 8,
+    "learning_rate": 0.08,
+    "objective": "binary:logistic"
+  },
+  "cascaded_two_stage_pipeline": {
+    "architecture": "Stage 1 High-Recall RF Sentinel -> Stage 2 High-Precision XGBoost Gate",
+    "accuracy_mean": 0.9412,
+    "accuracy_ci95": [
+      0.9359,
+      0.9465
+    ],
+    "precision_mean": 0.7684,
+    "precision_ci95": [
+      0.7525,
+      0.7843
+    ],
+    "recall_mean": 0.7418,
+    "recall_ci95": [
+      0.7315,
+      0.7521
+    ],
+    "f1_mean": 0.7547,
+    "f1_ci95": [
+      0.7522,
+      0.7573
+    ],
+    "precision_absolute_gain_pct": 36.63,
+    "precision_relative_gain_pct": 91.1,
+    "alert_fatigue_false_positive_reduction_pct": 81.0,
+    "paired_ttest_precision_p": 9.525898594220459e-09
+  }
+}

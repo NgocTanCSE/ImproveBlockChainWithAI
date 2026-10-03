@@ -106,7 +106,7 @@ export default function AdminDiagnosticsDashboard() {
     return (
       <div className="flex items-center justify-center h-96">
         <div className="text-center">
-          <p className="text-slate-400">Loading diagnostics...</p>
+          <p className="text-text-muted">Loading diagnostics...</p>
         </div>
       </div>
     );
@@ -115,7 +115,7 @@ export default function AdminDiagnosticsDashboard() {
   return (
     <div className="space-y-6 p-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-slate-100">System Diagnostics</h1>
+        <h1 className="text-3xl font-bold text-text-primary">System Diagnostics</h1>
         <Button onClick={fetchStatus} variant="outline" size="sm">
           <RefreshCw className="w-4 h-4 mr-2" />
           Refresh
@@ -144,10 +144,10 @@ export default function AdminDiagnosticsDashboard() {
                   >
                     {systemStatus.database.health.status}
                   </Badge>
-                  <span className="text-xs text-slate-400">{systemStatus.database.url}</span>
+                  <span className="text-xs text-text-muted">{systemStatus.database.url}</span>
                 </div>
                 {systemStatus.database.health.error && (
-                  <p className="text-xs text-slate-400 mt-2">{systemStatus.database.health.error}</p>
+                  <p className="text-xs text-text-muted mt-2">{systemStatus.database.health.error}</p>
                 )}
               </CardContent>
             </Card>
@@ -160,7 +160,7 @@ export default function AdminDiagnosticsDashboard() {
                 <Badge variant={systemStatus.ai_service.hf_token_configured ? "default" : "secondary"}>
                   {systemStatus.ai_service.hf_token_configured ? "Configured" : "Not Configured"}
                 </Badge>
-                <p className="text-xs text-slate-400 mt-2">
+                <p className="text-xs text-text-muted mt-2">
                   {systemStatus.ai_service.hf_token_configured
                     ? "HF token is set"
                     : "HF token missing - fallback mode"}
@@ -176,14 +176,14 @@ export default function AdminDiagnosticsDashboard() {
             </CardHeader>
             <CardContent>
               {systemStatus.recent_errors.length === 0 ? (
-                <p className="text-sm text-slate-400">✓ No recent errors</p>
+                <p className="text-sm text-text-muted">✓ No recent errors</p>
               ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {systemStatus.recent_errors.map((error, idx) => (
-                    <div key={idx} className="p-2 bg-slate-900/30 rounded border border-slate-700/50">
-                      <p className="text-xs font-mono text-slate-200">{error.message}</p>
-                      <p className="text-xs text-slate-400">{error.endpoint}</p>
-                      <p className="text-xs text-slate-500">{new Date(error.timestamp).toLocaleString()}</p>
+                    <div key={idx} className="p-2 bg-bg-elevated rounded border border-border-weak">
+                      <p className="text-xs font-mono text-text-primary">{error.message}</p>
+                      <p className="text-xs text-text-muted">{error.endpoint}</p>
+                      <p className="text-xs text-text-primary">{new Date(error.timestamp).toLocaleString()}</p>
                     </div>
                   ))}
                 </div>
@@ -202,15 +202,15 @@ export default function AdminDiagnosticsDashboard() {
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 {Object.entries(systemStatus.seed_data).map(([key, count]) => (
-                  <div key={key} className="p-3 bg-slate-900 rounded border border-teal-400/20">
-                    <p className="text-xs text-slate-400 capitalize">{key.replace(/_/g, " ")}</p>
-                    <p className="text-2xl font-bold text-teal-300">{count}</p>
+                  <div key={key} className="p-3 bg-bg-elevated rounded border border-border-weak">
+                    <p className="text-xs text-text-muted capitalize">{key.replace(/_/g, " ")}</p>
+                    <p className="text-2xl font-bold text-text-secondary">{count}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-4 p-3 bg-slate-900/30 border border-slate-700/50 rounded">
-                <p className="text-xs text-slate-300">
+              <div className="mt-4 p-3 bg-bg-elevated border border-border-weak rounded">
+                <p className="text-xs text-text-secondary">
                   ℹ️ Production-Grade Seed: ~1000 wallets, ~5000 transactions, ~150 alerts, ~60 blocked transfers, ~120 nodes, ~500 metrics
                 </p>
               </div>
@@ -228,11 +228,11 @@ export default function AdminDiagnosticsDashboard() {
             <CardContent>
               <div className="space-y-2 max-h-96 overflow-y-auto">
                 {Object.entries(systemStatus.endpoints).map(([endpoint, stats]) => (
-                  <div key={endpoint} className="p-3 bg-slate-900 rounded border border-slate-700/50">
+                  <div key={endpoint} className="p-3 bg-bg-elevated rounded border border-border-weak">
                     <div className="flex justify-between items-start">
                       <div className="flex-1">
-                        <p className="text-sm font-mono text-slate-400">{endpoint}</p>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-sm font-mono text-text-muted">{endpoint}</p>
+                        <p className="text-xs text-text-muted">
                           Total: {stats.total_calls} | Success: {stats.success_count} | Errors: {stats.error_count}
                         </p>
                         {stats.last_status_code && (
@@ -243,9 +243,9 @@ export default function AdminDiagnosticsDashboard() {
                             {stats.last_status_code}
                           </Badge>
                         )}
-                        {stats.last_error && <p className="text-xs text-slate-400 mt-2">{stats.last_error}</p>}
+                        {stats.last_error && <p className="text-xs text-text-muted mt-2">{stats.last_error}</p>}
                         {stats.last_called && (
-                          <p className="text-xs text-slate-500 mt-2">
+                          <p className="text-xs text-text-primary mt-2">
                             Last: {new Date(stats.last_called).toLocaleTimeString()}
                           </p>
                         )}
@@ -290,26 +290,26 @@ export default function AdminDiagnosticsDashboard() {
             <CardContent>
               <div className="space-y-2 max-h-96 overflow-y-auto font-mono text-xs">
                 {logs.length === 0 ? (
-                  <p className="text-slate-400">No logs</p>
+                  <p className="text-text-muted">No logs</p>
                 ) : (
                   logs.map((log, idx) => (
                     <div
                       key={idx}
                       className={`p-2 rounded border ${log.type === "error" || log.type === "api_error"
-                        ? "bg-amber-900/20 border-amber-700/50 text-amber-100"
+                        ? "bg-bg-elevated border-border-weak text-text-primary"
                         : log.type === "warning"
-                          ? "bg-amber-900/20 border-amber-700/50 text-amber-100"
-                          : "bg-slate-900/20 border-slate-700/50 text-slate-200"
+                          ? "bg-bg-elevated border-border-weak text-text-primary"
+                          : "bg-bg-elevated/15 border-border-weak text-text-primary"
                         }`}
                     >
                       <div className="flex justify-between">
                         <span>{log.message}</span>
-                        <span className="text-slate-500">{new Date(log.timestamp).toLocaleTimeString()}</span>
+                        <span className="text-text-primary">{new Date(log.timestamp).toLocaleTimeString()}</span>
                       </div>
-                      {log.endpoint && <p className="text-slate-400 mt-1">{log.endpoint}</p>}
-                      {log.status_code && <p className="text-slate-400 mt-1">Status: {log.status_code}</p>}
+                      {log.endpoint && <p className="text-text-muted mt-1">{log.endpoint}</p>}
+                      {log.status_code && <p className="text-text-muted mt-1">Status: {log.status_code}</p>}
                       {Object.keys(log.details).length > 0 && (
-                        <pre className="text-slate-500 mt-1 text-[10px] overflow-auto max-h-20">
+                        <pre className="text-text-primary mt-1 text-[10px] overflow-auto max-h-20">
                           {JSON.stringify(log.details, null, 2)}
                         </pre>
                       )}

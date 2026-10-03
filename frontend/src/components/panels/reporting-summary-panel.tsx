@@ -64,9 +64,9 @@ export default function ReportingSummaryPanel({ reportingSummary, controlEffecti
           size="sm" 
           onClick={() => void handleExport()}
           disabled={isExporting}
-          className="border-slate-800 bg-slate-900/50 hover:bg-slate-800"
+          className="border-border-weak bg-bg-elevated hover:bg-bg-elevated"
         >
-          {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+          {isExporting ? <Loader2 className="mr-2 h-4 w-4 " /> : <Download className="mr-2 h-4 w-4" />}
           Export Compliance Report (CSV)
         </Button>
       </div>
@@ -75,13 +75,13 @@ export default function ReportingSummaryPanel({ reportingSummary, controlEffecti
         <EmptyState message="Reporting summary is loading or not available yet..." />
       ) : (
         <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
-          <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+          <div className="rounded-none border border-border-weak bg-bg-panel p-4">
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: "#94a3b8", fontSize: 11 }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-                <Tooltip cursor={{ fill: "rgba(255, 255, 255, 0.05)" }} contentStyle={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#525262" vertical={false} />
+                <XAxis dataKey="name" tick={{ fill: "#525262", fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fill: "#525262", fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip cursor={{ stroke: "#8888A0", strokeWidth: 1 }} contentStyle={{ background: "#1A1A1A", border: "2px solid #525262", color: "#EAEAEA" }} />
                 <Bar dataKey="value" radius={[10, 10, 0, 0]} fill={ROLE_COLORS.compliance_risk_manager[0]} />
               </BarChart>
             </ResponsiveContainer>

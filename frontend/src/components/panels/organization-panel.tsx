@@ -65,14 +65,14 @@ function OrganizationPanel() {
       <div className="flex justify-end">
         <button
           onClick={handleCreateOrg}
-          className="rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-600 transition-colors shadow-lg shadow-teal-500/20"
+          className="rounded-none bg-accent-green px-4 py-2 text-sm font-semibold text-text-primary  transition-colors  "
         >
           Create New Organization
         </button>
       </div>
-      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/40">
+      <div className="overflow-hidden rounded-none border border-border-weak bg-bg-elevated">
         <table className="min-w-full text-sm">
-          <thead className="bg-slate-900/80 text-slate-400 border-b border-slate-800">
+          <thead className="bg-bg-panel text-text-muted border-b border-border-weak">
             <tr>
               <th className="px-6 py-4 text-left">Organization Name</th>
               <th className="px-6 py-4 text-left">Slug</th>
@@ -81,25 +81,25 @@ function OrganizationPanel() {
               <th className="px-6 py-4 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/50">
+          <tbody className="border-t-2 border-border-weak">
             {isLoading ? (
               [1, 2, 3].map((i) => (
                 <tr key={i} className="animate-pulse">
-                  <td colSpan={5} className="px-6 py-4 bg-slate-900/20 h-16"></td>
+                  <td colSpan={5} className="px-6 py-4 bg-bg-elevated/15 h-16"></td>
                 </tr>
               ))
             ) : orgs.map((org) => (
-              <tr key={org.id} className="hover:bg-slate-800/30 transition-colors">
-                <td className="px-6 py-4 font-medium text-slate-100">{org.name}</td>
-                <td className="px-6 py-4 text-slate-400 font-mono text-xs">{org.slug}</td>
+              <tr key={org.id} className="hover:bg-bg-elevated transition-colors">
+                <td className="px-6 py-4 font-medium text-text-primary">{org.name}</td>
+                <td className="px-6 py-4 text-text-muted font-mono text-xs">{org.slug}</td>
                 <td className="px-6 py-4">
-                  <span className={`inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${org.status === "Active" ? "bg-teal-400/10 text-teal-400 border border-teal-400/20" : "bg-red-400/10 text-red-400 border border-red-400/20"}`}>
+                  <span className={`inline-flex items-center rounded-none px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${org.status === "Active" ? "bg-bg-elevated text-text-secondary border border-border-weak" : "bg-red-400/10 text-accent-red border border-red-400/15"}`}>
                     {org.status}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-slate-300">{org.api_calls}</td>
+                <td className="px-6 py-4 text-text-secondary">{org.api_calls}</td>
                 <td className="px-6 py-4 text-right">
-                  <button className="text-slate-400 hover:text-white transition-colors">Edit</button>
+                  <button className="text-text-muted hover:text-text-primary transition-colors">Edit</button>
                 </td>
               </tr>
             ))}

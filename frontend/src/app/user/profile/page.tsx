@@ -158,25 +158,25 @@ export default function UserProfile() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Hồ Sơ Cá Nhân</h1>
-        <p className="text-slate-400 mt-1">Quản lý thông tin tài khoản</p>
+        <h1 className="text-2xl font-bold text-text-primary">Hồ Sơ Cá Nhân</h1>
+        <p className="text-text-muted mt-1">Quản lý thông tin tài khoản</p>
       </div>
 
       {/* Profile Card */}
-      <Card className="bg-[#0f0f16] border-slate-800/50">
+      <Card className="bg-[#0f0f16] border-border-weak">
         <CardContent className="p-6">
           <div className="flex items-start gap-6">
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-teal-600">
-              <User className="h-10 w-10 text-white" />
+            <div className="flex h-20 w-20 items-center justify-center rounded-none bg-bg-elevated  ">
+              <User className="h-10 w-10 text-text-primary" />
             </div>
             <div className="flex-1">
-              <h2 className="text-xl font-bold text-white">{user?.username || "User"}</h2>
-              <p className="text-slate-400 mt-1">{user?.email || "N/A"}</p>
+              <h2 className="text-xl font-bold text-text-primary">{user?.username || "User"}</h2>
+              <p className="text-text-muted mt-1">{user?.email || "N/A"}</p>
               <div className="flex items-center gap-2 mt-3">
-                <Badge variant="outline" className="border-teal-500/30 text-teal-400">
+                <Badge variant="outline" className="border-border-weak text-text-secondary">
                   {user?.role === "admin" ? "Admin" : user?.role === "analyst" ? "Analyst" : "User"}
                 </Badge>
-                <Badge variant="outline" className="border-slate-700 text-slate-400">
+                <Badge variant="outline" className="border-border-weak text-text-muted">
                   Active
                 </Badge>
               </div>
@@ -186,19 +186,19 @@ export default function UserProfile() {
       </Card>
 
       {/* Wallet Address */}
-      <Card className="bg-[#0f0f16] border-slate-800/50">
+      <Card className="bg-[#0f0f16] border-border-weak">
         <CardHeader>
-          <CardTitle className="text-white flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-teal-400" />
+          <CardTitle className="text-text-primary flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-text-secondary" />
             Địa Chỉ Ví
           </CardTitle>
-          <CardDescription className="text-slate-400">
+          <CardDescription className="text-text-muted">
             Địa chỉ ví blockchain được liên kết với tài khoản
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-3 p-4 rounded-xl bg-slate-900/50 border border-slate-800/50">
-            <p className="flex-1 font-mono text-sm text-slate-300 break-all">
+          <div className="flex items-center gap-3 p-4 rounded-none bg-bg-elevated border border-border-weak">
+            <p className="flex-1 font-mono text-sm text-text-secondary break-all">
               {user?.wallet_address || "Chưa liên kết"}
             </p>
             {user?.wallet_address && (
@@ -206,9 +206,9 @@ export default function UserProfile() {
                 variant="ghost"
                 size="icon"
                 onClick={copyAddress}
-                className="text-slate-400 hover:text-teal-400 shrink-0"
+                className="text-text-muted hover:text-text-secondary shrink-0"
               >
-                {copied ? <Check className="h-4 w-4 text-teal-400" /> : <Copy className="h-4 w-4" />}
+                {copied ? <Check className="h-4 w-4 text-text-secondary" /> : <Copy className="h-4 w-4" />}
               </Button>
             )}
           </div>
@@ -216,29 +216,29 @@ export default function UserProfile() {
       </Card>
 
       {/* Account Info */}
-      <Card className="bg-[#0f0f16] border-slate-800/50">
+      <Card className="bg-[#0f0f16] border-border-weak">
         <CardHeader>
-          <CardTitle className="text-white flex items-center gap-2">
-            <Mail className="h-5 w-5 text-slate-400" />
+          <CardTitle className="text-text-primary flex items-center gap-2">
+            <Mail className="h-5 w-5 text-text-muted" />
             Thông Tin Tài Khoản
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label className="text-slate-400">Tên Đăng Nhập</Label>
+              <Label className="text-text-muted">Tên Đăng Nhập</Label>
               <Input
                 value={user?.username || ""}
                 disabled
-                className="bg-slate-900/50 border-slate-800 text-slate-300"
+                className="bg-bg-elevated border-border-weak text-text-secondary"
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-slate-400">Email</Label>
+              <Label className="text-text-muted">Email</Label>
               <Input
                 value={user?.email || ""}
                 disabled
-                className="bg-slate-900/50 border-slate-800 text-slate-300"
+                className="bg-bg-elevated border-border-weak text-text-secondary"
               />
             </div>
           </div>
@@ -246,13 +246,13 @@ export default function UserProfile() {
       </Card>
 
       {/* Notification Settings */}
-      <Card className="bg-[#0f0f16] border-slate-800/50">
+      <Card className="bg-[#0f0f16] border-border-weak">
         <CardHeader>
-          <CardTitle className="text-white flex items-center gap-2">
-            <Bell className="h-5 w-5 text-slate-400" />
+          <CardTitle className="text-text-primary flex items-center gap-2">
+            <Bell className="h-5 w-5 text-text-muted" />
             Cài Đặt Thông Báo
           </CardTitle>
-          <CardDescription className="text-slate-400">
+          <CardDescription className="text-text-muted">
             Chọn cách nhận thông báo từ hệ thống
           </CardDescription>
         </CardHeader>
@@ -264,13 +264,13 @@ export default function UserProfile() {
           ].map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between p-4 rounded-xl bg-slate-900/30 border border-slate-800/30"
+              className="flex items-center justify-between p-4 rounded-none bg-bg-elevated border border-border-weak"
             >
               <div className="flex items-center gap-3">
-                <item.icon className="h-5 w-5 text-slate-400" />
+                <item.icon className="h-5 w-5 text-text-muted" />
                 <div>
-                  <p className="text-sm font-medium text-white">{item.label}</p>
-                  <p className="text-xs text-slate-500">{item.desc}</p>
+                  <p className="text-sm font-medium text-text-primary">{item.label}</p>
+                  <p className="text-xs text-text-primary">{item.desc}</p>
                 </div>
               </div>
               <button
@@ -280,12 +280,12 @@ export default function UserProfile() {
                     [item.key]: !prev[item.key],
                   }))
                 }
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                  notifications[item.key] ? "bg-teal-500" : "bg-slate-700"
+                className={`relative inline-flex h-6 w-11 items-center rounded-none transition-colors ${
+                  notifications[item.key] ? "bg-accent-green" : "bg-bg-elevated"
                 }`}
               >
                 <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  className={`inline-block h-4 w-4 transform rounded-none bg-bg-primary transition-transform ${
                     notifications[item.key] ? "translate-x-6" : "translate-x-1"
                   }`}
                 />
@@ -297,42 +297,42 @@ export default function UserProfile() {
       </Card>
 
       {/* Security */}
-      <Card className="bg-[#0f0f16] border-slate-800/50">
+      <Card className="bg-[#0f0f16] border-border-weak">
         <CardHeader>
-          <CardTitle className="text-white flex items-center gap-2">
-            <Lock className="h-5 w-5 text-slate-400" />
+          <CardTitle className="text-text-primary flex items-center gap-2">
+            <Lock className="h-5 w-5 text-text-muted" />
             Bảo Mật
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between p-4 rounded-xl bg-slate-900/30 border border-slate-800/30">
+          <div className="flex items-center justify-between p-4 rounded-none bg-bg-elevated border border-border-weak">
             <div className="flex items-center gap-3">
-              <Shield className="h-5 w-5 text-teal-400" />
+              <Shield className="h-5 w-5 text-text-secondary" />
               <div>
-                <p className="text-sm font-medium text-white">Đăng Nhập Cuối</p>
-                <p className="text-xs text-slate-500">Phiên đăng nhập hiện tại</p>
+                <p className="text-sm font-medium text-text-primary">Đăng Nhập Cuối</p>
+                <p className="text-xs text-text-primary">Phiên đăng nhập hiện tại</p>
               </div>
             </div>
-            <span className="text-xs text-slate-400">Active now</span>
+            <span className="text-xs text-text-muted">Active now</span>
           </div>
-          <Button variant="outline" onClick={() => setShowPasswordForm(!showPasswordForm)} className="border-slate-700 text-slate-300 hover:bg-slate-800">
+          <Button variant="outline" onClick={() => setShowPasswordForm(!showPasswordForm)} className="border-border-weak text-text-secondary hover:bg-bg-elevated">
             Đổi Mật Khẩu
           </Button>
           {showPasswordForm && (
-            <div className="space-y-3 p-4 rounded-xl bg-slate-900/30 border border-slate-800/30">
+            <div className="space-y-3 p-4 rounded-none bg-bg-elevated border border-border-weak">
               <div className="space-y-2">
-                <Label className="text-slate-400">Mật khẩu hiện tại</Label>
-                <Input type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className="bg-slate-900/50 border-slate-800 text-white" />
+                <Label className="text-text-muted">Mật khẩu hiện tại</Label>
+                <Input type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className="bg-bg-elevated border-border-weak text-text-primary" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-400">Mật khẩu mới</Label>
-                <Input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="bg-slate-900/50 border-slate-800 text-white" />
+                <Label className="text-text-muted">Mật khẩu mới</Label>
+                <Input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="bg-bg-elevated border-border-weak text-text-primary" />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-400">Xác nhận mật khẩu mới</Label>
-                <Input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="bg-slate-900/50 border-slate-800 text-white" />
+                <Label className="text-text-muted">Xác nhận mật khẩu mới</Label>
+                <Input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="bg-bg-elevated border-border-weak text-text-primary" />
               </div>
-              <Button onClick={handleChangePassword} disabled={isChangingPassword} className="bg-teal-500 hover:bg-teal-400 text-slate-950">
+              <Button onClick={handleChangePassword} disabled={isChangingPassword} className="bg-accent-green hover:bg-bg-elevated text-text-primary">
                 {isChangingPassword ? 'Đang xử lý...' : 'Xác nhận đổi'}
               </Button>
             </div>

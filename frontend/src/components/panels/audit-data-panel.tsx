@@ -49,17 +49,17 @@ export default function AuditDataPanel({ auditCompleteness, auditGaps }: { audit
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div key="audit-checks-card" className="flex flex-col rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
-          <p className="text-sm font-semibold text-white">Audit checks</p>
-          <div className="mt-3 flex-grow space-y-2 text-sm text-slate-300">
+        <div key="audit-checks-card" className="flex flex-col rounded-none border border-border-weak bg-bg-panel p-4">
+          <p className="text-sm font-semibold text-text-primary">Audit checks</p>
+          <div className="mt-3 flex-grow space-y-2 text-sm text-text-secondary">
             {pagedChecks.length ? pagedChecks.map((item, idx) => (
-              <div key={`check-${item.action_type}-${idx}`} className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2">
+              <div key={`check-${item.action_type}-${idx}`} className="flex items-center justify-between rounded-none border border-border-weak bg-bg-elevated px-3 py-2">
                 <span>{item.action_type}</span>
                 <span>{item.count} · {item.present ? "PRESENT" : "MISSING"}</span>
               </div>
-            )) : <p className="text-slate-500">No audit checks found.</p>}
+            )) : <p className="text-text-primary">No audit checks found.</p>}
           </div>
-          <div className="mt-4 border-t border-slate-800 pt-3">
+          <div className="mt-4 border-t border-border-weak pt-3">
             <TablePager
               key="checks-pager"
               page={checksPage}
@@ -73,17 +73,17 @@ export default function AuditDataPanel({ auditCompleteness, auditGaps }: { audit
           </div>
         </div>
 
-        <div key="missing-actions-card" className="flex flex-col rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
-          <p className="text-sm font-semibold text-white">Missing actions</p>
-          <div className="mt-3 flex-grow space-y-2 text-sm text-slate-300">
+        <div key="missing-actions-card" className="flex flex-col rounded-none border border-border-weak bg-bg-panel p-4">
+          <p className="text-sm font-semibold text-text-primary">Missing actions</p>
+          <div className="mt-3 flex-grow space-y-2 text-sm text-text-secondary">
             {pagedMissing.length ? pagedMissing.map((item, idx) => (
-              <div key={`missing-${item.action_type}-${idx}`} className="rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2 text-slate-200">
+              <div key={`missing-${item.action_type}-${idx}`} className="rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-text-primary">
                 <p className="font-medium">{item.action_type}</p>
-                <p className="text-xs text-slate-400 mt-1">Owner: {item.owner_role} · {item.reason}</p>
+                <p className="text-xs text-text-muted mt-1">Owner: {item.owner_role} · {item.reason}</p>
               </div>
-            )) : <p className="text-slate-500">No missing actions.</p>}
+            )) : <p className="text-text-primary">No missing actions.</p>}
           </div>
-          <div className="mt-4 border-t border-slate-800 pt-3">
+          <div className="mt-4 border-t border-border-weak pt-3">
             <TablePager
               key="missing-pager"
               page={missingPage}

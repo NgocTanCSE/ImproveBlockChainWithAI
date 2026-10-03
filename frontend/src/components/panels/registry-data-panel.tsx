@@ -17,9 +17,9 @@ function RegistryDataPanel({ models }: { models: ModelRegistryItem[] }) {
         <MetricBlock label="Missing promoter" value={formatCompact(models.filter((item) => !item.promoted_by).length)} helper="Governance gap" tone="amber" />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-700">
-        <table className="min-w-full divide-y divide-slate-800 text-sm">
-          <thead className="bg-slate-900/80 text-slate-400">
+      <div className="overflow-hidden rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="bg-bg-panel text-text-muted">
             <tr>
               <th className="px-4 py-3 text-left font-medium">Model</th>
               <th className="px-4 py-3 text-left font-medium">Version</th>
@@ -27,7 +27,7 @@ function RegistryDataPanel({ models }: { models: ModelRegistryItem[] }) {
               <th className="px-4 py-3 text-left font-medium">Created</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800 bg-slate-950/60 text-slate-200">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {models.slice(0, 50).map((item) => (
               <tr key={item.id}>
                 <td className="px-4 py-3">{item.model_name}</td>

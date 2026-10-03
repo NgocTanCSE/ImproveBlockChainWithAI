@@ -9,10 +9,8 @@ import { io } from "socket.io-client";
 import {
   ChartColumn,
   Globe2,
-  Loader2,
   RefreshCcw,
   Shield,
-  Sparkles,
 } from "lucide-react";
 import type { Alert, BlockedTransfer, DashboardStats, FlowStats } from "@/lib/api";
 import {
@@ -29,7 +27,7 @@ import {
   mapUserRoleToDashboardRole, isUserAdminRole,
   fetchJson, formatAddress, formatCompact, formatEth, formatPercent, formatDateTime,
   ROLE_DEFINITIONS, ROLE_ICONS, ROLE_COLORS, QUICK_ROUTES, TONAL_STYLES,
-  CardShell, MetricCard, MetricBlock,
+  CardShell, MetricCard,
 } from "./dashboard-utils";
 import PolicyRulesPanel from "@/components/panels/policy-rules-panel";
 import OrganizationPanel from "./panels/organization-panel";
@@ -55,6 +53,7 @@ import AuditPanel from "./panels/audit-panel";
 import BatchUploadPanel from "./panels/batch-upload-panel";
 import ReportingSummaryPanel from "./panels/reporting-summary-panel";
 import AuditDataPanel from "./panels/audit-data-panel";
+
 import {
   Bar,
   BarChart,
@@ -111,10 +110,10 @@ export default function LiveDashboard() {
 
   // WebSocket for real-time threat alerts
   useEffect(() => {
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:8001";
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3007";
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     const socket = io(socketUrl, {
-      auth: { token },
+      auth: { token: token || undefined },
       query: token ? { token } : undefined,
     });
 
@@ -425,24 +424,24 @@ export default function LiveDashboard() {
             description: "Availability, latency, and flow are sourced from live backend metrics.",
             content: (
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                <div className="rounded-2xl border border-slate-700/70 bg-slate-950/60 p-4">
+                <div className="panel p-4">
                   {flowStats.length > 0 ? (
                     <ResponsiveContainer width="100%" height={300} minHeight={300}>
                       <LineChart data={flowChartData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                        <XAxis dataKey="date" tick={{ fill: "#94a3b8", fontSize: 11 }} stroke="#475569" tickLine={false} axisLine={false} />
-                        <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} stroke="#475569" tickLine={false} axisLine={false} />
-                        <Tooltip cursor={{ stroke: "#94a3b8", strokeWidth: 1 }} contentStyle={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)" }} labelStyle={{ color: "#f8fafc", fontWeight: 600 }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#525262" vertical={false} />
+                        <XAxis dataKey="date" tick={{ fill: "#A9A9B3", fontSize: 11 }} stroke="#525262" tickLine={false} axisLine={false} />
+                        <YAxis tick={{ fill: "#A9A9B3", fontSize: 11 }} stroke="#525262" tickLine={false} axisLine={false} />
+                        <Tooltip cursor={{ stroke: "#8888A0", strokeWidth: 1 }} contentStyle={{ background: "#1A1A1A", border: "2px solid #525262", color: "#EAEAEA" }} labelStyle={{ color: "#EAEAEA", fontWeight: 700 }} />
                         <Legend wrapperStyle={{ paddingTop: "20px" }} iconType="circle" />
-                        <Line type="monotone" dataKey="inflow" stroke={chartPalette[0]} strokeWidth={2} dot={false} name="Inflow" isAnimationActive={true} />
-                        <Line type="monotone" dataKey="outflow" stroke={chartPalette[1]} strokeWidth={2} dot={false} name="Outflow" isAnimationActive={true} />
+                        <Line type="monotone" dataKey="inflow" stroke={chartPalette[0]} strokeWidth={2} dot={false} name="Inflow" isAnimationActive={false} />
+                        <Line type="monotone" dataKey="outflow" stroke={chartPalette[1]} strokeWidth={2} dot={false} name="Outflow" isAnimationActive={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   ) : (
-                    <div className="flex h-[300px] items-center justify-center text-slate-500">
+                    <div className="flex h-[300px] items-center justify-center text-text-muted">
                       <div className="text-center">
-                        <p className="text-sm">No flow data available</p>
-                        <p className="text-xs text-slate-600 mt-2">Data will appear after transactions are processed</p>
+                        <p className="text-sm">NO FLOW DATA AVAILABLE</p>
+                        <p className="text-xs text-text-muted mt-2">Data will appear after transactions are processed</p>
                       </div>
                     </div>
                   )}
@@ -450,10 +449,10 @@ export default function LiveDashboard() {
                 <div className="grid gap-3">
                   {sloMetrics ? (
                     <>
-                      <MetricBlock label="Availability" value={formatPercent(sloMetrics.endpoint_health.availability_pct)} helper="Healthy / active endpoints" tone="teal" />
-                      <MetricBlock label="Error budget burn" value={formatPercent(sloMetrics.endpoint_health.error_budget_burn_pct)} helper="Current period" tone="teal" />
-                      <MetricBlock label="Ingest p95" value={`${sloMetrics.latency_slo.ingest_p95_ms.toFixed(0)} ms`} helper={`Target ${sloMetrics.latency_slo.ingest_target_ms.toFixed(0)} ms`} tone="teal" />
-                      <MetricBlock label="Decode p95" value={`${sloMetrics.latency_slo.decode_p95_ms.toFixed(0)} ms`} helper={`Target ${sloMetrics.latency_slo.decode_target_ms.toFixed(0)} ms`} tone="teal" />
+                      <MetricCard label="Availability" value={formatPercent(sloMetrics.endpoint_health.availability_pct)} hint="Healthy / active endpoints" accentClass="teal" />
+                      <MetricCard label="Error budget burn" value={formatPercent(sloMetrics.endpoint_health.error_budget_burn_pct)} hint="Current period" accentClass="teal" />
+                      <MetricCard label="Ingest p95" value={`${sloMetrics.latency_slo.ingest_p95_ms.toFixed(0)} ms`} hint={`Target ${sloMetrics.latency_slo.ingest_target_ms.toFixed(0)} ms`} accentClass="teal" />
+                      <MetricCard label="Decode p95" value={`${sloMetrics.latency_slo.decode_p95_ms.toFixed(0)} ms`} hint={`Target ${sloMetrics.latency_slo.decode_target_ms.toFixed(0)} ms`} accentClass="teal" />
                     </>
                   ) : null}
                 </div>
@@ -475,7 +474,7 @@ export default function LiveDashboard() {
         case 3:
           return { title: "Pipeline operations", description: "Throughput and decode latency from the ingest pipeline.", content: <PipelineTable metrics={pipelineMetrics} summary={pipelineSummary} /> };
         case 4:
-          return { title: "Diagnostics logs", description: "Real-time system diagnostics, API monitoring, and error tracking.", content: <DiagnosticsLogsPanel logs={diagnosticsLogs} /> };
+          return { title: "Diagnostics Logs", description: "Real-time system diagnostics, API monitoring, and error tracking.", content: <DiagnosticsLogsPanel logs={diagnosticsLogs} /> };
         default:
           return {
             title: "SLO data panels",
@@ -568,130 +567,125 @@ export default function LiveDashboard() {
   ]);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#08080a] text-slate-100">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(20,184,166,0.10),_transparent_35%),radial-gradient(circle_at_top_right,_rgba(217,119,6,0.08),_transparent_30%)]" />
-      <div className="absolute inset-0 opacity-10 [background-image:linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:72px_72px]" />
+    <div className="relative min-h-screen bg-bg-primary text-text-primary font-mono">
+      <div className="absolute inset-0 opacity-[0.03] [background-image:linear-gradient(rgba(234,234,238,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(234,234,238,0.02)_1px,transparent_1px)] [background-size:72px_72px]" />
 
       <div className="relative w-full px-4 py-4 md:px-6 md:py-6">
-        <header className="mb-4 rounded-[32px] border border-slate-800/70 bg-slate-950/78 p-4 shadow-[0_30px_80px_rgba(0,0,0,0.5)] backdrop-blur-xl md:p-5">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-start gap-4">
-              <div className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-teal-300 via-slate-100 to-amber-300 shadow-[0_16px_40px_rgba(20,184,166,0.18)]">
-                <Shield className="h-8 w-8 text-black" />
-                <div className="absolute inset-0 bg-white/10" />
+        {/* Brutalist header bar */}
+        <header className="panel-thick mb-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between" data-label="[ OPERATIONS CENTER ]">
+          <div className="flex items-start gap-4">
+            <div className="flex h-14 w-14 items-center justify-center border-4 border-border-warm bg-bg-elevated">
+              <Shield className="h-8 w-8 text-text-primary" />
+            </div>
+            <div>
+              <div className="inline-block border-2 border-border-warm px-3 py-1 text-[0.7rem] font-black uppercase tracking-widest text-accent-green">
+                LIVE
               </div>
-              <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/20 bg-teal-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-teal-50">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Live data only
-                </div>
-                <h1 className="mt-3 text-2xl font-semibold text-slate-50 md:text-4xl">Blockchain AI Operations Console</h1>
-                <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <p className="max-w-3xl text-sm leading-6 text-slate-400 md:text-base">
-                    Real-time blockchain diagnostics and role-specific AI controls.
-                  </p>
-                  {activeOrgSlug && (
-                    <div className="inline-flex items-center gap-2 rounded-full border border-teal-500/40 bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-300">
-                      <Globe2 className="h-3.5 w-3.5" />
-                      Tenant: {activeOrgSlug.toUpperCase()}
-                    </div>
-                  )}
-                </div>
+              <h1 className="mt-3 text-2xl font-black uppercase tracking-tighter text-text-primary md:text-4xl">
+                Blockchain AI Operations Console
+              </h1>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <p className="max-w-3xl text-sm leading-6 text-text-secondary md:text-base">
+                  Real-time blockchain diagnostics and role-specific AI controls.
+                </p>
+                {activeOrgSlug && (
+                  <div className="inline-block border-2 border-border-warm px-3 py-1 text-xs font-black uppercase text-text-primary">
+                    Tenant: {activeOrgSlug.toUpperCase()}
+                  </div>
+                )}
               </div>
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/50 p-1">
-                {availableRoles.map((entry) => {
-                  const isActive = entry.key === activeRole;
-                  const isSwitching = roleSwitchingKey === entry.key;
-                  const disableRoleButtons = roleSwitchingKey !== null;
-                  return (
-                    <button
-                      key={entry.key}
-                      type="button"
-                      disabled={disableRoleButtons}
-                      onClick={() => {
-                        if (entry.key === activeRole || roleSwitchingKey) return;
-                        setRoleSwitchingKey(entry.key);
-                        setActiveRole(entry.key);
-                        setActiveFeatureIndex(0);
-                        updateQuery({ role: entry.key, feature: 0 });
-                      }}
-                      className={[
-                        "inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-80",
-                        isActive ? `${entry.accentClass} shadow-lg` : "text-slate-400 hover:text-slate-200 hover:bg-slate-900",
-                      ].join(" ")}
-                    >
-                      {isSwitching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                      {entry.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Role switcher — brutalist segmented buttons */}
+            <div className="flex items-center gap-1 border-2 border-border-weak p-1">
+              {availableRoles.map((entry) => {
+                const isActive = entry.key === activeRole;
+                const isSwitching = roleSwitchingKey === entry.key;
+                const disableRoleButtons = roleSwitchingKey !== null;
+                return (
+                  <button
+                    key={entry.key}
+                    type="button"
+                    disabled={disableRoleButtons}
+                    onClick={() => {
+                      if (entry.key === activeRole || roleSwitchingKey) return;
+                      setRoleSwitchingKey(entry.key);
+                      setActiveRole(entry.key);
+                      setActiveFeatureIndex(0);
+                      updateQuery({ role: entry.key, feature: 0 });
+                    }}
+                    className={[
+                      "inline-flex items-center gap-2 px-3 py-1.5 text-xs font-black uppercase tracking-wider transition",
+                      isActive
+                        ? "border-2 border-accent-red bg-accent-red text-bg-primary"
+                        : "text-text-secondary hover:text-text-primary hover:bg-bg-elevated",
+                    ].join(" ")}
+                  >
+                    {entry.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
 
-              <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/50 p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCurrentChain("ethereum");
-                    void loadLiveData(activeRole, "manual", "ethereum");
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${currentChain === "ethereum" ? "bg-teal-300 text-slate-950 shadow-lg" : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"}`}
-                >
-                  ETH
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCurrentChain("bsc");
-                    void loadLiveData(activeRole, "manual", "bsc");
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${currentChain === "bsc" ? "bg-amber-300 text-slate-950 shadow-lg" : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"}`}
-                >
-                  BSC
-                </button>
-              </div>
-
+            {/* Chain selector — brutalist toggle */}
+            <div className="flex items-center gap-1 border-2 border-border-weak p-1">
               <button
                 type="button"
-                onClick={() => void loadLiveData(activeRole, "manual")}
-                className="inline-flex items-center gap-2 rounded-xl border border-teal-400/30 bg-slate-900/80 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-teal-300 hover:bg-slate-800"
+                onClick={() => {
+                  setCurrentChain("ethereum");
+                  void loadLiveData(activeRole, "manual", "ethereum");
+                }}
+                className={`px-3 py-1.5 text-xs font-black uppercase transition ${currentChain === "ethereum" ? "border-2 border-accent-green bg-accent-green text-bg-primary" : "text-text-secondary hover:text-text-primary"}`}
               >
-                <RefreshCcw className="h-4 w-4" />
-                Refresh
+                ETH
               </button>
-
-              <a
-                href="/user/exchange"
-                className="inline-flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-sm font-medium text-amber-300 transition hover:border-amber-300 hover:bg-amber-500/20"
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentChain("bsc");
+                  void loadLiveData(activeRole, "manual", "bsc");
+                }}
+                className={`px-3 py-1.5 text-xs font-black uppercase transition ${currentChain === "bsc" ? "border-2 border-accent-green bg-accent-green text-bg-primary" : "text-text-secondary hover:text-text-primary"}`}
               >
-                User Test
-              </a>
+                BSC
+              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => void loadLiveData(activeRole, "manual")}
+              className="btn btn-primary"
+            >
+              REFRESH
+            </button>
           </div>
         </header>
 
         {error ? (
-          <div className="mb-4 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-50">Live data error: {error}</div>
+          <div className="panel-thick mb-4 border-accent-red text-xs text-accent-red" data-label="[ ERROR ]">
+            Live data error: {error}
+          </div>
         ) : null}
 
-        <div className={`grid grid-cols-1 gap-4 transition-all duration-300 ${isSidebarCollapsed ? "xl:grid-cols-[80px_1fr]" : "xl:grid-cols-[300px_1fr]"}`}>
-          <aside className={`rounded-[30px] border border-slate-800/70 bg-slate-950/70 p-4 shadow-[0_30px_80px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-all duration-300 ${isSidebarCollapsed ? "items-center overflow-hidden" : ""}`}>
+        <div className={`grid grid-cols-1 gap-4 ${isSidebarCollapsed ? "xl:grid-cols-[60px_1fr]" : "xl:grid-cols-[300px_1fr]"}`}>
+          {/* Brutalist sidebar */}
+          <aside className={`panel-thick transition-all  ${isSidebarCollapsed ? "items-center overflow-hidden" : ""}`} data-label="[ ROLE: ADMIN ]">
             <div className="mb-4 flex items-center justify-between">
               {!isSidebarCollapsed && (
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.3em] text-slate-500">Sidebar functions</p>
-                  <h2 className="mt-2 text-lg font-semibold text-slate-50">{role.label}</h2>
+                  <p className="text-[0.65rem] uppercase tracking-widest text-text-muted">[ SIDEBAR FUNCTIONS ]</p>
+                  <h2 className="mt-2 text-lg font-black uppercase text-text-primary">{role.label}</h2>
                 </div>
               )}
               <button
                 type="button"
                 onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900/50 text-slate-400 hover:text-slate-100"
+                className="flex h-8 w-8 items-center justify-center border-2 border-border-weak bg-bg-elevated text-text-muted hover:text-text-primary"
                 title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
               >
-                <RefreshCcw className={`h-4 w-4 transition-transform duration-500 ${isSidebarCollapsed ? "rotate-180" : ""}`} />
+                <RefreshCcw className={`h-4 w-4 ${isSidebarCollapsed ? "rotate-180" : ""}`} />
               </button>
             </div>
 
@@ -701,8 +695,8 @@ export default function LiveDashboard() {
                 { title: "Functions", start: 2, end: 4 },
                 { title: "Data", start: 4, end: 6 },
               ].map((group) => (
-                <div key={group.title} className="space-y-2">
-                  <p className="px-1 text-[11px] uppercase tracking-[0.3em] text-slate-500">{group.title}</p>
+                <div key={group.title} className="space-y-1">
+                  <p className="px-1 text-[0.65rem] uppercase tracking-widest text-text-muted">{group.title}</p>
                   {role.sidebarFeatures.slice(group.start, group.end).map((feature, offset) => {
                     const index = group.start + offset;
                     const Icon = sidebarIcons[index % sidebarIcons.length];
@@ -717,19 +711,19 @@ export default function LiveDashboard() {
                           updateQuery({ role: role.key, feature: index });
                         }}
                         className={[
-                          "w-full rounded-2xl border px-3 py-3 text-left transition",
+                          "w-full border-2 px-3 py-3 text-left transition",
                           isActiveFeature
-                            ? "border-teal-400/60 bg-slate-800/90 text-slate-50 shadow-[0_12px_24px_rgba(20,184,166,0.12)]"
-                            : "border-slate-800 bg-slate-900/40 text-slate-300 hover:border-amber-400/40 hover:bg-slate-900/80",
+                            ? "border-accent-green bg-bg-elevated text-text-primary"
+                            : "border-border-weak text-text-secondary hover:border-accent-red hover:text-text-primary",
                         ].join(" ")}
                       >
                         <div className="flex items-center gap-3">
-                          <span className={["flex h-9 w-9 items-center justify-center rounded-xl border", isActiveFeature ? role.highlightClass : "border-slate-800 bg-slate-950/70 text-slate-400"].join(" ")}>
+                          <span className={["flex h-9 w-9 items-center justify-center border-2", isActiveFeature ? "border-accent-red bg-bg-primary text-text-primary" : "border-border-weak text-text-muted"].join(" ")}>
                             <Icon className="h-4 w-4" />
                           </span>
-                          <div className={`min-w-0 transition-opacity duration-300 ${isSidebarCollapsed ? "w-0 opacity-0 overflow-hidden" : "w-auto opacity-100"}`}>
-                            <p className="text-sm font-medium">{feature}</p>
-                            <p className="text-xs text-slate-500">{isActiveFeature ? "Open live panel" : "Switch view"}</p>
+                          <div className={`min-w-0 ${isSidebarCollapsed ? "w-0 opacity-0 overflow-hidden" : "w-auto opacity-100"}`}>
+                            <p className="text-sm font-black uppercase">{feature}</p>
+                            <p className="text-xs text-text-muted">{isActiveFeature ? "OPEN LIVE PANEL" : "SWITCH VIEW"}</p>
                           </div>
                         </div>
                       </button>
@@ -740,16 +734,21 @@ export default function LiveDashboard() {
             </div>
           </aside>
 
-          <main className="min-h-[600px] space-y-4 rounded-[30px] border border-slate-800/70 bg-slate-950/70 p-4 shadow-[0_30px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl md:p-5">
+          {/* Main content area */}
+          <main className="panel-thick min-h-[600px]" data-label={`[ ${selectedPanel.title.toUpperCase()} ]`}>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
               {roleMetricCards.map((card, i) => (
-                <div key={card.label} className="animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both" style={{ animationDelay: `${i * 100}ms` }}>
-                  <MetricCard label={card.label} value={card.value} hint={card.hint} accentClass={TONAL_STYLES[card.tone]} />
-                </div>
+                <MetricCard
+                  key={card.label}
+                  label={card.label}
+                  value={card.value}
+                  hint={card.hint}
+                  accentClass={card.tone}
+                />
               ))}
             </div>
 
-            <CardShell key={`${activeRole}-${activeFeatureIndex}`} title={selectedPanel.title} subtitle={selectedPanel.description} icon={ChartColumn}>
+            <CardShell title={selectedPanel.title} subtitle={selectedPanel.description} icon={ChartColumn}>
               {selectedPanel.content}
             </CardShell>
           </main>

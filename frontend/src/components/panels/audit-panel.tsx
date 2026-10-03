@@ -20,16 +20,16 @@ export default function AuditPanel({ auditCompleteness, auditGaps }: { auditComp
         <MetricBlock label="Present actions" value={auditCompleteness ? `${auditCompleteness.present_actions}/${auditCompleteness.required_actions}` : "-"} helper="Audit coverage" tone="teal" />
         <MetricBlock label="Missing actions" value={auditGaps ? formatCompact(auditGaps.missing_count) : "-"} helper="Gaps needing evidence" tone="teal" />
       </div>
-      <div className="overflow-hidden rounded-2xl border border-slate-700">
-        <table className="min-w-full divide-y divide-slate-800 text-sm">
-          <thead className="bg-slate-900/80 text-slate-400">
+      <div className="overflow-hidden rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="bg-bg-panel text-text-muted">
             <tr>
               <th className="px-4 py-3 text-left font-medium">Action</th>
               <th className="px-4 py-3 text-left font-medium">Count</th>
               <th className="px-4 py-3 text-left font-medium">Present</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800 bg-slate-950/60 text-slate-200">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {auditCompleteness?.checks.slice(0, 8).map((check) => (
               <tr key={check.action_type}>
                 <td className="px-4 py-3">{check.action_type}</td>

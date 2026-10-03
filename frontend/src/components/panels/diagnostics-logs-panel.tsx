@@ -46,13 +46,13 @@ function DiagnosticsLogsPanel({
   }, [includeArchived]);
 
   const logTypeColors: Record<string, string> = {
-    error: "bg-amber-500/20 text-amber-200 border-amber-500/30",
-    info: "bg-teal-500/20 text-teal-100 border-teal-500/30",
-    api_call: "bg-slate-500/20 text-slate-200 border-slate-500/30",
-    api_error: "bg-amber-500/20 text-amber-200 border-amber-500/30",
-    ai_service: "bg-slate-500/20 text-slate-200 border-slate-500/30",
-    success: "bg-teal-500/20 text-teal-100 border-teal-500/30",
-    warning: "bg-amber-500/20 text-amber-200 border-amber-500/30",
+    error: "bg-accent-red/15 text-amber-200 border-border-weak",
+    info: "bg-accent-green/15 text-text-primary border-border-weak",
+    api_call: "bg-bg-elevated text-text-primary border-border-weak",
+    api_error: "bg-accent-red/15 text-amber-200 border-border-weak",
+    ai_service: "bg-bg-elevated text-text-primary border-border-weak",
+    success: "bg-accent-green/15 text-text-primary border-border-weak",
+    warning: "bg-accent-red/15 text-amber-200 border-border-weak",
   };
 
   const filteredLogs = mutableLogs.filter((log) => {
@@ -141,13 +141,13 @@ function DiagnosticsLogsPanel({
           type="date"
           value={exportDate}
           onChange={(event) => setExportDate(event.target.value)}
-          className="h-10 rounded-xl border border-slate-800 bg-slate-950 px-3 text-sm text-slate-200 outline-none"
+          className="h-10 rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none"
         />
         <button
           type="button"
           disabled={isExporting}
           onClick={() => void handleExport()}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-teal-400/50 hover:text-slate-50 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-border-weak hover:text-text-primary disabled:opacity-60"
         >
           <Download className="h-3.5 w-3.5" />
           {isExporting ? "Exporting..." : "Export CSV"}
@@ -156,7 +156,7 @@ function DiagnosticsLogsPanel({
           type="button"
           disabled={isArchiving || filteredLogs.length === 0}
           onClick={() => void handleArchivefiltered(true)}
-          className="inline-flex items-center gap-2 rounded-xl border border-teal-400/40 bg-teal-400/10 px-3 py-2 text-xs font-medium text-teal-50 transition hover:border-teal-300/60 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-none border border-accent-green/40 bg-bg-elevated px-3 py-2 text-xs font-medium text-teal-50 transition hover:border-accent-green/25 disabled:opacity-60"
         >
           <Archive className="h-3.5 w-3.5" />
           {isArchiving ? "Archiving..." : `Archive filtered (${filteredLogs.length})`}
@@ -165,12 +165,12 @@ function DiagnosticsLogsPanel({
           type="button"
           disabled={isArchiving || filteredLogs.length === 0}
           onClick={() => void handleArchivefiltered(false)}
-          className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs font-medium text-amber-50 transition hover:border-amber-300/60 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-none border border-accent-red/40 bg-bg-elevated px-3 py-2 text-xs font-medium text-amber-50 transition hover:border-accent-green/25 disabled:opacity-60"
         >
           <Archive className="h-3.5 w-3.5" />
           {isArchiving ? "Updating..." : "Unarchive filtered"}
         </button>
-        <label className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-300">
+        <label className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-xs text-text-secondary">
           <input
             type="checkbox"
             checked={includeArchived}
@@ -183,23 +183,23 @@ function DiagnosticsLogsPanel({
           />
           Include archived
         </label>
-        {isReloading ? <span className="text-xs text-slate-500">Reloading logs...</span> : null}
+        {isReloading ? <span className="text-xs text-text-primary">Reloading logs...</span> : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-teal-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
           <input
             value={searchFilter}
             onChange={(event) => setSearchFilter(event.target.value)}
             placeholder="Search message or endpoint..."
-            className="h-10 w-full rounded-xl border border-slate-800 bg-slate-950 pl-9 pr-3 text-sm text-slate-200 outline-none transition focus:border-teal-400/50"
+            className="h-10 w-full rounded-none border border-border-weak bg-bg-panel pl-9 pr-3 text-sm text-text-primary outline-none transition focus:border-border-weak"
           />
         </div>
         <select
           value={typeFilter}
           onChange={(event) => setTypeFilter(event.target.value)}
-          className="h-10 rounded-xl border border-slate-800 bg-slate-950 px-3 text-sm text-slate-200 outline-none"
+          className="h-10 rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none"
         >
           <option value="all">All types</option>
           {uniqueTypes.map((type) => (
@@ -210,9 +210,9 @@ function DiagnosticsLogsPanel({
         </select>
       </div>
 
-      <div className="overflow-auto rounded-2xl border border-slate-800">
-        <table className="min-w-full divide-y divide-slate-800 text-sm">
-          <thead className="sticky top-0 bg-slate-900/80 text-slate-400">
+      <div className="overflow-auto rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="sticky top-0 bg-bg-panel text-text-muted">
             <tr>
               <th className="px-4 py-3 text-left font-medium">Timestamp</th>
               <th className="px-4 py-3 text-left font-medium">Type</th>
@@ -221,24 +221,24 @@ function DiagnosticsLogsPanel({
               <th className="px-4 py-3 text-left font-medium">Endpoint</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800 bg-slate-950/60 text-slate-200">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {filteredLogs.slice(0, 50).map((log, idx) => (
-              <tr key={idx} className="hover:bg-slate-900/30">
-                <td className="px-4 py-3 whitespace-nowrap text-xs text-slate-400">{new Date(log.timestamp).toLocaleTimeString()}</td>
+              <tr key={idx} className="hover:bg-bg-elevated">
+                <td className="px-4 py-3 whitespace-nowrap text-xs text-text-muted">{new Date(log.timestamp).toLocaleTimeString()}</td>
                 <td className="px-4 py-3">
-                  <span className={`inline-block rounded-lg border px-2 py-1 text-xs font-medium ${logTypeColors[(log.log_type || "").toLowerCase()] || "bg-slate-700/50 text-slate-200"}`}>
+                  <span className={`inline-block rounded-none border px-2 py-1 text-xs font-medium ${logTypeColors[(log.log_type || "").toLowerCase()] || "bg-bg-elevated text-text-primary"}`}>
                     {(log.log_type || "unknown").toUpperCase()}
                   </span>
                 </td>
-                <td className="px-4 py-3 max-w-sm truncate text-slate-300">{log.message}</td>
+                <td className="px-4 py-3 max-w-sm truncate text-text-secondary">{log.message}</td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   {log.status_code ? (
                     <span
                       className={`inline-block rounded px-2 py-1 text-xs font-semibold ${log.status_code >= 200 && log.status_code < 300
-                        ? "bg-teal-500/20 text-teal-100"
+                        ? "bg-accent-green/15 text-text-primary"
                         : log.status_code >= 400
-                          ? "bg-amber-500/20 text-amber-100"
-                          : "bg-slate-700/20 text-slate-300"
+                          ? "bg-accent-red/15 text-text-primary"
+                          : "bg-bg-elevated/15 text-text-secondary"
                         }`}
                     >
                       {log.status_code}
@@ -247,12 +247,12 @@ function DiagnosticsLogsPanel({
                     "-"
                   )}
                 </td>
-                <td className="px-4 py-3 max-w-xs truncate text-xs text-slate-400">{log.endpoint || "-"}</td>
+                <td className="px-4 py-3 max-w-xs truncate text-xs text-text-muted">{log.endpoint || "-"}</td>
               </tr>
             ))}
             {filteredLogs.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-sm text-slate-500">
+                <td colSpan={5} className="px-4 py-6 text-center text-sm text-text-primary">
                   No logs match current filters.
                 </td>
               </tr>
@@ -261,7 +261,7 @@ function DiagnosticsLogsPanel({
         </table>
       </div>
 
-      <div className="text-xs text-slate-500">
+      <div className="text-xs text-text-primary">
         Showing {Math.min(50, filteredLogs.length)} of {filteredLogs.length} logs • Total in system: {mutableLogs.length}
       </div>
     </div>

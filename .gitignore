@@ -320,6 +320,10 @@ service-account*.json
 models/trained/
 checkpoints/
 
+# Generated report figures (regenerable via scripts/generate_all_charts.py etc.)
+figures/*.png
+figures/*.pdf
+
 # ==========================================
 # Temporary files
 # ==========================================

@@ -98,14 +98,14 @@ export default function BatchUploadPage() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0c] pt-24 pb-12">
-      <div className="max-w-4xl mx-auto px-4 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      <div className="max-w-4xl mx-auto px-4 space-y-8    duration-700">
         <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold text-white tracking-tight">Batch Data Ingestion</h1>
-          <p className="text-slate-400 max-w-lg mx-auto">Upload transaction datasets for retrospective AI risk analysis and historical scanning.</p>
+          <h1 className="text-4xl font-bold text-text-primary tracking-tight">Batch Data Ingestion</h1>
+          <p className="text-text-muted max-w-lg mx-auto">Upload transaction datasets for retrospective AI risk analysis and historical scanning.</p>
         </div>
 
         {!result ? (
-          <Card className="bg-slate-900/40 border-slate-800 border-dashed border-2 hover:border-teal-500/50 transition-all">
+          <Card className="bg-bg-elevated border-border-weak border-dashed border-2 hover:border-border-weak transition-all">
             <CardContent className="flex flex-col items-center justify-center py-20 text-center">
               <input
                 ref={fileInputRef}
@@ -114,39 +114,39 @@ export default function BatchUploadPage() {
                 onChange={handleFileChange}
                 className="hidden"
               />
-              <div className="h-20 w-20 rounded-full bg-slate-800 flex items-center justify-center mb-6">
-                <Upload className="h-10 w-10 text-teal-400" />
+              <div className="h-20 w-20 rounded-none bg-bg-elevated flex items-center justify-center mb-6">
+                <Upload className="h-10 w-10 text-text-secondary" />
               </div>
 
               {selectedFile ? (
                 <>
-                  <p className="text-white font-medium">{selectedFile.name}</p>
-                  <p className="text-slate-500 text-sm mt-1">{(selectedFile.size / 1024).toFixed(1)} KB</p>
+                  <p className="text-text-primary font-medium">{selectedFile.name}</p>
+                  <p className="text-text-primary text-sm mt-1">{(selectedFile.size / 1024).toFixed(1)} KB</p>
                 </>
               ) : (
                 <>
-                  <h3 className="text-xl font-semibold text-white mb-2">Select a CSV file</h3>
-                  <p className="text-slate-500 mb-8 max-w-xs">Required columns: from_address, to_address, amount</p>
+                  <h3 className="text-xl font-semibold text-text-primary mb-2">Select a CSV file</h3>
+                  <p className="text-text-primary mb-8 max-w-xs">Required columns: from_address, to_address, amount</p>
                 </>
               )}
 
               {isUploading ? (
                 <div className="w-full max-w-sm space-y-4 mt-6">
-                  <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-teal-500 transition-all duration-300" style={{ width: `${progress}%` }} />
+                  <div className="h-2 w-full bg-bg-elevated rounded-none overflow-hidden">
+                    <div className="h-full bg-accent-green transition-none" style={{ width: `${progress}%` }} />
                   </div>
-                  <p className="text-sm text-slate-400 flex items-center justify-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                  <p className="text-sm text-text-muted flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 " />
                     Processing... {progress}%
                   </p>
                 </div>
               ) : (
                 <div className="flex gap-3 mt-6">
-                  <Button onClick={() => fileInputRef.current?.click()} variant="outline" className="border-slate-700 text-slate-300">
+                  <Button onClick={() => fileInputRef.current?.click()} variant="outline" className="border-border-weak text-text-secondary">
                     Choose File
                   </Button>
                   {selectedFile && (
-                    <Button onClick={handleUpload} className="bg-teal-500 hover:bg-teal-600 text-slate-950 font-bold px-10">
+                    <Button onClick={handleUpload} className="bg-accent-green  text-text-primary font-bold px-10">
                       Upload & Analyze
                     </Button>
                   )}
@@ -155,35 +155,35 @@ export default function BatchUploadPage() {
             </CardContent>
           </Card>
         ) : (
-          <Card className="bg-slate-900/50 border-teal-500/30 overflow-hidden">
-            <div className="bg-teal-500/10 p-6 flex items-center gap-4 border-b border-teal-500/20">
-              <CheckCircle2 className="h-8 w-8 text-teal-500" />
+          <Card className="bg-bg-elevated border-border-weak overflow-hidden">
+            <div className="bg-bg-elevated p-6 flex items-center gap-4 border-b border-accent-green/15">
+              <CheckCircle2 className="h-8 w-8 text-text-secondary" />
               <div>
-                <h3 className="text-xl font-bold text-white">Upload Successful</h3>
-                <p className="text-teal-400/70 text-sm">Processed {result.processed} transactions. {result.blocked} blocked, {result.failed} failed.</p>
+                <h3 className="text-xl font-bold text-text-primary">Upload Successful</h3>
+                <p className="text-text-secondary/30 text-sm">Processed {result.processed} transactions. {result.blocked} blocked, {result.failed} failed.</p>
               </div>
             </div>
             <CardContent className="p-8">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold">Processed</p>
-                  <p className="text-3xl font-bold text-teal-400">{result.processed}</p>
-                  <p className="text-xs text-slate-400">Transactions accepted</p>
+                  <p className="text-xs text-text-primary uppercase tracking-widest font-semibold">Processed</p>
+                  <p className="text-3xl font-bold text-text-secondary">{result.processed}</p>
+                  <p className="text-xs text-text-muted">Transactions accepted</p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold">Blocked</p>
-                  <p className="text-3xl font-bold text-red-500">{result.blocked}</p>
-                  <p className="text-xs text-slate-400">Blacklisted receivers</p>
+                  <p className="text-xs text-text-primary uppercase tracking-widest font-semibold">Blocked</p>
+                  <p className="text-3xl font-bold text-accent-red">{result.blocked}</p>
+                  <p className="text-xs text-text-muted">Blacklisted receivers</p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold">Failed</p>
-                  <p className="text-3xl font-bold text-amber-400">{result.failed}</p>
-                  <p className="text-xs text-slate-400">Processing errors</p>
+                  <p className="text-xs text-text-primary uppercase tracking-widest font-semibold">Failed</p>
+                  <p className="text-3xl font-bold text-text-secondary">{result.failed}</p>
+                  <p className="text-xs text-text-muted">Processing errors</p>
                 </div>
               </div>
               <div className="mt-8 flex gap-4">
-                <Button onClick={resetUpload} className="flex-1 bg-slate-800 hover:bg-slate-700">Upload Another</Button>
-                <Button onClick={() => window.location.href = "/user/dashboard"} className="flex-1 bg-teal-500 text-slate-950 font-bold hover:bg-teal-600">
+                <Button onClick={resetUpload} className="flex-1 bg-bg-elevated hover:bg-bg-elevated">Upload Another</Button>
+                <Button onClick={() => window.location.href = "/user/dashboard"} className="flex-1 bg-accent-green text-text-primary font-bold ">
                   Go to Dashboard <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </div>
@@ -192,28 +192,28 @@ export default function BatchUploadPage() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card className="bg-slate-900/30 border-slate-800/50">
+          <Card className="bg-bg-elevated border-border-weak">
             <CardHeader className="flex flex-row items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
+              <div className="p-2 rounded-none bg-blue-500/10 text-text-secondary">
                 <FileText className="h-5 w-5" />
               </div>
-              <CardTitle className="text-base text-white">CSV Format</CardTitle>
+              <CardTitle className="text-base text-text-primary">CSV Format</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-slate-400 leading-relaxed">Required columns: from_address, to_address, amount. Optional: chain (default: ethereum).</p>
-              <pre className="mt-2 text-xs text-slate-500 bg-slate-950/50 rounded-lg p-3">from_address,to_address,amount
+              <p className="text-sm text-text-muted leading-relaxed">Required columns: from_address, to_address, amount. Optional: chain (default: ethereum).</p>
+              <pre className="mt-2 text-xs text-text-primary bg-bg-elevated rounded-none p-3">from_address,to_address,amount
 0xabc...,0xdef...,0.5</pre>
             </CardContent>
           </Card>
-          <Card className="bg-slate-900/30 border-slate-800/50">
+          <Card className="bg-bg-elevated border-border-weak">
             <CardHeader className="flex flex-row items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400">
+              <div className="p-2 rounded-none bg-bg-elevated text-text-secondary">
                 <AlertCircle className="h-5 w-5" />
               </div>
-              <CardTitle className="text-base text-white">Compliance Alert</CardTitle>
+              <CardTitle className="text-base text-text-primary">Compliance Alert</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-slate-400 leading-relaxed">Large batch uploads are subject to automatic Audit Logging. Ensure all data conforms to GDPR and local financial privacy laws.</p>
+              <p className="text-sm text-text-muted leading-relaxed">Large batch uploads are subject to automatic Audit Logging. Ensure all data conforms to GDPR and local financial privacy laws.</p>
             </CardContent>
           </Card>
         </div>

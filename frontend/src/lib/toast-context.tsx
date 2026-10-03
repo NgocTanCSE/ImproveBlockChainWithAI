@@ -37,12 +37,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={item.id}
             className={[
-              "rounded-xl border px-3 py-2 text-sm shadow-lg backdrop-blur",
+              "rounded-none border px-3 py-2 text-sm  ",
               item.tone === "success"
                 ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-100"
                 : item.tone === "error"
                   ? "border-red-500/40 bg-red-500/15 text-red-100"
-                  : "border-slate-500/40 bg-slate-500/15 text-slate-100",
+                  : "border-border-weak bg-bg-elevated/15 text-text-primary",
             ].join(" ")}
           >
             {item.message}

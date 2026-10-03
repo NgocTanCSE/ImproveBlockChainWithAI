@@ -85,13 +85,13 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
   }
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+    <div className="rounded-none border border-border-weak bg-bg-panel p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-white">Data integrity controls</p>
-          <p className="mt-1 text-xs text-slate-400">DB-first readiness for role modules and controls</p>
+          <p className="text-sm font-semibold text-text-primary">Data integrity controls</p>
+          <p className="mt-1 text-xs text-text-muted">DB-first readiness for role modules and controls</p>
         </div>
-        <span className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${report.overall_ok ? "border-teal-400/40 bg-teal-400/10 text-teal-50" : "border-amber-400/40 bg-amber-400/10 text-amber-50"}`}>
+        <span className={`rounded-none border px-2.5 py-1 text-xs font-semibold ${report.overall_ok ? "border-accent-green/40 bg-bg-elevated text-teal-50" : "border-accent-red/40 bg-bg-elevated text-amber-50"}`}>
           {report.overall_ok ? "ALL OK" : `${missing.length} GAPS`}
         </span>
       </div>
@@ -108,7 +108,7 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
           type="button"
           onClick={() => void handleAutoFix()}
           disabled={isFixing || missing.length === 0}
-          className="inline-flex items-center gap-2 rounded-xl border border-teal-400/40 bg-teal-400/10 px-3 py-2 text-xs font-medium text-teal-50 transition hover:border-teal-300/60 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-none border border-accent-green/40 bg-bg-elevated px-3 py-2 text-xs font-medium text-teal-50 transition hover:border-accent-green/25 disabled:opacity-60"
         >
           <RefreshCcw className="h-3.5 w-3.5" />
           {isFixing ? "Auto-fixing..." : `Auto-fix missing (${missing.length})`}
@@ -117,7 +117,7 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
           type="button"
           onClick={() => void handleExportIntegrity("csv")}
           disabled={isExporting}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-teal-400/50 hover:text-slate-50 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-border-weak hover:text-text-primary disabled:opacity-60"
         >
           <Download className="h-3.5 w-3.5" />
           Export integrity CSV
@@ -126,16 +126,16 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
           type="button"
           onClick={() => void handleExportIntegrity("json")}
           disabled={isExporting}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-amber-400/50 hover:text-slate-50 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-border-weak hover:text-text-primary disabled:opacity-60"
         >
           <Download className="h-3.5 w-3.5" />
           Export integrity JSON
         </button>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-700">
-        <table className="min-w-full divide-y divide-slate-800 text-sm">
-          <thead className="bg-slate-900/80 text-slate-400">
+      <div className="mt-4 overflow-hidden rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="bg-bg-panel text-text-muted">
             <tr>
               <th className="px-4 py-3 text-left font-medium">Control</th>
               <th className="px-4 py-3 text-left font-medium">Owner role</th>
@@ -144,7 +144,7 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
               <th className="px-4 py-3 text-left font-medium">Action</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800 bg-slate-950/60 text-slate-200">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {(missing.length ? missing : report.checks.slice(0, 8).map((item) => ({
               key: item.key,
               owner_role: item.owner_role,
@@ -162,7 +162,7 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
                   <Link
                     href={integrityRouteForKey(item.key, item.owner_role)}
                     prefetch={false}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-xs font-medium text-white hover:border-white/40"
+                    className="inline-flex items-center gap-1 rounded-none border border-white/15 bg-bg-elevated px-2 py-1 text-xs font-medium text-text-primary hover:border-white/40"
                   >
                     Open owner view
                   </Link>
@@ -171,7 +171,7 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
             ))}
             {missing.length === 0 && report.checks.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-sm text-slate-500">No integrity controls were returned.</td>
+                <td colSpan={5} className="px-4 py-6 text-center text-sm text-text-primary">No integrity controls were returned.</td>
               </tr>
             ) : null}
           </tbody>

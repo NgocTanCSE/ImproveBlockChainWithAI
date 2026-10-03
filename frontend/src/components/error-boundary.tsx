@@ -39,11 +39,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       }
       return (
         <div className="flex flex-col items-center justify-center min-h-[400px] p-8 text-center">
-          <div className="p-4 rounded-full bg-red-500/10 mb-4">
-            <AlertTriangle className="h-10 w-10 text-red-400" />
+          <div className="p-4 rounded-none bg-red-500/10 mb-4">
+            <AlertTriangle className="h-10 w-10 text-accent-red" />
           </div>
-          <h2 className="text-xl font-semibold text-white mb-2">Something went wrong</h2>
-          <p className="text-slate-400 mb-6 max-w-md">
+          <h2 className="text-xl font-semibold text-text-primary mb-2">Something went wrong</h2>
+          <p className="text-text-muted mb-6 max-w-md">
             {this.state.error?.message || "An unexpected error occurred"}
           </p>
           <Button onClick={this.handleReset} variant="outline" className="gap-2">

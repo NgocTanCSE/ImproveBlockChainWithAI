@@ -22,9 +22,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.database import SessionLocal, engine, Base, ensure_schema
 from app.models.models import Wallet, Blacklist, Alert
-from app.services.ai_engine import MultiAgentDetectionEngine
+from ai.ai_engine import MultiAgentDetectionEngine
 from app.services.persistence import persist_transactions
-from blockchain_client import fetch_wallet_history
 import os
 
 # Structured logging configuration
@@ -181,8 +180,12 @@ def create_alert(session: Session, wallet_address: str, risk_score: float, risk_
 
 @retry_with_backoff(max_retries=2, exceptions=(Exception,))
 def fetch_transactions_with_retry(wallet_address: str) -> list:
-    """Fetch wallet transactions with retry logic."""
-    return fetch_wallet_history(wallet_address, max_count=100)
+    """Fetch wallet transactions from DB only (Alchemy integration removed).
+
+    The caller (scan_wallet) already queries the DB first; this function
+    returns empty since there is no live chain data source anymore.
+    """
+    return []
 
 def scan_wallet(session: Session, wallet_address: str) -> Optional[dict]:
     """

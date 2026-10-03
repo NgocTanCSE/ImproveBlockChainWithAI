@@ -36,9 +36,9 @@ export default function CaseDataPanel({ cases, caseSummary, contextQuery }: { ca
         <MetricBlock label="Unassigned" value={formatCompact(caseSummary?.unassigned ?? 0)} helper="Assignment gap" tone="amber" />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-700">
-        <table className="min-w-full divide-y divide-slate-800 text-sm">
-          <thead className="bg-slate-900/80 text-slate-400">
+      <div className="overflow-hidden rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="bg-bg-panel text-text-muted">
             <tr>
               <th className="px-4 py-3 text-left font-medium">Tx</th>
               <th className="px-4 py-3 text-left font-medium">Risk</th>
@@ -47,7 +47,7 @@ export default function CaseDataPanel({ cases, caseSummary, contextQuery }: { ca
               <th className="px-4 py-3 text-left font-medium">Detail</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800 bg-slate-950/60 text-slate-200">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {pagedCases.map((item) => (
               <tr key={item.tx_hash}>
                 <td className="px-4 py-3 font-mono text-xs">{formatAddress(item.tx_hash)}</td>
@@ -55,7 +55,7 @@ export default function CaseDataPanel({ cases, caseSummary, contextQuery }: { ca
                 <td className="px-4 py-3">{item.status}</td>
                 <td className="px-4 py-3">{item.assigned_to ?? "-"}</td>
                 <td className="px-4 py-3">
-                  <Link href={`/insights/case/${encodeURIComponent(item.tx_hash)}${contextQuery}`} className="inline-flex items-center gap-1 text-slate-300 hover:text-slate-200">
+                  <Link href={`/insights/case/${encodeURIComponent(item.tx_hash)}${contextQuery}`} className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary">
                     Case
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
@@ -64,7 +64,7 @@ export default function CaseDataPanel({ cases, caseSummary, contextQuery }: { ca
             ))}
             {pagedCases.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-sm text-slate-500">No cases available.</td>
+                <td colSpan={5} className="px-4 py-6 text-center text-sm text-text-primary">No cases available.</td>
               </tr>
             ) : null}
           </tbody>

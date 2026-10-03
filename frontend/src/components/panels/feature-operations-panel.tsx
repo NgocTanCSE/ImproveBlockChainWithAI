@@ -13,7 +13,7 @@ function FeatureOperationsPanel({ features }: { features: FeatureConfigItem[] })
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+      <div className="rounded-none border border-border-weak bg-bg-panel p-4">
         <ResponsiveContainer width="100%" height={260}>
           <PieChart>
             <Pie data={data} dataKey="value" nameKey="name" innerRadius={60} outerRadius={90} paddingAngle={3}>
@@ -21,12 +21,12 @@ function FeatureOperationsPanel({ features }: { features: FeatureConfigItem[] })
                 <Cell key={entry.name} fill={index === 0 ? ROLE_COLORS.ai_data_engineer[0] : ROLE_COLORS.ai_data_engineer[2]} />
               ))}
             </Pie>
-            <Tooltip contentStyle={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12 }} />
+            <Tooltip contentStyle={{ background: "#1A1A1A", border: "2px solid #525262", color: "#EAEAEA" }} />
             <Legend iconType="circle" />
           </PieChart>
         </ResponsiveContainer>
       </div>
-      <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+      <div className="rounded-none border border-border-weak bg-bg-panel p-4">
         <div className="space-y-3">
           <MetricBlock label="Enabled features" value={formatCompact(enabled)} helper="Active feature flags" tone="teal" />
           <MetricBlock label="Disabled features" value={formatCompact(Math.max(0, features.length - enabled))} helper="Risk-free toggles" tone="slate" />

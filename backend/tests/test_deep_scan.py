@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.deep_scan_service import DeepScanService
+from ai.deep_scan_service import DeepScanService
 
 
 def _sample_txs(address: str = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") -> list:

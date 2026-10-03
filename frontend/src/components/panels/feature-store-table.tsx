@@ -86,7 +86,7 @@ function FeatureStoreTable({ features }: { features: FeatureConfigItem[] }) {
           type="button"
           disabled={isSubmitting}
           onClick={() => void handleCreateFeature()}
-          className="inline-flex items-center rounded-xl border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:border-white/40 disabled:opacity-60"
+          className="inline-flex items-center rounded-none border-white/15 bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-white/40 disabled:opacity-60"
         >
           Add feature
         </button>
@@ -101,13 +101,13 @@ function FeatureStoreTable({ features }: { features: FeatureConfigItem[] }) {
         type="button"
         disabled={isSubmitting}
         onClick={() => void handleCreateFeature()}
-        className="inline-flex items-center rounded-xl border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:border-white/40 disabled:opacity-60"
+        className="inline-flex items-center rounded-none border-white/15 bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-white/40 disabled:opacity-60"
       >
         Add feature
       </button>
-      <div className="overflow-hidden rounded-2xl border border-slate-700">
-        <table className="min-w-full divide-y divide-slate-800 text-sm">
-          <thead className="bg-slate-900/80 text-slate-400">
+      <div className="overflow-hidden rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="bg-bg-panel text-text-muted">
             <tr>
               <th className="px-4 py-3 text-left font-medium">Feature</th>
               <th className="px-4 py-3 text-left font-medium">Enabled</th>
@@ -116,7 +116,7 @@ function FeatureStoreTable({ features }: { features: FeatureConfigItem[] }) {
               <th className="px-4 py-3 text-left font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800 bg-slate-950/60 text-slate-200">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {mutableFeatures.slice(0, 50).map((feature) => (
               <tr key={feature.id}>
                 <td className="px-4 py-3">{feature.feature_key}</td>
@@ -128,7 +128,7 @@ function FeatureStoreTable({ features }: { features: FeatureConfigItem[] }) {
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => void handleToggleFeature(feature)}
-                    className="rounded-lg border border-slate-500/40 bg-slate-500/10 px-2 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-400/60 disabled:opacity-60"
+                    className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-xs font-medium text-text-primary transition hover:border-border-weak/25 disabled:opacity-60"
                   >
                     {feature.enabled ? "Disable" : "Enable"}
                   </button>

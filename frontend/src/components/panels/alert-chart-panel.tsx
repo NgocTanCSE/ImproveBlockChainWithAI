@@ -27,13 +27,13 @@ export default function AlertChartPanel({ alerts, alertsSummary }: { alerts: Ale
   ];
 
   return (
-    <div className="h-[320px] rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+    <div className="h-[320px] rounded-none border border-border-weak bg-bg-panel p-4">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-          <XAxis dataKey="name" tick={{ fill: "#94a3b8", fontSize: 11 }} tickLine={false} axisLine={false} />
-          <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-          <Tooltip cursor={{ fill: "rgba(255, 255, 255, 0.05)" }} contentStyle={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12 }} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#525262" vertical={false} />
+          <XAxis dataKey="name" tick={{ fill: "#525262", fontSize: 11 }} tickLine={false} axisLine={false} />
+          <YAxis tick={{ fill: "#525262", fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+          <Tooltip cursor={{ stroke: "#8888A0", strokeWidth: 1 }} contentStyle={{ background: "#1A1A1A", border: "2px solid #525262", color: "#EAEAEA" }} />
           <Bar dataKey="value" radius={[10, 10, 0, 0]}>
             {chartData.map((entry, index) => (
               <Cell key={entry.name} fill={ROLE_COLORS.security_analyst[index]} />

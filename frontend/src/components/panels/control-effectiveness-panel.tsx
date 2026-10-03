@@ -21,9 +21,9 @@ export default function ControlEffectivenessPanel({ controlEffectiveness, report
         <MetricBlock label="Fraud precision" value={formatPercent(controlEffectiveness.metrics.fraud_precision_proxy_pct)} helper="Decision quality proxy" tone="teal" />
         <MetricBlock label="Decision coverage" value={formatCompact(controlEffectiveness.metrics.decision_coverage)} helper="Resolved cases" tone="teal" />
       </div>
-      <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
-        <p className="text-sm font-semibold text-white">Reporting summary</p>
-        <div className="mt-3 space-y-3 text-sm text-slate-300">
+      <div className="rounded-none border border-border-weak bg-bg-panel p-4">
+        <p className="text-sm font-semibold text-text-primary">Reporting summary</p>
+        <div className="mt-3 space-y-3 text-sm text-text-secondary">
           <p>Alerts: {formatCompact(reportingSummary?.kpis?.alerts_total ?? 0)}</p>
           <p>Blocked value: {reportingSummary ? formatEth(reportingSummary.kpis?.blocked_value_eth ?? 0) : "-"}</p>
           <p>Notifications failed: {formatCompact(reportingSummary?.kpis?.notifications_failed ?? 0)}</p>

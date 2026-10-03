@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { authFetch } from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
-import { 
-  AlertTriangle, Brain, ChartColumn, ExternalLink, FileCheck2, Gauge, Globe2, Loader2, 
-  RefreshCcw, Search, Shield, Sparkles, Wallet, Download, Archive, Send, MessageSquare 
+import {
+  AlertTriangle, Brain, ChartColumn, ExternalLink, FileCheck2, Gauge, Globe2, Loader2,
+  RefreshCcw, Search, Shield, Sparkles, Wallet, Download, Archive, Send, MessageSquare
 } from "lucide-react";
 import type { Alert, BlockedTransfer, DashboardStats, FlowStats } from "@/lib/api";
 
@@ -182,8 +182,7 @@ export type AuditGaps = {
     owner_role: string;
     reason: string;
     recommended_next_step: string;
-  }>;
-};
+  }>;  };
 
 export type SloMetrics = {
   period_days: number;
@@ -231,32 +230,32 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
     key: "system_admin",
     label: "System Admin",
     shortLabel: "SYS",
-    accentClass: "border-teal-400/40 bg-teal-400/10 text-teal-50",
-    highlightClass: "from-teal-400/20 via-teal-500/10 to-transparent",
+    accentClass: "btn-primary",
+    highlightClass: "bg-bg-elevated",
     sidebarFeatures: ["Health", "Organizations", "API Access", "Pipeline Ops", "Diagnostics Logs", "SLO Data"],
   },
   {
     key: "ai_data_engineer",
     label: "AI Data Engineer",
     shortLabel: "AI",
-    accentClass: "border-amber-400/40 bg-amber-400/10 text-amber-50",
-    highlightClass: "from-amber-400/20 via-amber-500/10 to-transparent",
+    accentClass: "btn-secondary",
+    highlightClass: "bg-bg-elevated",
     sidebarFeatures: ["Model State", "Feature State", "Feature Ops", "Model Ops", "Feature Data", "Registry Data"],
   },
   {
     key: "security_analyst",
     label: "Security Analyst",
     shortLabel: "SEC",
-    accentClass: "border-slate-300/40 bg-slate-300/10 text-slate-50",
-    highlightClass: "from-slate-300/20 via-slate-400/10 to-transparent",
+    accentClass: "btn-secondary",
+    highlightClass: "bg-bg-elevated",
     sidebarFeatures: ["Alert Queue", "Case Queue", "Case Actions", "Notifications", "Alert Data", "Case Data"],
   },
   {
     key: "compliance_risk_manager",
     label: "Compliance Risk Manager",
     shortLabel: "CMP",
-    accentClass: "border-teal-300/40 bg-teal-300/10 text-teal-50",
-    highlightClass: "from-teal-300/20 via-teal-400/10 to-transparent",
+    accentClass: "btn-secondary",
+    highlightClass: "bg-bg-elevated",
     sidebarFeatures: ["Policy State", "Audit State", "Batch Upload", "Reporting", "Policy Data", "Audit Data"],
   },
 ];
@@ -269,11 +268,12 @@ export const SIDEBAR_GROUPS: Array<{ title: string; start: number; end: number }
 
 export const ROLE_ICONS = [Gauge, ChartColumn, Brain, Shield, FileCheck2, Wallet];
 
+/* Brutalist color palette for charts — flat, desaturated */
 export const ROLE_COLORS: Record<RoleKey, string[]> = {
-  system_admin: ["#0f766e", "#14b8a6", "#5eead4"],
-  ai_data_engineer: ["#d97706", "#f59e0b", "#fbbf24"],
-  security_analyst: ["#475569", "#94a3b8", "#cbd5e1"],
-  compliance_risk_manager: ["#0f766e", "#d97706", "#f59e0b"],
+  system_admin: ["#1A1A1A", "#3A3A3A", "#525262"],
+  ai_data_engineer: ["#2A2A2A", "#4A4A4A", "#525262"],
+  security_analyst: ["#3A3A3A", "#5A5A5A", "#8888A0"],
+  compliance_risk_manager: ["#2A2A2A", "#4A4A4A", "#8888A0"],
 };
 
 export const QUICK_ROUTES = [
@@ -282,13 +282,13 @@ export const QUICK_ROUTES = [
 ];
 
 export const TONAL_STYLES: Record<string, string> = {
-  teal: "border-slate-500/20 bg-slate-900/50 text-slate-100",
-  blue: "border-teal-400/20 bg-teal-500/10 text-teal-100",
-  red: "border-amber-500/20 bg-amber-500/10 text-amber-100",
-  green: "border-teal-500/20 bg-teal-500/10 text-teal-100",
-  amber: "border-amber-500/20 bg-amber-500/10 text-amber-100",
-  purple: "border-slate-400/20 bg-slate-500/10 text-slate-100",
-  emerald: "border-teal-400/20 bg-teal-500/10 text-teal-100",
+  teal:   "panel",
+  blue:   "panel",
+  red:    "panel",
+  green:  "panel",
+  amber:  "panel",
+  purple: "panel",
+  emerald:"panel",
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -302,7 +302,6 @@ export async function fetchJson<T>(url: string, defaultValue: T | null = null): 
       throw new Error(`Request failed: ${url}`);
     }
     const payload = await response.json();
-    // Accept both legacy payloads and unified envelope payloads.
     if (payload && typeof payload === "object" && "status" in payload && "data" in payload) {
       return (payload.data as T);
     }
@@ -357,59 +356,63 @@ export function percentage(value: number, total: number): number {
   return (value / total) * 100;
 }
 
-function SeverityPill({ severity }: { severity: string }) {
-  const color =
-    severity === "CRITICAL"
-      ? "border-slate-200/40 bg-slate-200/10 text-slate-50 shadow-[0_0_15px_rgba(255,255,255,0.1)]"
-      : severity === "HIGH"
-        ? "border-slate-400/30 bg-slate-400/10 text-slate-100"
-        : severity === "MEDIUM"
-          ? "border-slate-600/30 bg-slate-600/10 text-slate-300"
-          : "border-slate-800/30 bg-slate-800/10 text-slate-500";
+/* --- BRUTALIST COMPONENT REPLACEMENTS --- */
 
-  return <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${color}`}>{severity}</span>;
+export function SeverityPill({ severity }: { severity: string }) {
+  const cls = severity === "CRITICAL" ? "badge-critical"
+    : severity === "HIGH" ? "badge-high"
+    : severity === "MEDIUM" ? "badge-medium"
+    : severity === "LOW" ? "badge-low"
+    : "badge badge-neutral";
+  return <span className={`badge ${cls}`}>{severity}</span>;
 }
 
-function CardShell({ title, subtitle, children, icon: Icon }: { title: string; subtitle: string; children: React.ReactNode; icon?: React.ComponentType<{ className?: string }> }) {
+export function CardShell({ title, subtitle, children, icon: Icon }: { title: string; subtitle: string; children: React.ReactNode; icon?: React.ComponentType<{ className?: string }> }) {
   return (
-    <section className="animate-in fade-in zoom-in-[0.98] slide-in-from-bottom-2 duration-300 ease-out rounded-3xl border border-slate-800/80 bg-slate-950/65 p-4 shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl">
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <section className="panel-thick" data-label={`[ ${title.toUpperCase()} ]`}>
+      <div className="panel-header">
         <div>
-          <h3 className="text-base font-semibold text-white">{title}</h3>
-          <p className="mt-1 text-sm text-slate-400">{subtitle}</p>
+          <h3 className="panel-header-title">{title}</h3>
+          <p className="text-xs text-text-muted mt-1">{subtitle}</p>
         </div>
-        {Icon ? <Icon className="h-5 w-5 text-teal-400" /> : null}
+        {Icon ? <Icon className="h-5 w-5 text-text-muted" /> : null}
       </div>
       {children}
     </section>
   );
 }
 
-function MetricCard({ label, value, hint, accentClass }: { label: string; value: string; hint: string; accentClass: string }) {
+export function MetricCard({ label, value, hint, accentClass }: { label: string; value: string; hint: string; accentClass: string }) {
+  /* Map legacy accent classes to brutalist risk color */
+  const riskColor = accentClass.includes("amber") || accentClass.includes("red") || accentClass.includes("slate-200")
+    ? "text-accent-red"
+    : accentClass.includes("teal") || accentClass.includes("green")
+    ? "text-risk-medium"
+    : "text-text-primary";
   return (
-    <div className={`rounded-2xl border p-4 ${accentClass}`}>
-      <p className="text-[11px] uppercase tracking-[0.3em] text-slate-400">{label}</p>
-      <p className="mt-2 text-xl font-semibold text-slate-50 md:text-2xl">{value}</p>
-      <p className="mt-1 text-sm text-slate-300/80">{hint}</p>
+    <div className="panel p-3">
+      <p className="text-[0.65rem] uppercase tracking-wider text-text-muted">{label}</p>
+      <p className={`mt-1 text-xl font-black ${riskColor} md:text-2xl`}>{value}</p>
+      <p className="mt-1 text-xs text-text-muted">{hint}</p>
     </div>
   );
 }
 
-function MetricBlock({ label, value, helper, tone }: { label: string; value: string; helper: string; tone: keyof typeof TONAL_STYLES }) {
+export function MetricBlock({ label, value, helper, tone }: { label: string; value: string; helper: string; tone: keyof typeof TONAL_STYLES }) {
   return (
-    <div className={`rounded-2xl border p-4 ${TONAL_STYLES[tone]}`}>
-      <p className="text-[11px] uppercase tracking-[0.28em] opacity-80">{label}</p>
-      <p className="mt-2 text-xl font-semibold text-white">{value}</p>
-      <p className="mt-1 text-sm text-slate-300">{helper}</p>
+    <div className="panel p-3">
+      <p className="text-[0.65rem] uppercase tracking-wider text-text-muted">{label}</p>
+      <p className="mt-1 text-xl font-black text-text-primary md:text-2xl">{value}</p>
+      <p className="mt-1 text-xs text-text-muted">{helper}</p>
     </div>
   );
 }
 
-function EmptyState({ message }: { message: string }) {
-  return <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 px-4 py-8 text-center text-sm text-slate-400">{message}</div>;
+export function EmptyState({ message }: { message: string }) {
+  return <div className="panel-thick py-8 text-center text-xs text-text-muted" data-label="[ EMPTY ]">{message}</div>;
 }
 
-function TablePager({
+export function TablePager({
   page,
   totalPages,
   onPrev,
@@ -432,26 +435,26 @@ function TablePager({
   const end = Math.min(itemCount, page * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs text-slate-400">
-      <span>Showing {start}-{end} of {itemCount}</span>
+    <div className="panel flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+      <span className="text-text-muted">Showing {start}-{end} of {itemCount}</span>
       <div className="flex items-center gap-2">
         {pageSizeOptions && onPageSizeChange ? (
           <select
             value={pageSize}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-300 outline-none"
+            className="terminal-input w-auto"
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>{size}/page</option>
             ))}
           </select>
         ) : null}
-        <button type="button" onClick={onPrev} disabled={page <= 1} className="rounded-md border border-slate-700 px-2 py-1 text-slate-300 disabled:cursor-not-allowed disabled:opacity-50 hover:border-slate-500">
-          Prev
+        <button type="button" onClick={onPrev} disabled={page <= 1} className="btn btn-sm btn-secondary disabled:opacity-50">
+          PREV
         </button>
-        <span>Page {page}/{totalPages}</span>
-        <button type="button" onClick={onNext} disabled={page >= totalPages} className="rounded-md border border-slate-700 px-2 py-1 text-slate-300 disabled:cursor-not-allowed disabled:opacity-50 hover:border-slate-500">
-          Next
+        <span className="text-text-muted">PAGE {page}/{totalPages}</span>
+        <button type="button" onClick={onNext} disabled={page >= totalPages} className="btn btn-sm btn-secondary disabled:opacity-50">
+          NEXT
         </button>
       </div>
     </div>
@@ -459,7 +462,7 @@ function TablePager({
 }
 
 export function integrityRouteForKey(key: string, ownerRole: string): string {
-  const basePath = "/admin/dashboard";
+  const basePath = "/reporting/dashboard";
   if (ownerRole === "system_admin") {
     if (key.includes("node_endpoints")) return `${basePath}?role=system_admin&feature=2`;
     if (key.includes("pipeline_metrics")) return `${basePath}?role=system_admin&feature=3`;
@@ -477,4 +480,4 @@ export function integrityRouteForKey(key: string, ownerRole: string): string {
   return `${basePath}?role=compliance_risk_manager&feature=0`;
 }
 
-export { SeverityPill, CardShell, MetricCard, MetricBlock, EmptyState, TablePager };
+// All components exported inline above (export function)

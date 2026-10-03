@@ -107,34 +107,34 @@ function BatchUploadPanel() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center p-12 border-2 border-dashed border-slate-800 rounded-3xl bg-slate-950/20">
-      <div className="h-16 w-16 bg-teal-500/10 rounded-full flex items-center justify-center mb-6">
-        <svg className="w-8 h-8 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
+    <div className="flex flex-col items-center justify-center p-12 border-2 border-dashed border-border-weak rounded-none bg-bg-elevated">
+      <div className="h-16 w-16 bg-bg-elevated rounded-none flex items-center justify-center mb-6">
+        <svg className="w-8 h-8 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
       </div>
-      <h3 className="text-xl font-bold text-white mb-2">Upload Transaction Data</h3>
-      <p className="text-slate-400 text-center max-w-sm mb-2">Supported formats: .csv. Max file size: 100MB.</p>
-      <p className="text-slate-500 text-center text-xs max-w-sm mb-8">
+      <h3 className="text-xl font-bold text-text-primary mb-2">Upload Transaction Data</h3>
+      <p className="text-text-muted text-center max-w-sm mb-2">Supported formats: .csv. Max file size: 100MB.</p>
+      <p className="text-text-primary text-center text-xs max-w-sm mb-8">
         CSV phải có cột: sender/from_address, receiver/to_address, amount/amount_eth
       </p>
 
       {isUploading ? (
         <div className="w-full max-w-md space-y-4">
-          <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
-            <div className="h-full bg-teal-500 transition-all duration-300" style={{ width: `${progress}%` }} />
+          <div className="h-2 w-full bg-bg-elevated rounded-none overflow-hidden">
+            <div className="h-full bg-accent-green transition-none" style={{ width: `${progress}%` }} />
           </div>
-          <p className="text-center text-xs text-slate-500 font-mono uppercase tracking-widest">Processing {progress}%</p>
+          <p className="text-center text-xs text-text-primary font-mono uppercase tracking-widest">Processing {progress}%</p>
         </div>
       ) : result ? (
         <div className="text-center space-y-3">
-          <div className="p-4 rounded-xl bg-teal-500/10 border border-teal-500/20">
-            <p className="text-teal-400 font-semibold">Hoàn thành!</p>
-            <p className="text-slate-300 text-sm mt-1">
+          <div className="p-4 rounded-none bg-bg-elevated border border-accent-green/15">
+            <p className="text-text-secondary font-semibold">Hoàn thành!</p>
+            <p className="text-text-secondary text-sm mt-1">
               {result.processed} giao dịch đã xử lý, {result.blocked} bị chặn
             </p>
           </div>
           <button
             onClick={() => { setResult(null); setFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
-            className="text-sm text-slate-400 hover:text-white underline"
+            className="text-sm text-text-muted hover:text-text-primary underline"
           >
             Upload thêm
           </button>
@@ -142,7 +142,7 @@ function BatchUploadPanel() {
       ) : (
         <div className="flex flex-col items-center gap-4">
           <label className="cursor-pointer group">
-            <span className="rounded-2xl bg-teal-500/10 border border-teal-500/30 px-8 py-3 text-teal-400 font-semibold group-hover:bg-teal-500 group-hover:text-white transition-all duration-300">
+            <span className="rounded-none bg-bg-elevated border border-border-weak px-8 py-3 text-text-secondary font-semibold group-hover:bg-bg-elevated group-hover:text-text-primary transition-none">
               {file ? file.name : "Select CSV File"}
             </span>
             <input
@@ -154,7 +154,7 @@ function BatchUploadPanel() {
             />
           </label>
           {file && (
-            <button onClick={handleUpload} className="text-sm text-slate-300 underline hover:text-white">
+            <button onClick={handleUpload} className="text-sm text-text-secondary underline hover:text-text-primary">
               Confirm and Upload
             </button>
           )}

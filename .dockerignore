@@ -21,8 +21,21 @@ backend/.env
 
 # Docker
 docker-compose.yml
+api/docker-compose.yml
 Dockerfile
+backend/Dockerfile
+api/*/Dockerfile
+supervisord.conf
 .dockerignore
+local-only/
+
+# Local-only monitoring stack (Prometheus, Grafana, ELK — not used on HF)
+monitoring/
+
+# Service node_modules (local installs — HF runs npm install in Dockerfile)
+api/*/node_modules
+api/node_modules
+frontend/node_modules
 
 # Database
 database/postgres_data

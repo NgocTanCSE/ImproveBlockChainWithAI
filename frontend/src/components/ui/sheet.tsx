@@ -92,14 +92,14 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       <>
         {/* Overlay */}
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 bg-black/40 "
           onClick={() => context.onOpenChange(false)}
         />
         {/* Content */}
         <div
           ref={ref}
           className={cn(
-            "fixed z-50 gap-4 bg-cyber-bg-card p-6 shadow-lg shadow-black/50 border-cyber-border",
+            "fixed z-50 gap-4 bg-bg-panel p-6   border-border-weak",
             sideClasses[side],
             className
           )}
@@ -154,7 +154,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h2
     ref={ref}
-    className={cn("text-lg font-semibold text-cyber-text-primary", className)}
+    className={cn("text-lg font-semibold text-text-primary", className)}
     {...props}
   />
 ));
@@ -166,7 +166,7 @@ const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm text-cyber-text-secondary", className)}
+    className={cn("text-sm text-text-secondary", className)}
     {...props}
   />
 ));

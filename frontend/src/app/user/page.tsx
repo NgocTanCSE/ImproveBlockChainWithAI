@@ -12,10 +12,10 @@ export default function UserPage() {
   }, [router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#08080a]">
+    <div className="flex min-h-screen items-center justify-center bg-bg-primary">
       <div className="flex flex-col items-center gap-4">
-        <Loader2 className="h-8 w-8 text-slate-500 animate-spin" />
-        <p className="text-slate-400">Đang chuyển hướng...</p>
+        <Loader2 className="h-8 w-8 text-text-primary " />
+        <p className="text-text-muted">Đang chuyển hướng...</p>
       </div>
     </div>
   );

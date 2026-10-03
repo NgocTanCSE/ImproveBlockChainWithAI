@@ -26,9 +26,9 @@ export default function SecurityOpsPanel({ feedbackStats }: { feedbackStats: { t
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-6">
-          <h3 className="text-lg font-bold text-white mb-2">User Feedback Trends</h3>
-          <p className="text-sm text-slate-400 mb-6">Analyzing community reports for false positives and emerging scams.</p>
+        <div className="rounded-none border border-border-weak bg-bg-panel p-6">
+          <h3 className="text-lg font-bold text-text-primary mb-2">User Feedback Trends</h3>
+          <p className="text-sm text-text-muted mb-6">Analyzing community reports for false positives and emerging scams.</p>
           
           <div className="space-y-4">
             <MetricBlock 
@@ -39,35 +39,35 @@ export default function SecurityOpsPanel({ feedbackStats }: { feedbackStats: { t
             />
             <div className="grid grid-cols-2 gap-2">
               {feedbackStats && Object.entries(feedbackStats.categories).map(([cat, count]) => (
-                <div key={cat} className="p-3 rounded-xl bg-slate-900/50 border border-slate-800">
-                  <p className="text-[10px] uppercase text-slate-500 font-bold">{cat}</p>
-                  <p className="text-lg font-bold text-white">{count}</p>
+                <div key={cat} className="p-3 rounded-none bg-bg-elevated border border-border-weak">
+                  <p className="text-[10px] uppercase text-text-primary font-bold">{cat}</p>
+                  <p className="text-lg font-bold text-text-primary">{count}</p>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-6 flex flex-col justify-between">
+        <div className="rounded-none border border-border-weak bg-bg-panel p-6 flex flex-col justify-between">
           <div>
-            <h3 className="text-lg font-bold text-white mb-2">System Diagnostics</h3>
-            <p className="text-sm text-slate-400 mb-6">Verify that the alerting pipeline and WebSocket broadcasters are fully operational.</p>
+            <h3 className="text-lg font-bold text-text-primary mb-2">System Diagnostics</h3>
+            <p className="text-sm text-text-muted mb-6">Verify that the alerting pipeline and WebSocket broadcasters are fully operational.</p>
           </div>
           
           <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-teal-500/5 border border-teal-500/20">
+            <div className="p-4 rounded-none bg-bg-elevated border border-accent-green/15">
               <div className="flex gap-3">
-                <div className="mt-1 h-2 w-2 rounded-full bg-teal-500 animate-pulse" />
-                <p className="text-xs text-teal-200/80 italic">Broadcaster status: Listening for new-threat events...</p>
+                <div className="mt-1 h-2 w-2 rounded-none bg-accent-green animate-pulse" />
+                <p className="text-xs text-teal-200/40 italic">Broadcaster status: Listening for new-threat events...</p>
               </div>
             </div>
             
             <Button 
               onClick={() => void handleTestNotification()} 
               disabled={isSending}
-              className="w-full h-12 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold"
+              className="w-full h-12 rounded-none bg-accent-green hover:bg-bg-elevated text-text-primary font-bold"
             >
-              {isSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+              {isSending ? <Loader2 className="mr-2 h-4 w-4 " /> : <Send className="mr-2 h-4 w-4" />}
               Dispatch Test Security Alert
             </Button>
           </div>

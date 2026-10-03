@@ -57,11 +57,11 @@ export default function UserWallet() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Ví Của Tôi</h1>
-          <p className="text-slate-400 mt-1">Quản lý ví và xem số dư</p>
+          <h1 className="text-2xl font-bold text-text-primary">Ví Của Tôi</h1>
+          <p className="text-text-muted mt-1">Quản lý ví và xem số dư</p>
         </div>
         <Link href="/user/exchange">
-          <Button className="bg-teal-500 hover:bg-teal-400 text-slate-950">
+          <Button className="bg-accent-green hover:bg-bg-elevated text-text-primary">
             <Send className="h-4 w-4 mr-2" />
             Chuyển Tiền
           </Button>
@@ -69,17 +69,17 @@ export default function UserWallet() {
       </div>
 
       {/* Wallet Address Card */}
-      <Card className="bg-[#0f0f16] border-slate-800/50">
+      <Card className="bg-[#0f0f16] border-border-weak">
         <CardContent className="p-6">
           <div className="flex items-center gap-4">
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-teal-400 to-teal-600">
-              <Wallet className="h-8 w-8 text-white" />
+            <div className="p-4 rounded-none bg-bg-elevated  ">
+              <Wallet className="h-8 w-8 text-text-primary" />
             </div>
             <div className="flex-1">
-              <p className="text-sm text-slate-400">Địa Chỉ Ví</p>
+              <p className="text-sm text-text-muted">Địa Chỉ Ví</p>
               <div className="flex items-center gap-2 mt-1">
-                <p className="text-lg font-mono text-white">{formatAddress(walletAddress)}</p>
-                <button onClick={copyAddress} className="text-slate-500 hover:text-teal-400 transition-colors">
+                <p className="text-lg font-mono text-text-primary">{formatAddress(walletAddress)}</p>
+                <button onClick={copyAddress} className="text-text-primary hover:text-text-secondary transition-colors">
                   <Copy className="h-4 w-4" />
                 </button>
               </div>
@@ -88,7 +88,7 @@ export default function UserWallet() {
               href={`https://etherscan.io/address/${walletAddress}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-500 hover:text-teal-400 transition-colors"
+              className="text-text-primary hover:text-text-secondary transition-colors"
             >
               <ExternalLink className="h-5 w-5" />
             </a>
@@ -98,48 +98,48 @@ export default function UserWallet() {
 
       {/* Balance & Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="bg-[#0f0f16] border-slate-800/50">
+        <Card className="bg-[#0f0f16] border-border-weak">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-4">
-              <p className="text-sm text-slate-400">Số Dư Hiện Tại</p>
-              <RefreshCw className="h-4 w-4 text-slate-500" />
+              <p className="text-sm text-text-muted">Số Dư Hiện Tại</p>
+              <RefreshCw className="h-4 w-4 text-text-primary" />
             </div>
-            <p className="text-4xl font-bold text-white">
+            <p className="text-4xl font-bold text-text-primary">
               {balanceLoading ? (
-                <span className="inline-block w-40 h-10 bg-slate-800 rounded animate-pulse" />
+                <span className="inline-block w-40 h-10 bg-bg-elevated rounded animate-pulse" />
               ) : (
                 `${balance?.balance_eth?.toFixed(4) || "0.0000"}`
               )}
             </p>
-            <p className="text-sm text-slate-500 mt-1">ETH</p>
+            <p className="text-sm text-text-primary mt-1">ETH</p>
           </CardContent>
         </Card>
 
-        <Card className="bg-[#0f0f16] border-slate-800/50">
+        <Card className="bg-[#0f0f16] border-border-weak">
           <CardContent className="p-6">
-            <p className="text-sm text-slate-400 mb-4">Thống Kê Giao Dịch</p>
+            <p className="text-sm text-text-muted mb-4">Thống Kê Giao Dịch</p>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="text-xs text-slate-500">Đã Gửi</p>
-                <p className="text-lg font-bold text-white">
+                <p className="text-xs text-text-primary">Đã Gửi</p>
+                <p className="text-lg font-bold text-text-primary">
                   {statsLoading ? (
-                    <span className="inline-block w-12 h-5 bg-slate-800 rounded animate-pulse" />
+                    <span className="inline-block w-12 h-5 bg-bg-elevated rounded animate-pulse" />
                   ) : (
                     `${walletStats?.eth_sent?.toFixed(2) || "0"} ETH`
                   )}
                 </p>
-                <p className="text-[10px] text-slate-600">{walletStats?.sent_count || 0} giao dịch</p>
+                <p className="text-[10px] text-text-muted">{walletStats?.sent_count || 0} giao dịch</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Đã Nhận</p>
-                <p className="text-lg font-bold text-teal-400">
+                <p className="text-xs text-text-primary">Đã Nhận</p>
+                <p className="text-lg font-bold text-text-secondary">
                   {statsLoading ? (
-                    <span className="inline-block w-12 h-5 bg-slate-800 rounded animate-pulse" />
+                    <span className="inline-block w-12 h-5 bg-bg-elevated rounded animate-pulse" />
                   ) : (
                     `${walletStats?.eth_received?.toFixed(2) || "0"} ETH`
                   )}
                 </p>
-                <p className="text-[10px] text-slate-600">{walletStats?.received_count || 0} giao dịch</p>
+                <p className="text-[10px] text-text-muted">{walletStats?.received_count || 0} giao dịch</p>
               </div>
             </div>
           </CardContent>
@@ -147,31 +147,31 @@ export default function UserWallet() {
       </div>
 
       {/* Risk Status */}
-      <Card className="bg-[#0f0f16] border-slate-800/50">
+      <Card className="bg-[#0f0f16] border-border-weak">
         <CardContent className="p-6">
           <div className="flex items-center gap-4">
             <div
-              className={`p-3 rounded-xl ${
+              className={`p-3 rounded-none ${
                 (balance?.risk_score || 0) > 50
                   ? "bg-red-500/10"
-                  : "bg-teal-500/10"
+                  : "bg-bg-elevated"
               }`}
             >
               {(balance?.risk_score || 0) > 50 ? (
-                <AlertTriangle className="h-6 w-6 text-red-400" />
+                <AlertTriangle className="h-6 w-6 text-accent-red" />
               ) : (
-                <Shield className="h-6 w-6 text-teal-400" />
+                <Shield className="h-6 w-6 text-text-secondary" />
               )}
             </div>
             <div>
-              <p className="text-sm text-slate-400">Đánh Giá Rủi Ro</p>
-              <p className="text-xl font-bold text-white">
+              <p className="text-sm text-text-muted">Đánh Giá Rủi Ro</p>
+              <p className="text-xl font-bold text-text-primary">
                 {balance?.risk_score || 0}%
                 <span
                   className={`text-sm font-normal ml-2 ${
                     (balance?.risk_score || 0) > 50
-                      ? "text-red-400"
-                      : "text-teal-400"
+                      ? "text-accent-red"
+                      : "text-text-secondary"
                   }`}
                 >
                   {(balance?.risk_score || 0) > 80
@@ -187,10 +187,10 @@ export default function UserWallet() {
       </Card>
 
       {/* Recent Transactions */}
-      <Card className="bg-[#0f0f16] border-slate-800/50">
+      <Card className="bg-[#0f0f16] border-border-weak">
         <CardHeader>
-          <CardTitle className="text-white flex items-center gap-2">
-            <Clock className="h-5 w-5 text-slate-400" />
+          <CardTitle className="text-text-primary flex items-center gap-2">
+            <Clock className="h-5 w-5 text-text-muted" />
             Giao Dịch Gần Đây
           </CardTitle>
         </CardHeader>
@@ -198,11 +198,11 @@ export default function UserWallet() {
           {txLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-14 bg-slate-800 rounded-lg animate-pulse" />
+                <div key={i} className="h-14 bg-bg-elevated rounded-none animate-pulse" />
               ))}
             </div>
           ) : !transactions || transactions.length === 0 ? (
-            <div className="text-center py-8 text-slate-500">
+            <div className="text-center py-8 text-text-primary">
               <Clock className="h-10 w-10 mx-auto mb-3 opacity-50" />
               <p>Chưa có giao dịch nào</p>
             </div>
@@ -211,24 +211,24 @@ export default function UserWallet() {
               {transactions.map((tx) => (
                 <div
                   key={tx.tx_hash}
-                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-800/20 transition-colors"
+                  className="flex items-center gap-3 p-3 rounded-none hover:bg-bg-elevated transition-colors"
                 >
                   {tx.direction === "sent" ? (
-                    <ArrowUpRight className="h-4 w-4 text-slate-500" />
+                    <ArrowUpRight className="h-4 w-4 text-text-primary" />
                   ) : (
-                    <ArrowDownLeft className="h-4 w-4 text-teal-500" />
+                    <ArrowDownLeft className="h-4 w-4 text-text-secondary" />
                   )}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-mono text-slate-300 truncate">
+                    <p className="text-sm font-mono text-text-secondary truncate">
                       {formatAddress(tx.counterparty)}
                     </p>
-                    <p className="text-[10px] text-slate-600">{formatDate(tx.timestamp || new Date().toISOString())}</p>
+                    <p className="text-[10px] text-text-muted">{formatDate(tx.timestamp || new Date().toISOString())}</p>
                   </div>
                   <span
                     className={`text-sm font-bold ${
                       tx.direction === "sent"
-                        ? "text-slate-300"
-                        : "text-teal-400"
+                        ? "text-text-secondary"
+                        : "text-text-secondary"
                     }`}
                   >
                     {tx.direction === "sent"
@@ -240,7 +240,7 @@ export default function UserWallet() {
             </div>
           )}
           <Link href="/user/transactions">
-            <Button variant="ghost" className="w-full mt-4 text-slate-400 hover:text-white">
+            <Button variant="ghost" className="w-full mt-4 text-text-muted hover:text-text-primary">
               Xem tất cả →
             </Button>
           </Link>

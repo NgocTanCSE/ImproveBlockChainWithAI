@@ -18,10 +18,10 @@ interface WalletNetworkGraphProps {
   onNodeClick?: (address: string) => void;
 }
 
-const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({ 
-  centerAddress, 
-  connections = [], 
-  onNodeClick 
+const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
+  centerAddress,
+  connections = [],
+  onNodeClick
 }) => {
   const nodes = useMemo(() => {
     const centerNode = {
@@ -55,24 +55,24 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
   }, [centerAddress, connections]);
 
   const getRiskColor = (score: number) => {
-    if (score >= 80) return '#ef4444'; // red-500
-    if (score >= 50) return '#f59e0b'; // amber-500
-    if (score >= 20) return '#eab308'; // yellow-500
-    return '#14b8a6'; // teal-500
+    if (score >= 80) return '#E61919'; // hazard red
+    if (score >= 50) return '#FF8833'; // high
+    if (score >= 20) return '#4AF626'; // medium
+    return '#525262'; // low
   };
 
   if (!connections || connections.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-slate-500 italic">
-        <Link2 className="h-12 w-12 mb-4 opacity-20" />
-        <p>No connections found for this address.</p>
+      <div className="flex flex-col items-center justify-center h-full text-text-secondary font-mono">
+        <Link2 className="h-12 w-12 mb-4 opacity-40" />
+        <p className="text-center text-xs uppercase">NO CONNECTIONS FOUND</p>
       </div>
     );
   }
 
   return (
     <div className="relative w-full h-full min-h-[500px] flex items-center justify-center">
-      <svg viewBox="0 0 500 500" className="w-full h-full max-w-[600px] drop-shadow-2xl">
+      <svg viewBox="0 0 500 500" className="w-full h-full max-w-[600px]">
         {/* Connection Lines */}
         {nodes.filter(n => !n.isCenter).map((node, i) => (
           <line
@@ -81,79 +81,70 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
             y1="250"
             x2={node.x}
             y2={node.y}
-            stroke={node.risk && node.risk > 50 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(20, 184, 166, 0.15)'}
+            stroke={node.risk && node.risk > 50 ? '#E61919' : '#525262'}
             strokeWidth={1 + Math.min(('count' in node ? (node as any).count || 0 : 0) / 5, 4)}
             strokeDasharray={node.direction === 'incoming' ? '4 2' : '0'}
-            className={node.direction === 'incoming' ? 'animate-[dash_10s_linear_infinite]' : ''}
           />
         ))}
 
         {/* Nodes */}
         {nodes.map((node, i) => (
-          <g 
-            key={`node-${i}`} 
-            className="cursor-pointer transition-transform hover:scale-110"
+          <g
+            key={`node-${i}`}
+            className="cursor-pointer"
             onClick={() => onNodeClick?.(node.id)}
           >
             <circle
               cx={node.x}
               cy={node.y}
               r={node.isCenter ? 30 : 20}
-              fill="#0f172a"
+              fill="#1A1A1A"
               stroke={getRiskColor(node.risk || 0)}
               strokeWidth="2"
             />
             {node.isCenter ? (
-              <Shield 
-                x={node.x - 12} 
-                y={node.y - 12} 
-                size={24} 
-                className="text-teal-400" 
+              <Shield
+                x={node.x - 12}
+                y={node.y - 12}
+                size={24}
+                className="text-text-secondary"
               />
             ) : (
-               <text
-                 x={node.x}
-                 y={node.y + 35}
-                 textAnchor="middle"
-                 className="text-[10px] fill-slate-500 font-mono"
-               >
-                 {node.id.substring(0, 6)}...
-               </text>
+              <text
+                x={node.x}
+                y={node.y + 35}
+                textAnchor="middle"
+                className="text-[10px] fill-text-muted font-mono"
+              >
+                {node.id.substring(0, 6)}...
+              </text>
             )}
-            
+
             {/* Risk Badge for outer nodes */}
             {!node.isCenter && node.risk && node.risk > 0 && (
-               <circle
-                 cx={node.x + 15}
-                 cy={node.y - 15}
-                 r="8"
-                 fill={getRiskColor(node.risk)}
-               />
+              <circle
+                cx={node.x + 15}
+                cy={node.y - 15}
+                r="8"
+                fill={getRiskColor(node.risk)}
+              />
             )}
           </g>
         ))}
       </svg>
 
       {/* Legend */}
-      <div className="absolute bottom-4 left-4 flex flex-col gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-         <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-red-500" /> High Risk (&gt;80)
-         </div>
-         <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-teal-500" /> Low Risk
-         </div>
-         <div className="flex items-center gap-2">
-            <div className="w-1 h-1 bg-slate-500 mr-1" /> ------ Incoming Flow
-         </div>
+      <div className="absolute bottom-4 left-4 flex flex-col gap-2 text-[10px] font-black uppercase tracking-wider text-text-secondary">
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 bg-accent-red" /> High Risk (&gt;80)
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 bg-risk-medium" /> Low Risk
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-1 h-1 bg-border-weak mr-1" /> --- Incoming Flow
+        </div>
       </div>
-
-      <style jsx>{`
-        @keyframes dash {
-          to {
-            stroke-dashoffset: -100;
-          }
-        }
-      `}</style>
     </div>
   );
 };

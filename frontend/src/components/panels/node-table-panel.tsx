@@ -108,7 +108,7 @@ function NodeTable({ nodes }: { nodes: NodeEndpointItem[] }) {
           type="button"
           disabled={isSubmitting}
           onClick={() => void handleCreateNode()}
-          className="inline-flex items-center rounded-xl border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:border-white/40 disabled:opacity-60"
+          className="inline-flex items-center rounded-none border-white/15 bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-white/40 disabled:opacity-60"
         >
           Add node endpoint
         </button>
@@ -123,13 +123,13 @@ function NodeTable({ nodes }: { nodes: NodeEndpointItem[] }) {
         type="button"
         disabled={isSubmitting}
         onClick={() => void handleCreateNode()}
-        className="inline-flex items-center rounded-xl border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:border-white/40 disabled:opacity-60"
+        className="inline-flex items-center rounded-none border-white/15 bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-white/40 disabled:opacity-60"
       >
         Add node endpoint
       </button>
-      <div className="overflow-hidden rounded-2xl border border-slate-800">
-        <table className="min-w-full divide-y divide-slate-800 text-sm">
-          <thead className="bg-slate-900/80 text-slate-400">
+      <div className="overflow-hidden rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="bg-bg-panel text-text-muted">
             <tr>
               <th className="px-4 py-3 text-left font-medium">Provider</th>
               <th className="px-4 py-3 text-left font-medium">Chain</th>
@@ -138,9 +138,9 @@ function NodeTable({ nodes }: { nodes: NodeEndpointItem[] }) {
               <th className="px-4 py-3 text-left font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800 bg-slate-950/60 text-slate-200">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {mutableNodes.map((node, i) => (
-              <tr key={node.id} className="animate-in fade-in slide-in-from-bottom-1 duration-500 fill-mode-both" style={{ animationDelay: `${i * 30}ms` }}>
+              <tr key={node.id} className="    fill-mode-both" style={{ animationDelay: `${i * 30}ms` }}>
                 <td className="px-4 py-3">{node.provider_name}</td>
                 <td className="px-4 py-3">{node.chain}</td>
                 <td className="px-4 py-3">{node.health_status}</td>
@@ -151,7 +151,7 @@ function NodeTable({ nodes }: { nodes: NodeEndpointItem[] }) {
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => void handleUpdateHealth(node, "healthy")}
-                      className="rounded-md border border-teal-400/40 bg-teal-400/10 px-2 py-1 text-[11px] text-teal-50 disabled:opacity-60"
+                      className="rounded-none border border-accent-green/40 bg-bg-elevated px-2 py-1 text-[11px] text-teal-50 disabled:opacity-60"
                     >
                       Healthy
                     </button>
@@ -159,7 +159,7 @@ function NodeTable({ nodes }: { nodes: NodeEndpointItem[] }) {
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => void handleUpdateHealth(node, "degraded")}
-                      className="rounded-md border border-slate-500/40 bg-slate-500/10 px-2 py-1 text-[11px] text-slate-200 disabled:opacity-60"
+                      className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
                     >
                       Degraded
                     </button>
@@ -167,7 +167,7 @@ function NodeTable({ nodes }: { nodes: NodeEndpointItem[] }) {
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => void handleUpdateHealth(node, "down")}
-                      className="rounded-md border border-amber-400/40 bg-amber-400/10 px-2 py-1 text-[11px] text-amber-50 disabled:opacity-60"
+                      className="rounded-none border border-accent-red/40 bg-bg-elevated px-2 py-1 text-[11px] text-amber-50 disabled:opacity-60"
                     >
                       Down
                     </button>
