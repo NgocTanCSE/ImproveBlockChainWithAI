@@ -567,14 +567,14 @@ export default function LiveDashboard() {
   ]);
 
   return (
-    <div className="relative min-h-screen bg-bg-primary text-text-primary font-mono">
+    <div className="relative min-h-screen bg-bg-primary text-text-primary font-sans">
       <div className="absolute inset-0 opacity-[0.03] [background-image:linear-gradient(rgba(234,234,238,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(234,234,238,0.02)_1px,transparent_1px)] [background-size:72px_72px]" />
 
       <div className="relative w-full px-4 py-4 md:px-6 md:py-6">
-        {/* Brutalist header bar */}
+        {/* Premium header strip */}
         <header className="panel-thick mb-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between" data-label="[ OPERATIONS CENTER ]">
           <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 items-center justify-center border-4 border-border-warm bg-bg-elevated">
+            <div className="flex h-14 w-14 items-center justify-center border border-border-warm bg-bg-elevated">
               <Shield className="h-8 w-8 text-text-primary" />
             </div>
             <div>
@@ -675,7 +675,7 @@ export default function LiveDashboard() {
             <div className="mb-4 flex items-center justify-between">
               {!isSidebarCollapsed && (
                 <div>
-                  <p className="text-[0.65rem] uppercase tracking-widest text-text-muted">[ SIDEBAR FUNCTIONS ]</p>
+                  <p className="text-[0.65rem] uppercase tracking-widest text-text-muted">Sidebar Functions</p>
                   <h2 className="mt-2 text-lg font-black uppercase text-text-primary">{role.label}</h2>
                 </div>
               )}

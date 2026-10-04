@@ -1,3 +1,9 @@
+⚠️ **DEPRECATED — Local Docker only.** The project no longer deploys to
+Hugging Face Spaces / Supabase. These instructions are historical reference only.
+To run locally: `cp .env.local.example .env.local && docker compose up --build`
+→ http://localhost:3000. See `docs/plan-b-3panels.md`. HF Space port `7860`
+is no longer used.
+
 # Deploy on Hugging Face Spaces + Supabase (Single Space)
 
 This guide uses one Hugging Face Space with the repository root Dockerfile to run:
