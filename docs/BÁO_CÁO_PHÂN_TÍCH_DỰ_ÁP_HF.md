@@ -1,3 +1,9 @@
+⚠️ **DEPRECATED — Local Docker only.** The project no longer deploys to
+Hugging Face Spaces. These notes are historical reference only.
+Run locally: `cp .env.local.example .env.local && docker compose up --build`
+→ http://localhost:3000. See `docs/plan-b-3panels.md`. HF Space port `7860`
+is no longer used.
+
 # Báo Cáo Phân Tích Dự Án — Blockchain AI Sentinel (Phiên Bản HF Deployment)
 
 > **Bối cảnh**: Dự án đang được triển khai trên **Hugging Face Spaces**, không phải local Docker Compose. Các file Docker config cho local (`docker-compose.yml`, `services/docker-compose.yml`) là **thừa thãi**. Tập trung phân tích **mock data** và **dữ liệu không hoạt động** trên HF.

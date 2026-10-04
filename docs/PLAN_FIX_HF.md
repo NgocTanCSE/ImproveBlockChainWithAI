@@ -1,3 +1,9 @@
+⚠️ **DEPRECATED — Local Docker only.** The project no longer deploys to
+Hugging Face. These notes are historical reference only.
+Run locally: `cp .env.local.example .env.local && docker compose up --build`
+→ http://localhost:3000. See `docs/plan-b-3panels.md`. HF Space port `7860`
+is no longer used.
+
 # Kế Hoạch Fix — Blockchain AI Sentinel (HF Deployment, Không Bao Gồm AI)
 
 > **Phạm vi**: Chỉ sửa 4 vấn đề non-AI. Vụ Gemini/AI trì hoãn (theo yêu cầu bạn).

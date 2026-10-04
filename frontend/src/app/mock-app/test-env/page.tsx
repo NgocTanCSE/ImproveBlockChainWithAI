@@ -17,7 +17,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth-context";
-import { fetchTestUsers, fetchWalletBalance, fetchWalletStats, type WalletBalance, type WalletStats, type TestUser } from "@/lib/api";
+import { fetchAccounts, fetchTestUsers, fetchWalletBalance, fetchWalletStats, sendTransfer, type Account, type DemoTransferResult, type WalletBalance, type WalletStats, type TestUser } from "@/lib/api";
+import { formatAddress } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 
 interface TestLog {
@@ -38,6 +39,13 @@ export default function TestEnvironment() {
     blockedActions: 0,
     warnings: 0,
   });
+
+  // Seed accounts (20 wallets w/ balances + risk scores) — senders/recipients for real transfers.
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferError, setTransferError] = useState<string | null>(null);
+  const [lastTransfer, setLastTransfer] = useState<DemoTransferResult | null>(null);
 
   const { data: testUsers = [], isLoading: usersLoading } = useQuery<TestUser[]>({
     queryKey: ["testUsers"],
@@ -113,6 +121,60 @@ export default function TestEnvironment() {
 
     return () => clearInterval(interval);
   }, [isAutoRunning, selectedUser, simulateAction]);
+
+  // Load seed accounts so the demo user can perform a REAL transfer via POST /send.
+  useEffect(() => {
+    setAccountsLoading(true);
+    fetchAccounts(20)
+      .then((accs) => setAccounts(accs || []))
+      .catch(() => setAccounts([]))
+      .finally(() => setAccountsLoading(false));
+  }, []);
+
+  // Pick a flagged wallet (risk_score >= 70) as transfer destination; fallback random.
+  const pickFlaggedRecipient = (): Account | null => {
+    if (accounts.length === 0) return null;
+    const flagged = accounts.filter((a) => a.risk_score >= 70);
+    if (flagged.length > 0) {
+      return flagged[Math.floor(Math.random() * flagged.length)];
+    }
+    return accounts[Math.floor(Math.random() * accounts.length)];
+  };
+
+  // Real transfer -> hits BE /send (persist + AI risk detection + DB ledger).
+  const performTransfer = async () => {
+    if (!selectedUser) return;
+    const recipient = pickFlaggedRecipient();
+    if (!recipient) {
+      setTransferError("Chưa có ví nhận phẩm để chuyển.");
+      return;
+    }
+    const amount = parseFloat(((Math.random() * 5) + 0.1).toFixed(2));
+    setTransferLoading(true);
+    setTransferError(null);
+    try {
+      const result = await sendTransfer(
+        selectedUser.wallet_address,
+        recipient.address,
+        amount,
+      );
+      setLastTransfer(result);
+      addLog(
+        `${selectedUser.username}: Gửi ${amount} ETH tới ${formatAddress(recipient.address)} | ${result.risk_level} (${result.risk_score})`,
+        result.allowed ? "success" : "error",
+        selectedUser.id,
+      );
+    } catch (err: unknown) {
+      setTransferError(err instanceof Error ? err.message : "Gửi thất bại");
+      addLog(
+        `${selectedUser.username}: Gửi thất bại tới ${formatAddress(recipient.address)}`,
+        "error",
+        selectedUser.id,
+      );
+    } finally {
+      setTransferLoading(false);
+    }
+  };
 
   const switchToUser = async (testUser: TestUser) => {
     setSelectedUser(testUser);
@@ -329,21 +391,75 @@ export default function TestEnvironment() {
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label: "Gửi ETH", action: `Gửi ${(Math.random() * 5).toFixed(2)} ETH`, type: "success" as const },
-                { label: "Kiểm Tra Ví", action: "Kiểm tra số dư ví", type: "info" as const },
-                { label: "Phân Tích Rủi Ro", action: "Phân tích rủi ro địa chỉ", type: "warning" as const },
-                { label: "Xem Lịch Sử", action: "Xem lịch sử giao dịch", type: "info" as const },
-              ].map((btn, i) => (
-                <Button
-                  key={i}
-                  variant="outline"
-                  className="border-border-weak text-text-secondary hover:bg-bg-elevated h-12"
-                  onClick={() => addLog(`${selectedUser.username}: ${btn.action}`, btn.type, selectedUser.id)}
-                >
-                  {btn.label}
-                </Button>
-              ))}
+                { label: "Gửi ETH", type: "success" as const },
+                { label: "Kiểm Tra Ví", type: "info" as const },
+                { label: "Phân Tích Rủi Ro", type: "warning" as const },
+                { label: "Xem Lịch Sử", type: "info" as const },
+              ].map((btn, i) => {
+                const isTransfer = btn.label === "Gửi ETH";
+                return (
+                  <Button
+                    key={i}
+                    variant="outline"
+                    disabled={isTransfer && transferLoading}
+                    className="border-border-weak text-text-secondary hover:bg-bg-elevated h-12"
+                    onClick={() => {
+                      if (isTransfer) {
+                        performTransfer();
+                      } else {
+                        addLog(`${selectedUser.username}: ${btn.label}`, btn.type, selectedUser.id);
+                      }
+                    }}
+                  >
+                    {isTransfer && transferLoading ? "Đang gửi..." : btn.label}
+                  </Button>
+                );
+              })}
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Transfer result (real POST /send via AI engine) */}
+      {selectedUser && transferLoading && (
+        <Card className="bg-bg-panel border-border-weak">
+          <CardContent className="p-4 flex items-center gap-3">
+            <RefreshCw className="h-4 w-4 animate-spin text-text-secondary" />
+            <span className="text-text-secondary">Đang gửi qua AI engine...</span>
+          </CardContent>
+        </Card>
+      )}
+      {selectedUser && lastTransfer && (
+        <Card className="bg-bg-panel border-border-weak">
+          <CardHeader>
+            <CardTitle className="text-text-primary flex items-center gap-2">
+              <Zap className="h-5 w-5 text-text-secondary" />
+              Kết quả chuyển tiền
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-text-muted">Trạng thái</span>
+              <span className={`font-black ${lastTransfer.allowed ? "text-accent-green" : "text-accent-red"}`}>
+                {lastTransfer.allowed ? "Thành công" : "Bị chặn"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-text-muted">Risk score</span>
+              <span className="text-text-primary">{lastTransfer.risk_score} | {lastTransfer.risk_level}</span>
+            </div>
+            {lastTransfer.tx_hash && (
+              <div className="flex justify-between">
+                <span className="text-text-muted">TX</span>
+                <span className="text-text-primary font-mono text-xs">{formatAddress(lastTransfer.tx_hash)}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-text-muted">Số dư sau</span>
+              <span className="text-text-primary">{lastTransfer.sender_balance_eth} ETH</span>
+            </div>
+            <p className="text-xs text-text-secondary">{lastTransfer.message}</p>
+            {transferError && <p className="text-xs text-accent-red">{transferError}</p>}
           </CardContent>
         </Card>
       )}
