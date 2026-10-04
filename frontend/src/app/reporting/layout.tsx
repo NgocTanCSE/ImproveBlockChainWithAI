@@ -1,12 +1,13 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, Shield, Wallet, Gavel, BarChart3, FileText, Settings,
+  LayoutDashboard, Shield, Wallet, Gavel, BarChart3, FileText, LogOut,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/reporting/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -22,55 +23,63 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
+  const linkClass = (active: boolean) =>
+    active
+      ? "bg-accent-green text-bg-primary"
+      : "text-text-secondary hover:bg-bg-elevated hover:text-accent-green";
+
   return (
-    <div className="min-h-screen bg-bg-primary text-text-primary font-mono">
+    <div className="min-h-screen bg-bg-primary text-text-primary font-sans">
+      {/* Subtle terminal grid background */}
       <div className="absolute inset-0 opacity-[0.03] [background-image:linear-gradient(rgba(234,234,238,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(234,234,238,0.02)_1px,transparent_1px)] [background-size:72px_72px]" />
 
-      {/* Header bar — bruttalist */}
-      <header className="panel-thick mb-4 flex items-center justify-between" data-label="[ ADMIN OPERATIONS CENTER ]">
-        <div className="flex items-center gap-4">
-          <div className="flex h-10 w-10 items-center justify-center border-2 border-border-warm bg-bg-elevated">
-            <Shield className="h-6 w-6 text-text-primary" />
+      {/* Clean premium header strip */}
+      <header className="relative border-b border-border-weak bg-bg-panel px-4 h-14 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center bg-bg-elevated">
+            <Shield className="h-4 w-4 text-text-primary" />
           </div>
           <div>
-            <h1 className="text-lg font-black uppercase tracking-tighter text-text-primary">
-              Operations Console
-            </h1>
-            <p className="text-xs text-text-muted">Role-Based Security Intelligence</p>
+            <h1 className="text-sm font-black text-text-primary">Operations Console</h1>
+            <p className="text-[10px] uppercase text-text-muted">Security Intelligence Reporting</p>
           </div>
         </div>
         {user && (
-          <div className="flex items-center gap-4 border-l-2 border-border-weak pl-4">
+          <div className="flex items-center gap-3 border-l border-border-weak pl-3">
             <span className="text-xs text-text-secondary">
-              [ {user.username} {" // "} {user.email} ]
+              {user.username} / {user.email}
             </span>
+            <span className="text-xs text-text-muted">//</span>
             <button
               onClick={logout}
-              className="btn btn-sm btn-secondary"
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black",
+                "text-accent-red hover:bg-bg-elevated rounded transition-colors",
+              )}
             >
-              LOGOUT
+              <LogOut className="h-3 w-3" />
+              Logout
             </button>
           </div>
         )}
       </header>
 
-      <div className="grid xl:grid-cols-[240px_1fr] gap-4 px-4 pb-8">
-        {/* Sidebar */}
-        <aside className="panel-thick" data-label="[ NAVIGATION ]">
+      <div className="relative grid xl:grid-cols-[240px_1fr] gap-0 pt-4 px-4 pb-8">
+        {/* Premium sidebar */}
+        <aside className="xl:sticky xl:top-14 xl:h-[calc(100dvh-56px)] overflow-y-auto">
           <nav className="flex flex-col gap-1">
             {navItems.map((item) => {
               const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
               return (
                 <Link key={item.href} href={item.href}>
                   <div
-                    className={`flex items-center gap-3 px-3 py-2.5 border-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                      isActive
-                        ? "border-accent-red bg-accent-red text-bg-primary"
-                        : "border-border-weak text-text-secondary hover:border-accent-green hover:text-accent-green"
-                    }`}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 text-xs font-black cursor-pointer transition-colors",
+                      linkClass(isActive),
+                    )}
                   >
                     <item.icon className="h-4 w-4" />
-                    {!sidebarCollapsed && <span>{item.label}</span>}
+                    <span>{item.label}</span>
                   </div>
                 </Link>
               );
@@ -78,8 +87,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </nav>
         </aside>
 
-        <main className="panel-thick min-h-[600px]" data-label="[ CONTENT ]">
-          <div className="p-2">{children}</div>
+        {/* Content surface */}
+        <main className="min-h-[600px]">
+          <div className="p-1">{children}</div>
         </main>
       </div>
     </div>
