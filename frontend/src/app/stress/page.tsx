@@ -1,54 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef } from "react";
+import { Play, Square, RefreshCw, BarChart3, PieChart, Timer, Gauge, Activity } from "lucide-react";
 import {
-  Play, Square, Gauge, Clock, RefreshCw, Hash, SendHorizontal,
-  ShieldAlert, Target, TrendingUp, BarChart3, Activity,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  StressCommand,
-  StressEvent,
-  StressStatus,
-  Account,
-  controlStressTest,
-  fetchStressStatus,
-  fetchStressEvents,
-  fetchAccounts,
-} from "@/lib/api";
-import {
-  BrutalistPanel,
-  StatusBadge,
-  MetricCard,
-} from "@/components/ui/brutalist-components";
-import { formatAddress, cn } from "@/lib/utils";
-import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell,
-  PieChart, Pie, Legend,
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart as RePie, Pie, Legend,
 } from "recharts";
+import {
+  Account, StressCommand, StressEvent, StressStatus,
+  controlStressTest, fetchStressStatus, fetchStressEvents, fetchAccounts,
+} from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Separator } from "@/components/ui/separator";
+import { formatAddress, cn } from "@/lib/utils";
 
-const ACCENT_GREEN = "#4AF626";
-const ACCENT_RED = "#E61919";
+const POLL = 1500;
+const GREEN = "#4af626";
+const RED = "#e61919";
 
-const ACCURACY_QUERY_INTERVAL = 1500; // ms — "real-time" polling
-
-function StatusDot({ on, label }: { on: boolean; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase">
-      <span
-        className={cn(
-          "block h-2.5 w-2.5 border border-border-weak",
-          on ? "bg-accent-green" : "bg-text-muted",
-        )}
-      />
-      <span className={on ? "text-accent-green" : "text-text-muted"}>{label}</span>
-    </span>
-  );
-}
-
-export default function StressTestConsole() {
+export default function StressConsole() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [rate, setRate] = useState(5);
   const [duration, setDuration] = useState(0);
@@ -59,14 +32,12 @@ export default function StressTestConsole() {
     blocked: 0, accuracy: 0, true_positives: 0, false_positives: 0, uptime_s: 0,
   });
   const [events, setEvents] = useState<StressEvent[]>([]);
-  const [controlling, setControlling] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  // initial account roster
   useEffect(() => {
     fetchAccounts(20).then(setAccounts).catch(() => setAccounts([]));
   }, []);
 
-  const pollRef = useRef<NodeJS.Timeout | null>(null);
   const refresh = async () => {
     const [s, ev] = await Promise.all([
       fetchStressStatus().catch(() => status),
@@ -78,283 +49,275 @@ export default function StressTestConsole() {
 
   useEffect(() => {
     refresh();
-    pollRef.current = setInterval(refresh, ACCURACY_QUERY_INTERVAL);
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
+    const iv = setInterval(refresh, POLL);
+    return () => clearInterval(iv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggle = async () => {
-    if (status.running) {
-      await controlStressTest({ action: "stop" });
-    } else {
-      await controlStressTest({
-        action: "start", rate, case_mix: caseMix, duration, seed,
-      });
-    }
-    await refresh();
+    setBusy(true);
+    try {
+      if (status.running) {
+        await controlStressTest({ action: "stop" });
+      } else {
+        await controlStressTest({ action: "start", rate, case_mix: caseMix, duration, seed });
+      }
+      await refresh();
+    } finally { setBusy(false); }
   };
 
-  // Per-case accuracy (TP rate) for the bar chart
   const caseStats = useMemo(() => {
     const agg: Record<string, { total: number; tp: number; label: string }> = {};
     for (const e of events) {
-      const key = e.case_type;
-      if (!agg[key]) agg[key] = { total: 0, tp: 0, label: e.case_label };
-      agg[key].total += 1;
-      if (e.is_tp) agg[key].tp += 1;
+      if (!agg[e.case_type]) agg[e.case_type] = { total: 0, tp: 0, label: e.case_label };
+      agg[e.case_type].total += 1;
+      if (e.is_tp) agg[e.case_type].tp += 1;
     }
     return Object.entries(agg).map(([k, v]) => ({
-      case: k,
-      label: v.label,
-      tp_rate: v.total ? Math.round((v.tp / v.total) * 100) : 0,
-      total: v.total,
+      case: k, label: v.label, rate: v.total ? Math.round((v.tp / v.total) * 100) : 0, total: v.total,
     }));
   }, [events]);
 
   const pieData = [
-    { name: "Phát hiện", value: status.detected, color: ACCENT_GREEN },
-    { name: "Không phát hiện", value: status.injected - status.detected, color: "#0A0A0A" },
+    { name: "Detected", value: status.detected, color: GREEN },
+    { name: "Passed", value: Math.max(0, status.injected - status.detected), color: "#24242c" },
   ];
 
-  const RISK_CELL = ({ row }: { row: StressEvent }) => {
-    if (!row.detected) return <span className="text-xs text-text-muted">OK</span>;
-    if (row.is_tp) return <Badge className="border-accent-green/20 bg-accent-green/10 text-accent-green">TP</Badge>;
-    if (row.is_fp) return <Badge className="border-accent-red/20 bg-accent-red/10 text-accent-red">FP</Badge>;
-    return <Badge className="border-accent-red/20 bg-accent-red/10 text-accent-red">ALERT</Badge>;
+  const verdict = (e: StressEvent) => {
+    if (!e.detected) return <span className="text-xs text-text-secondary">OK</span>;
+    if (e.is_tp) return <Badge className="border-[#4af626]/30 bg-[#4af626]/10 text-[#4af626]">TP</Badge>;
+    if (e.is_fp) return <Badge className="border-[#e61919]/30 bg-[#e61919]/10 text-[#e61919]">FP</Badge>;
+    return <Badge className="border-[#e61919]/30 bg-[#e61919]/10 text-[#e61919]">ALERT</Badge>;
   };
 
   return (
-    <div className="space-y-6 font-mono">
-      <BrutalistPanel
-        label="[ STRESS TEST CONSOLE // REALISTIC MIXED-TRANSACTION INJECTION ]"
-        className="border-4 border-border-strong bg-bg-panel p-4"
-      >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-black uppercase tracking-tighter text-text-primary">
-              STRESS TEST
-            </h1>
-            <p className="text-xs text-text-muted">
-              Sinh giao dịch ngẫu nhiên thực tế (8 case-profile) → chạm pipeline AI detection → đo accuracy thời gian thực.
-            </p>
-          </div>
-          <StatusDot on={status.running} label={status.running ? "ĐANG CHẠY" : "DỨT"} />
+    <div className="space-y-4">
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-3xl font-black text-text-primary">Stress Test Console</h1>
+          <p className="text-sm text-text-secondary">
+            Inject realistic mixed blockchain transactions and measure detector accuracy in real time.
+          </p>
         </div>
-      </BrutalistPanel>
+        <div className="flex items-center gap-2">
+          <Activity className={cn("h-5 w-5", status.running ? "text-[#4af626] animate-pulse" : "text-text-secondary")} />
+          <span className="font-mono text-sm text-text-primary">
+            {status.running ? "RUNNING" : "IDLE"}
+          </span>
+        </div>
+      </div>
 
       {/* Controls */}
-      <BrutalistPanel label="[ ĐIỀU KIỂN // THÔNG SỐ ]" className="p-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="space-y-1">
-            <label className="text-[0.6rem] uppercase tracking-wider text-text-muted">TẦN SUẤT (txn/s)</label>
-            <div className="flex items-center gap-2">
+      <Card className="bg-bg-panel">
+        <CardHeader>
+          <CardTitle className="text-sm font-medium uppercase text-text-secondary">Injection parameters</CardTitle>
+          <CardDescription>8 case profiles (normal, chain-hop, dusting, mixing, flash-loan, pump-group, bridge-hop, AI-evasion).</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label className="text-xs uppercase text-text-secondary">Rate (txn/s)</label>
+              <div className="mt-1 flex items-center gap-2">
+                <Input
+                  type="number" min={1} max={200} value={rate}
+                  onChange={(e) => setRate(Math.max(1, Math.min(200, parseInt(e.target.value, 10) || 1)))}
+                  className="border-2 border-border-weak bg-bg-elevated font-mono text-[#4af626]"
+                  disabled={status.running}
+                />
+                <input
+                  type="range" min={1} max={50} value={rate}
+                  onChange={(e) => setRate(parseInt(e.target.value, 10))}
+                  className="w-24 accent-[#4af626]" disabled={status.running}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs uppercase text-text-secondary">Duration (s)</label>
               <Input
-                type="number" min={1} max={200} value={rate}
-                onChange={(e) => setRate(Math.max(1, Math.min(200, parseInt(e.target.value, 10) || 1)))}
-                className="border-2 border-border-weak bg-bg-elevated font-mono text-accent-green"
+                type="number" min={0} max={3600} value={duration}
+                onChange={(e) => setDuration(parseInt(e.target.value, 10) || 0)}
+                className="mt-1 border-2 border-border-weak bg-bg-elevated font-mono text-[#4af626]" disabled={status.running}
               />
-              <input
-                type="range" min={1} max={50} value={rate}
-                onChange={(e) => setRate(parseInt(e.target.value, 10))}
-                className="w-24 accent-accent-green"
-                disabled={status.running}
+              <p className="mt-1 text-xs text-text-secondary">0 = run until stopped</p>
+            </div>
+            <div>
+              <label className="text-xs uppercase text-text-secondary">Case mix</label>
+              <select
+                value={caseMix} onChange={(e) => setCaseMix(e.target.value as any)}
+                className="mt-1 block w-full border-2 border-border-weak bg-bg-elevated font-mono text-[#4af626] focus:border-[#4af626] focus:outline-none" disabled={status.running}
+              >
+                <option value="mixed">Mixed (all 8)</option>
+                <option value="threats">Threats only</option>
+                <option value="normal">Normal only</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs uppercase text-text-secondary">Seed</label>
+              <Input
+                value={seed} onChange={(e) => setSeed(e.target.value)}
+                className="mt-1 border-2 border-border-weak bg-bg-elevated font-mono text-[#4af626]" disabled={status.running}
               />
             </div>
-            <p className="text-[0.65rem] text-text-muted">1–200 txn/s (giới hạn 200)</p>
           </div>
-
-          <div className="space-y-1">
-            <label className="text-[0.6rem] uppercase tracking-wider text-text-muted">THỜI GIAN (s)</label>
-            <Input
-              type="number" min={0} max={3600} value={duration}
-              onChange={(e) => setDuration(parseInt(e.target.value, 10) || 0)}
-              className="border-2 border-border-weak bg-bg-elevated font-mono text-accent-green"
-              disabled={status.running}
-            />
-            <p className="text-[0.65rem] text-text-muted">0 = chạy đến khi dừng</p>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[0.6rem] uppercase tracking-wider text-text-muted">MẪU TEST</label>
-            <select
-              value={caseMix} onChange={(e) => setCaseMix(e.target.value as any)}
-              className="w-full border-2 border-border-weak bg-bg-elevated px-2 py-2 font-mono text-accent-green focus:outline-none focus:border-accent-green"
-              disabled={status.running}
+          <div className="mt-4 flex items-center gap-3">
+            <Button
+              onClick={toggle} disabled={busy}
+              className={cn(
+                "border-2 font-black",
+                status.running
+                  ? "border-[#e61919] bg-[#e61919] text-[#0a0b0d] hover:bg-transparent hover:text-[#e61919]"
+                  : "border-[#4af626] bg-[#4af626] text-[#0a0b0d] hover:border-[#e61919] hover:bg-transparent hover:text-[#4af626]",
+              )}
             >
-              <option value="mixed">MIXED (tất cả 8 case)</option>
-              <option value="threats">CHỈ THREAT</option>
-              <option value="normal">CHỈ BÌNH THƯỜNG</option>
-            </select>
+              {status.running ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              <span className="ml-2">{status.running ? "STOP" : "START"}</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={refresh}>
+              <RefreshCw className="h-4 w-4" />
+            </Button>
           </div>
+        </CardContent>
+      </Card>
 
-          <div className="space-y-1 sm:col-span-2">
-            <label className="text-[0.6rem] uppercase tracking-wider text-text-muted">SEED RANDOM</label>
-            <Input
-              value={seed} onChange={(e) => setSeed(e.target.value)}
-              className="border-2 border-border-weak bg-bg-elevated font-mono text-accent-green"
-              disabled={status.running}
-            />
-            <p className="text-[0.65rem] text-text-muted">cố định seed → kết quả tái lệp</p>
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center gap-3">
-          <Button
-            onClick={toggle} disabled={controlling || status.running}
-            className={cn(
-              "border-2 font-black uppercase",
-              status.running
-                ? "border-accent-red bg-accent-red text-bg-primary hover:bg-transparent hover:text-accent-green"
-                : "border-accent-green bg-accent-green text-bg-primary hover:border-accent-red hover:text-accent-green",
-            )}
-          >
-            {status.running ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            <span className="ml-2">{status.running ? "DỪNG" : "KHỞI ĐỘNG"}</span>
-          </Button>
-          <Button
-            variant="secondary" size="sm"
-            onClick={refresh}
-            className="border-border-weak text-text-secondary hover:border-accent-green hover:text-accent-green"
-          >
-            <RefreshCw className="h-3 w-3" /> <span className="ml-1">SYNC</span>
-          </Button>
-          <StatusDot on={status.running} label="" />
-        </div>
-      </BrutalistPanel>
-
-      {/* Stats */}
+      {/* Metrics */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <MetricCard label="GDF. TIẾP" value={String(status.injected)} size="md" />
-        <MetricCard label="PHÁT HIỆN" value={String(status.detected)} size="md" />
-        <MetricCard label="BỊ CHẶN" value={String(status.blocked)} size="md" />
-        <MetricCard
-          label="ACCURACY"
+        <Metric label="Injected" value={String(status.injected)} icon={Activity} />
+        <Metric label="Detected" value={String(status.detected)} color="text-[#e61919]" icon={Gauge} />
+        <Metric label="Blocked" value={String(status.blocked)} color="text-accent-red" icon={Timer} />
+        <Metric
+          label="Accuracy"
           value={`${status.accuracy.toFixed(1)}%`}
-          size="md"
-          risk={status.accuracy >= 90 ? "low" : status.accuracy >= 70 ? "medium" : "high"}
+          color={status.accuracy >= 90 ? "text-[#4af626]" : status.accuracy >= 70 ? "text-[#ff8833]" : "text-[#e61919]"}
+          icon={BarChart3}
         />
-        <MetricCard label="TP / FP" value={`${status.true_positives}/${status.false_positives}`} size="md" />
+        <Metric label="TP / FP" value={`${status.true_positives}/${status.false_positives}`} icon={PieChart} />
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <BrutalistPanel label="[ ACCURACY THEO CASE ]" className="p-3">
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={caseStats} margin={{ top: 16, right: 8, left: 8, bottom: 24 }}>
-              <XAxis dataKey="case" tick={{ fill: "var(--tw-colors-text-muted)" }} fontSize={10} />
-              <YAxis domain={[0, 100]} tick={{ fill: "var(--tw-colors-text-muted)" }} fontSize={10} />
-              <Tooltip
-                contentStyle={{ background: "#0A0A0A", border: "2px solid var(--tw-colors-border-weak)" }}
-                itemStyle={{ color: ACCENT_GREEN }}
-              />
-              <Bar dataKey="tp_rate" fill={ACCENT_GREEN}>
-                {caseStats.map((_, i) => <Cell key={`c-${i}`} fill={ACCENT_GREEN} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </BrutalistPanel>
-
-        <BrutalistPanel label="[ PHÂN BỐ PHÁT HIỆN ]" className="p-3">
-          <ResponsiveContainer width="100%" height={200}>
-            <PieChart margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
-              <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={50} outerRadius={80}
-                   paddingAngle={2} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                {pieData.map((_, i) => <Cell key={`p-${i}`} fill={pieData[i].color} stroke="#0A0A0A" />)}
-              </Pie>
-              <Tooltip
-                contentStyle={{ background: "#0A0A0A", border: "2px solid var(--tw-colors-border-weak)" }}
-                itemStyle={{ color: ACCENT_GREEN }}
-              />
-              <Legend wrapperStyle={{ color: "var(--tw-colors-text-muted)", fontSize: 11 }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </BrutalistPanel>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card className="bg-bg-panel">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium uppercase text-text-secondary">Accuracy by case</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={180}>
+              <BarChart data={caseStats}>
+                <XAxis dataKey="case" tick={{ fill: "#9697a3" }} fontSize={10} />
+                <YAxis domain={[0, 100]} tick={{ fill: "#9697a3" }} fontSize={10} />
+                <Tooltip contentStyle={{ backgroundColor: "#0a0b0d", border: "1px solid #24242c" }} itemStyle={{ color: GREEN }} />
+                <Bar dataKey="rate" fill={GREEN}>
+                  {caseStats.map((_, i) => <Cell key={`c-${i}`} fill={GREEN} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+        <Card className="bg-bg-panel">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium uppercase text-text-secondary">Detection distribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={180}>
+              <RePie>
+                <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78}
+                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                  {pieData.map((_, i) => <Cell key={`p-${i}`} fill={pieData[i].color} stroke="#0a0b0d" />)}
+                </Pie>
+                <Tooltip contentStyle={{ backgroundColor: "#0a0b0d", border: "1px solid #24242c" }} itemStyle={{ color: GREEN }} />
+                <Legend wrapperStyle={{ color: "#9697a3", fontSize: 11 }} />
+              </RePie>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Live log */}
-      <BrutalistPanel label="[ LOG GIAO DỊCH // REALTIME ]" className="p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <p className="text-[0.65rem] uppercase tracking-wider text-text-muted">
-            {events.length} sự kiện (poll {ACCURACY_QUERY_INTERVAL}ms) · {accounts.length} accounts được nạp
-          </p>
-          <StatusDot on={status.running} label="LIVE" />
-        </div>
-        <div className="overflow-x-auto">
-          <table className="data-table w-full">
-            <thead>
-              <tr>
-                <th>THỜI GIAN</th>
-                <th>TX HASH</th>
-                <th>TỪ → ĐẾN</th>
-                <th>CASE</th>
-                <th className="text-right">GIÁ TRỊ</th>
-                <th>RỦI RO</th>
-                <th>VERDICT</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-text-secondary">
-                    Chưa có giao dịch · nhấn KHỞI ĐỘNG
-                  </td>
-                </tr>
-              ) : (
-                events.map((e) => (
-                  <tr key={e.tx_hash} className="border-b border-border-weak font-mono text-xs">
-                    <td className="text-text-muted">{new Date(e.timestamp).toLocaleTimeString()}</td>
-                    <td className="text-text-secondary">{e.tx_hash.slice(0, 10)}…</td>
-                    <td>
-                      <span className="text-accent-green">{formatAddress(e.from)}</span>
-                      {" → "}
-                      <span className="text-accent-red">{formatAddress(e.to)}</span>
-                    </td>
-                    <td>
-                      <span className={cn(
-                        "font-black",
-                        e.is_threat ? "text-accent-red" : "text-accent-green",
-                      )}>
-                        {e.case_label}
-                      </span>
-                    </td>
-                    <td className="text-right">{e.value_eth.toFixed(4)}</td>
-                    <td>
-                      <span className={cn(
-                        "font-black",
-                        e.risk_score >= 80 ? "text-accent-red" :
-                        e.risk_score >= 40 ? "text-accent-green" : "text-text-muted",
-                      )}>
+      <Card className="bg-bg-panel">
+        <CardHeader>
+          <CardTitle className="text-sm font-medium uppercase text-text-secondary">Live log</CardTitle>
+          <CardDescription>{events.length} events (poll {POLL}ms)</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Separator className="bg-border-weak" />
+          <div className="max-h-[380px] overflow-y-auto">
+            <Table>
+              <TableHeader className="sticky top-0 bg-[#14141a]">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Time</TableHead>
+                  <TableHead>Tx</TableHead>
+                  <TableHead>From → To</TableHead>
+                  <TableHead>Case</TableHead>
+                  <TableHead className="text-right">Value</TableHead>
+                  <TableHead>Risk</TableHead>
+                  <TableHead>Verdict</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {events.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="py-8 text-center text-text-secondary">No events yet.</TableCell>
+                  </TableRow>
+                ) : events.map((e) => (
+                  <TableRow key={e.tx_hash} className="font-mono text-xs">
+                    <TableCell className="text-text-secondary">{new Date(e.timestamp).toLocaleTimeString()}</TableCell>
+                    <TableCell className="text-text-secondary">{e.tx_hash.slice(0, 10)}…</TableCell>
+                    <TableCell>
+                      <span className="text-[#4af626]">{formatAddress(e.from)}</span> → <span className="text-[#e25858]">{formatAddress(e.to)}</span>
+                    </TableCell>
+                    <TableCell>
+                      <span className={cn("font-bold", e.is_threat ? "text-[#e61919]" : "text-[#4af626]")}>{e.case_label}</span>
+                    </TableCell>
+                    <TableCell className="text-right">{e.value_eth.toFixed(4)}</TableCell>
+                    <TableCell>
+                      <span className={cn("font-bold", e.risk_score >= 80 ? "text-[#e61919]" : e.risk_score >= 40 ? "text-[#ff8833]" : "text-[#4af626]")}>
                         {e.risk_score.toFixed(0)}
                       </span>
-                    </td>
-                    <td><RISK_CELL row={e} /></td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </BrutalistPanel>
+                    </TableCell>
+                    <TableCell>{verdict(e)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
 
-      {/* Seed account reference */}
-      <BrutalistPanel label="[ TÀI KHOẢN THAM CHIẾU // 20 ]" className="p-3">
-        <div className="grid grid-cols-[repeat(20,1fr)] gap-1">
-          {accounts.map((a) => (
-            <button
-              key={a.address}
-              onClick={() => {
-                if (!status.running) setSeed(a.address + "-" + Date.now());
-              }}
-              className="border border-border-weak bg-bg-elevated px-1 py-0.5 font-mono text-[0.6rem] text-text-primary transition hover:border-accent-green"
-              title={a.address}
-            >
-              {a.address.slice(2, 8)}
-            </button>
-          ))}
-        </div>
-      </BrutalistPanel>
+      {/* Seed reference */}
+      <Card className="bg-bg-panel">
+        <CardHeader>
+          <CardTitle className="text-sm font-medium uppercase text-text-secondary">Seed accounts ({accounts.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-[repeat(20,1fr)] gap-1">
+            {accounts.map((a) => (
+              <button
+                key={a.address} title={a.address}
+                onClick={() => setSeed(a.address + "-" + Date.now())}
+                disabled={status.running}
+                className="border border-border-weak bg-bg-elevated px-1 py-0.5 font-mono text-[0.65rem] text-text-primary hover:border-[#4af626]"
+              >
+                {a.address.slice(2, 8)}
+              </button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
+  );
+}
+
+function Metric({ label, value, color, icon: Icon }: {
+  label: string; value: string; color?: string; icon: any;
+}) {
+  return (
+    <Card className="bg-bg-panel">
+      <CardContent className="pt-4">
+        <div className="flex items-center gap-2">
+          <Icon className="h-4 w-4 text-text-secondary" />
+          <span className="text-xs uppercase text-text-secondary">{label}</span>
+        </div>
+        <div className={cn("mt-1 text-2xl font-black", color ?? "text-text-primary")}>{value}</div>
+      </CardContent>
+    </Card>
   );
 }

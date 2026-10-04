@@ -3,13 +3,14 @@
  *
  * NOTE: intentionally does NOT gate on authentication (no `useAuth` guard).
  * The platform is reachable by its direct URL (`/dashboard-platform`)
- * without logging in — see frontend README. The role selector inside the
- * page filters which sections render. The global brutalist-CRT stylesheet
- * is already applied via the root layout.
+ * without logging in. The role selector inside the page filters which
+ * sections render. The global premium dark theme is applied via the root
+ * layout (globals.css + styles/exchange.css).
  */
+import { Metadata } from "next";
 
-export const metadata = {
-  title: "Admin Platform — Blockchain AI",
+export const metadata: Metadata = {
+  title: "Observation Platform - Blockchain AI",
   description:
     "Real-time admin observation platform. Direct URL, no login required.",
 };
@@ -20,17 +21,8 @@ export default function DashboardPlatformLayout({
   children: React.ReactNode;
 }) {
   return (
-    <section className="relative isolate min-h-screen bg-bg-primary font-mono">
-      {/* subtle CRT scanline overlay (grid bg defined in globals.css) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.06]"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(0deg, #0a0a0a, #0a0a0a 1px, transparent 1px, transparent 4px)",
-        }}
-      />
-      <div className="relative container mx-auto max-w-[1480px] px-4 py-8">
+    <section className="min-h-[calc(100dvh-4rem)] bg-bg-primary font-mono">
+      <div className="container mx-auto max-w-[1480px] px-4 py-8">
         {children}
       </div>
     </section>

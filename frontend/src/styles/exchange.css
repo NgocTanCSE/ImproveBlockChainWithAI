@@ -1,0 +1,63 @@
+/* ==========================================================================
+   Exchange Terminal theme (premium dark data-surface).
+
+   Overrides the brutalist-CRT overlays for a clean, professional trading
+   terminal look. Imported AFTER ./globals.css in the root layout, so later
+   rules win on equal specificity.
+
+   Design posture:
+     - Semantic color: green (#4af626) = up/bid/profit/pass; red (#e61919) = down/ask/loss/block.
+     - Depth via surface steps (panel < elevated), no heavy shadows/Gradients.
+     - border-radius stays 0 (project-wide reset) - a trading terminal is sharp by convention.
+     - No decorative scanlines / noise / AI purple / em-dashes in UI copy.
+   ========================================================================== */
+
+/* --- surface --- */
+body {
+  background: #0a0b0d;
+  font-feature-settings: "rlig" 0, "calt" 0;
+  letter-spacing: 0;
+}
+
+/* kill the brutalist CRT scanline + mechanical noise overlays */
+body::before,
+body::after {
+  background: none !important;
+  opacity: 0 !important;
+}
+
+/* --- semantic palette (consumed by inline styles / recharts via var(--x)) --- */
+:root {
+  --background: 10 10 13;
+  --foreground: 234 234 238;
+  --card: 14 14 18;
+  --muted: 20 20 26;
+  --muted-foreground: 150 151 167;
+  --border: 52 52 66;
+  --accent-green: 74 255 38;
+  --accent-red: 230 25 25;
+  --text-primary: 234 234 238;
+  --text-secondary: 169 169 179;
+}
+
+/* links: green resting, red on hover (price-up / price-down grammar) */
+a {
+  color: #4af626;
+  text-decoration: none;
+}
+a:hover {
+  color: #e61919;
+}
+
+/* legacy .data-table (older pages) cleanup */
+.data-table th {
+  color: #9697a3;
+  font-weight: 600;
+  font-size: 0.65rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.data-table td,
+.data-table th {
+  border-color: #24242c;
+}
