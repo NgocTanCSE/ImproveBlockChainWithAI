@@ -1,12 +1,14 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, ArrowLeftRight, Clock, Wallet, User,
-  Shield, TestTube,
+  LayoutDashboard, ArrowLeftRight, Clock, Wallet, User, Shield,
+  TestTube, LogOut,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 
 const navItems = [
@@ -20,54 +22,37 @@ const navItems = [
 export default function UserLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  const linkClass = (active: boolean) =>
+    active
+      ? "bg-accent-green text-bg-primary"
+      : "text-text-secondary hover:bg-bg-elevated hover:text-accent-green";
 
   return (
-    <div className="min-h-screen bg-bg-primary text-text-primary font-mono">
-      <div className="absolute inset-0 opacity-[0.03] [background-image:linear-gradient(rgba(234,234,238,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(234,234,238,0.02)_1px,transparent_1px)] [background-size:72px_72px]" />
+    <div className="min-h-[100dvh] bg-bg-primary text-text-primary font-sans">
+      <div className="flex h-[100dvh]">
+        {/* Premium terminal sidebar */}
+        <aside className="w-[232px] shrink-0 border-r border-border-weak bg-bg-panel p-4 flex flex-col">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-border-weak">
+            <div className="flex h-9 w-9 items-center justify-center bg-bg-elevated">
+              <Shield className="h-5 w-5 text-text-primary" />
+            </div>
+            <div>
+              <h1 className="font-black text-text-primary">SentinelWallet</h1>
+              <p className="text-[10px] uppercase text-text-muted">User Operations</p>
+            </div>
+          </div>
 
-      {/* Header bar */}
-      <header className="panel-thick mb-4 flex items-center justify-between" data-label="[ USER PORTAL ]">
-        <div className="flex items-center gap-4">
-          <div className="flex h-10 w-10 items-center justify-center border-2 border-border-warm bg-bg-elevated">
-            <Shield className="h-6 w-6 text-text-primary" />
-          </div>
-          <div>
-            <h1 className="text-lg font-black uppercase tracking-tighter text-text-primary">
-              SentinelWallet
-            </h1>
-            <p className="text-xs text-text-muted">User Operations</p>
-          </div>
-        </div>
-        {user && (
-          <div className="flex items-center gap-4 border-l-2 border-border-weak pl-4">
-            <span className="text-xs text-text-secondary">
-              [ {user.username || "testuser"} {" // "} {user.email || "test@sentinel.io"} ]
-            </span>
-            <button
-              onClick={logout}
-              className="btn btn-sm btn-secondary"
-            >
-              LOGOUT
-            </button>
-          </div>
-        )}
-      </header>
-
-      <div className="grid md:grid-cols-[220px_1fr] gap-4 px-4 pb-8">
-        {/* Sidebar */}
-        <aside className="panel-thick" data-label="[ NAVIGATION ]">
           <nav className="flex flex-col gap-1">
             {navItems.map((item) => {
               const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
               return (
                 <Link key={item.href} href={item.href}>
                   <div
-                    className={`flex items-center gap-3 px-3 py-2.5 border-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                      isActive
-                        ? "border-accent-green bg-bg-elevated text-text-primary"
-                        : "border-border-weak text-text-secondary hover:border-accent-red hover:text-accent-red"
-                    }`}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 text-xs font-black cursor-pointer transition-colors",
+                      linkClass(isActive),
+                    )}
                   >
                     <item.icon className="h-4 w-4" />
                     <span>{item.label}</span>
@@ -77,18 +62,27 @@ export default function UserLayout({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          <div className="mt-4 border-t-2 border-border-weak pt-2">
+          <div className="mt-auto border-t border-border-weak pt-3">
             <Link href="/mock-app/test-env">
-              <div className="flex items-center gap-3 px-3 py-2.5 border-2 border-border-weak text-xs font-black uppercase tracking-wider text-text-secondary hover:border-accent-red hover:text-accent-red cursor-pointer transition-all">
+              <div className="flex items-center gap-3 px-3 py-2 text-xs font-black text-text-secondary hover:bg-bg-elevated hover:text-accent-green cursor-pointer transition-colors">
                 <TestTube className="h-4 w-4" />
                 Test Environment
               </div>
             </Link>
+            {user && (
+              <button
+                onClick={logout}
+                className="w-full flex items-center gap-3 px-3 py-2 mt-1 text-xs font-black text-text-secondary hover:bg-bg-elevated hover:text-accent-red cursor-pointer transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+                Logout
+              </button>
+            )}
           </div>
         </aside>
 
-        <main className="panel-thick min-h-[600px]" data-label="[ CONTENT ]">
-          <div className="p-2">{children}</div>
+        <main className="flex-1 overflow-y-auto p-6">
+          {children}
         </main>
       </div>
     </div>

@@ -122,7 +122,7 @@ export default function TestEnvironment() {
   const getRiskColor = (level: string) => {
     switch (level) {
       case "high":
-        return "bg-red-500/15 text-accent-red border-border-weak";
+        return "bg-accent-red/15 text-accent-red border-border-weak";
       case "medium":
         return "bg-accent-red/15 text-text-secondary border-border-weak";
       default:
@@ -133,7 +133,7 @@ export default function TestEnvironment() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case "blocked":
-        return "bg-red-500/15 text-accent-red";
+        return "bg-accent-red/15 text-accent-red";
       case "active":
         return "bg-accent-green/15 text-text-secondary";
       default:
@@ -167,7 +167,7 @@ export default function TestEnvironment() {
             variant={isAutoRunning ? "destructive" : "default"}
             onClick={() => setIsAutoRunning(!isAutoRunning)}
             disabled={!selectedUser}
-            className={isAutoRunning ? "bg-red-500 hover:bg-bg-elevated" : "bg-accent-green hover:bg-bg-elevated text-text-primary"}
+            className={isAutoRunning ? "bg-accent-red hover:bg-bg-elevated" : "bg-accent-green hover:bg-bg-elevated text-text-primary"}
           >
             {isAutoRunning ? (
               <>
@@ -191,7 +191,7 @@ export default function TestEnvironment() {
           { label: "Bị Chặn", value: stats.blockedActions, icon: AlertTriangle, color: "text-accent-red" },
           { label: "Cảnh Báo", value: stats.warnings, icon: Shield, color: "text-text-secondary" },
         ].map((stat, i) => (
-          <Card key={i} className="bg-[#0f0f16] border-border-weak">
+          <Card key={i} className="bg-bg-panel border-border-weak">
             <CardContent className="p-4 flex items-center gap-3">
               <stat.icon className={`h-5 w-5 ${stat.color}`} />
               <div>
@@ -205,7 +205,7 @@ export default function TestEnvironment() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* User List */}
-        <Card className="bg-[#0f0f16] border-border-weak">
+        <Card className="bg-bg-panel border-border-weak">
           <CardHeader>
             <CardTitle className="text-text-primary flex items-center gap-2">
               <Users className="h-5 w-5 text-text-secondary" />
@@ -262,7 +262,7 @@ export default function TestEnvironment() {
         </Card>
 
         {/* Activity Log */}
-        <Card className="bg-[#0f0f16] border-border-weak">
+        <Card className="bg-bg-panel border-border-weak">
           <CardHeader>
             <CardTitle className="text-text-primary flex items-center gap-2">
               <Clock className="h-5 w-5 text-text-muted" />
@@ -289,7 +289,7 @@ export default function TestEnvironment() {
                           : log.type === "warning"
                           ? "bg-accent-red/15"
                           : log.type === "error"
-                          ? "bg-red-500/15"
+                          ? "bg-accent-red/15"
                           : "bg-bg-elevated"
                       }`}
                     >
@@ -319,7 +319,7 @@ export default function TestEnvironment() {
 
       {/* Quick Actions */}
       {selectedUser && (
-        <Card className="bg-[#0f0f16] border-border-weak">
+        <Card className="bg-bg-panel border-border-weak">
           <CardHeader>
             <CardTitle className="text-text-primary flex items-center gap-2">
               <Zap className="h-5 w-5 text-text-secondary" />
@@ -351,7 +351,7 @@ export default function TestEnvironment() {
       {/* Selected User Wallet Info */}
       {selectedUser && selectedUserBalance && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-          <Card className="bg-[#0f0f16] border-border-weak">
+          <Card className="bg-bg-panel border-border-weak">
             <CardContent className="p-4">
               <p className="text-xs text-text-muted">Số Dư</p>
               <p className="text-2xl font-bold text-text-secondary">{selectedUserBalance.balance_eth?.toFixed(4) || "0"} ETH</p>
@@ -359,7 +359,7 @@ export default function TestEnvironment() {
             </CardContent>
           </Card>
           {selectedUserStats && (
-            <Card className="bg-[#0f0f16] border-border-weak">
+            <Card className="bg-bg-panel border-border-weak">
               <CardContent className="p-4">
                 <p className="text-xs text-text-muted mb-2">Thống Kê Giao Dịch</p>
                 <div className="grid grid-cols-2 gap-2 text-sm">

@@ -4,45 +4,47 @@
 
 /*
  * ====================================================================
- * BRUTALIST CRT TERMINAL DESIGN SYSTEM
- * Tactical Telemetry Mode — Dark Substrate, White Phosphor, Hazard Red
+ * BLOCKCHAIN AI SENTINEL - Dark-Tech Exchange Terminal Theme
  * ====================================================================
- * Inspired by military aerospace HUDs, classified databases, and legacy
- * mainframes. Zero rounded corners. Zero gradients. Zero glassmorphism.
+ * Deep-substrate dark terminal (OLED black) with subtle surface steps.
+ * Green #4af626 = up / profit / pass   |  Red #e61919 = down / block / alert.
+ * Sharp 0-radius everywhere (TradingView-style terminal). No CRT scanlines.
+ *
+ * Font: Geist (UI)  +  JetBrains Mono (data / code / terminal fields).
  * ====================================================================
  */
 
 /* --- Fonts --- */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 @layer base {
   :root {
-    /* Tactical Telemetry color palette */
-    --bg-primary:    4 4 10;        /* #0A0A0A — deactivated CRT */
-    --bg-panel:      10 10 16;      /* #1A1A1A — panel substrate */
-    --bg-elevated:   20 20 26;      /* #2A2A2A — active panel */
-    --bg-grid:       15 15 20;      /* #1E1E24 — grid cell */
-    --border-strong: 230 25 25;     /* #E61919 — aviation/hazard red */
-    --border-weak:   234 234 238;   /* #EAEAEA — white phosphor */
-    --text-primary:  234 234 238;   /* #EAEAEA — primary text */
-    --text-secondary: 169 169 179;  /* #A9A9B3 — secondary metadata */
-    --text-muted:    82 82 98;      /* #525262 — dimmed/tertiary */
-    --accent-red:    230 25 25;     /* #E61919 — alerts/critical */
-    --accent-green:  74 255 38;     /* #4AF626 — single-use terminal green */
+    /* Surface steps (OLED) */
+    --bg-primary:     10 10 13;     /* #0a0a0d - canvas */
+    --bg-panel:       15 15 20;     /* #15151a - card base */
+    --bg-elevated:    22 22 28;     /* #1a1a20 - active / hover */
+    --bg-grid:        15 15 20;     /* #15151a - grid cell */
 
-    /* Typography */
+    /* Borders - kept deliberately subtle */
+    --border-strong:  230 25 25;    /* hazard red  */
+    --border-weak:    42 42 50;     /* #2a2a32 - surface edge */
+    --border-warm:    136 136 160;  /* #8888A0 - muted edge */
+
+    /* Text */
+    --text-primary:   234 234 238;  /* #eaeaea - body */
+    --text-secondary: 169 169 179;  /* #a9a9b3 - secondary */
+    --text-muted:     90 90 102;    /* #5a5a66 - tertiary / dimmed */
+
+    /* Accents (single semantic pair) */
+    --accent-red:     230 25 25;    /* alerts / down / block */
+    --accent-green:   74 255 38;    /* pass / up / green */
+
+    /* Typography stacks */
     --font-mono: 'JetBrains Mono', 'Courier New', monospace;
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-
-    /* Border widths */
-    --border-thin: 1px;
-    --border-thick: 2px;
-
-    /* Grid */
-    --grid-gap: 1px;
+    --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
-  /* Base reset — no border-radius anywhere */
+  /* Base reset - sharp edges terminal-wide */
   * {
     @apply border-border-weak;
     border-radius: 0 !important;
@@ -51,172 +53,116 @@
   html {
     scroll-behavior: smooth;
     font-size: 14px;
-    -webkit-font-smoothing: none;
+    -webkit-font-smoothing: auto;
     -moz-osx-font-smoothing: auto;
   }
 
   body {
-    @apply font-mono text-text-primary;
+    @apply font-sans text-text-primary antialiased;
     background:
       repeating-linear-gradient(
         0deg,
         transparent,
         transparent 2px,
-        rgba(74, 255, 38, 0.01) 2px,
-        rgba(74, 255, 38, 0.01) 4px
+        rgba(74, 255, 38, 0.008) 2px,
+        rgba(74, 255, 38, 0.008) 4px
       ),
-      #0A0A0A;
+      #0a0a0d;
     min-height: 100vh;
-    color: #EAEAEA;
-    font-feature-settings: "rlig" 1, "calt" 1;
-    letter-spacing: 0.02em;
-    line-height: 1.2;
+    color: #eaeaea;
+    font-feature-settings: "rlig" 0, "calt" 0;
+    letter-spacing: 0;
+    line-height: 1.4;
   }
 
-  /* CRT scanline overlay — subtle */
-  body::before {
-    content: "";
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background:
-      repeating-linear-gradient(
-        0deg,
-        rgba(255, 255, 255, 0.01) 0px,
-        rgba(255, 255, 255, 0.01) 1px,
-        transparent 1px,
-        transparent 3px
-      );
-    pointer-events: none;
-    z-index: 9999;
-    mix-blend-mode: overlay;
-    opacity: 0.3;
+  /* --- Typography hierarchy (clean, not all-caps) --- */
+  h1 {
+    @apply font-sans font-black text-3xl text-text-primary;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  h2 {
+    @apply font-sans font-black text-2xl text-text-primary;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+  }
+  h3 {
+    @apply font-sans font-bold text-lg text-text-primary;
+    letter-spacing: 0;
+    line-height: 1.1;
+  }
+  h4 {
+    @apply font-sans font-semibold text-sm text-text-primary uppercase;
+    letter-spacing: 0.05em;
+  }
+  p, span, div, li {
+    @apply text-sm;
+  }
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
   }
 
-  /* Mechanical noise texture */
-  body::after {
-    content: "";
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise-filter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise-filter)'/%3E%3C/svg%3E");
-    opacity: 0.02;
-    pointer-events: none;
-    z-index: 9998;
+  /* Links: green resting, red on hover (price-up / price-down grammar) */
+  a {
+    @apply text-accent-green;
+    text-decoration: none;
+  }
+  a:hover {
+    @apply text-accent-red;
   }
 
-  /* Scrollbar — mechanical */
+  /* Scrollbar - terminal-mechanical, hairline */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #0A0A0A;
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #2A2A2A;
-    border: 1px solid #525262;
+    background: var(--border-weak);
+    border: 1px solid var(--border-weak);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3A3A3A;
+    background: var(--text-secondary);
   }
 }
 
-/* --- Typography hierarchy --- */
-@layer base {
-  h1 {
-    @apply font-sans font-black text-4xl uppercase tracking-tighter;
-    letter-spacing: -0.03em;
-    line-height: 0.9;
-  }
-  h2 {
-    @apply font-sans font-black text-2xl uppercase tracking-tight;
-    line-height: 0.95;
-  }
-  h3 {
-    @apply font-sans font-bold text-lg uppercase tracking-tight;
-    letter-spacing: 0.02em;
-  }
-  h4 {
-    @apply font-sans font-bold text-base uppercase;
-    letter-spacing: 0.05em;
-    font-size: 0.875rem;
-  }
-  p, span, div, li {
-    @apply font-mono text-sm;
-  }
-  code, pre, .font-mono {
-    font-family: var(--font-mono);
-  }
-  a {
-    @apply text-accent-red;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  a:hover {
-    text-decoration: none;
-    background: rgba(230, 25, 25, 0.1);
-  }
-}
-
-/* --- Grid system --- */
-@layer components {
-  .brutalist-grid {
-    display: grid;
-    gap: 1px;
-    background: #1E1E24;
-  }
-  .brutalist-grid > * {
-    background: #0A0A0A;
-  }
-  .grid-cols-data {
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  }
-  .grid-cols-wide {
-    grid-template-columns: 1fr 400px;
-  }
-  .grid-cols-tight {
-    grid-template-columns: 280px 1fr;
-  }
-}
-
-/* --- Panel system --- */
+/* --- Panel system (premium: hairline borders, surface steps) --- */
 @layer components {
   .panel {
-    @apply bg-bg-panel border-2 border-border-weak p-4 text-xs;
+    @apply bg-bg-panel border border-border-weak p-4 text-xs font-mono;
   }
   .panel-thick {
-    @apply bg-bg-panel border-4 border-border-weak p-4 text-xs;
+    @apply bg-bg-panel border-2 border-border-weak p-4 text-xs font-mono;
   }
   .panel-title {
-    @apply font-sans font-black uppercase text-xs tracking-wider text-text-primary mb-3 pb-2 border-b-2 border-border-weak;
+    @apply font-sans font-black text-xs uppercase text-text-primary mb-3 pb-2 border-b border-border-weak;
     letter-spacing: 0.1em;
   }
   .panel-body {
-    @apply text-xs font-mono leading-tight;
+    @apply text-xs font-mono leading-tight text-text-secondary;
   }
   .panel-header {
     @apply flex items-center justify-between mb-2 pb-2 border-b border-border-weak;
   }
   .panel-header-title {
-    @apply font-sans font-black uppercase text-xs tracking-wider;
+    @apply font-sans font-black uppercase text-xs tracking-wider text-text-primary;
   }
   .panel-header-meta {
     @apply font-mono text-xs text-text-muted uppercase;
   }
 }
 
-/* --- Data table --- */
+/* --- Data table (clean: single 1px rules) --- */
 @layer components {
   .data-table {
-    @apply w-full border-2 border-border-weak text-xs font-mono;
+    @apply w-full border border-border-weak text-xs font-mono;
   }
   .data-table th {
-    @apply bg-bg-elevated border-b-2 border-border-weak px-3 py-2 text-xs font-sans font-black uppercase tracking-wider text-text-primary;
+    @apply bg-bg-elevated border-b border-border-weak px-3 py-2 text-xs font-sans font-black text-text-primary;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
   .data-table td {
     @apply border-b border-border-weak px-3 py-2 text-xs font-mono text-text-primary;
@@ -230,128 +176,127 @@
   }
 }
 
-/* --- Status badges --- */
+/* --- Status badges (tinted, subtle) --- */
 @layer components {
   .badge {
-    @apply inline-block px-2 py-1 text-xs font-sans font-black uppercase;
+    @apply inline-block px-2 py-0.5 text-xs font-sans font-black uppercase;
     border: 1px solid;
     border-radius: 0;
   }
   .badge-critical {
-    @apply bg-accent-red text-bg-primary;
+    @apply bg-accent-red/15 text-accent-red;
     border-color: #ff5555;
   }
   .badge-high {
-    @apply bg-accent-red/70 text-bg-primary;
+    @apply bg-accent-red/10 text-accent-red;
     border-color: #ff8888;
   }
   .badge-medium {
-    @apply bg-accent-green text-bg-primary;
-    border-color: #4AF626;
+    @apply bg-accent-green/10 text-accent-green;
+    border-color: #4af626;
   }
   .badge-low {
-    @apply bg-text-muted text-bg-primary;
+    @apply bg-text-muted/20 text-text-muted;
     border-color: #525262;
   }
   .badge-safe {
-    @apply bg-text-secondary text-bg-primary;
+    @apply bg-text-secondary/20 text-text-secondary;
     border-color: #8888A0;
   }
   .badge-neutral {
-    border-color: #525262;
+    border-color: #2a2a32;
   }
 }
 
-/* --- ASCII framing --- */
+/* --- Framing helpers (kept for legacy dashboards, toned down) --- */
 @layer components {
   .frame {
-    border: 2px solid #525262;
+    border: 1px solid var(--border-weak);
     position: relative;
   }
   .frame::before {
     content: attr(data-label);
     position: absolute;
-    top: -10px;
-    left: 12px;
-    background: #0A0A0A;
+    top: -8px;
+    left: 10px;
+    background: #0a0a0d;
     padding: 0 6px;
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 0.65rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    color: #A9A9B3;
+    color: #a9a9b3;
   }
-}
-
-/* --- ASCII bracket labels --- */
-@layer components {
   .ascii-label {
     display: inline-block;
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 0.65rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.1em;
     padding: 0 4px;
-    color: #A9A9B3;
+    color: #a9a9b3;
   }
 }
 
-/* --- Terminal-style inputs --- */
+/* --- Terminal-style inputs (clean focus) --- */
 @layer components {
   .terminal-input {
-    @apply font-mono text-xs bg-bg-elevated border-2 border-border-weak text-text-primary;
+    @apply font-mono text-xs bg-bg-elevated border border-border-weak text-text-primary;
     border-radius: 0 !important;
   }
   .terminal-input:focus {
-    outline: 2px solid #4AF626;
-    outline-offset: -2px;
+    outline: 1px solid #4af626;
+    outline-offset: -1px;
   }
 }
 
-/* --- Button system --- */
+/* --- Button system (premium, tactile) --- */
 @layer components {
   .btn {
     @apply font-sans font-black uppercase text-xs tracking-wider;
-    border: 2px solid;
-    border-radius: 0 !important;
+    border: 1px solid;
+    border-radius: 0;
     padding: 6px 12px;
     cursor: pointer;
-    transition: none;
+    transition: all 0.15s ease;
   }
   .btn-primary {
-    @apply bg-text-primary text-bg-primary;
-    border-color: #EAEAEA;
+    @apply bg-bg-elevated text-text-primary;
+    border-color: var(--border-weak);
   }
   .btn-primary:hover {
-    @apply bg-accent-red text-bg-primary;
-    border-color: #E61919;
+    @apply bg-accent-green text-bg-primary;
+    border-color: #4af626;
   }
   .btn-secondary {
-    @apply bg-transparent text-text-primary;
-    border-color: #525262;
+    @apply bg-transparent text-text-secondary;
+    border-color: var(--border-weak);
   }
   .btn-secondary:hover {
-    @apply border-border-weak;
+    @apply border-accent-green text-accent-green;
   }
   .btn-sm {
     padding: 4px 8px;
     font-size: 0.7rem;
   }
   .btn-danger {
+    @apply bg-accent-red/15 text-accent-red;
+    border-color: #e61919;
+  }
+  .btn-danger:hover {
     @apply bg-accent-red text-bg-primary;
-    border-color: #ff5555;
   }
 }
 
-/* --- Risk score dial (CSS) --- */
+/* --- Risk dial (kept for legacy dashboards) --- */
 @layer components {
   .risk-dial {
     position: relative;
     width: 120px;
     height: 120px;
-    border: 2px solid #525262;
+    border: 1px solid var(--border-weak);
     border-radius: 50% !important;
     display: flex;
     align-items: center;
@@ -362,37 +307,37 @@
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50) rotate(0deg);
+    transform: translate(-50%, -50%) rotate(0deg);
     width: 88px;
     height: 88px;
-    border: 1px solid #2A2A2A;
+    border: 1px solid var(--bg-elevated);
     border-radius: 50% !important;
   }
   .risk-dial .score {
-    @apply font-mono font-black text-2xl uppercase;
+    @apply font-mono font-black text-2xl uppercase text-text-primary;
     z-index: 2;
   }
   .risk-dial .label {
-    @apply font-sans text-xs uppercase tracking-wider text-text-muted;
+    @apply font-sans text-xs uppercase text-text-muted;
     position: absolute;
-    bottom: -18px;
+    bottom: -16px;
     left: 50%;
     transform: translateX(-50%);
   }
 }
 
-/* --- ASCII line chart --- */
+/* --- ASCII line chart (kept for legacy dashboards) --- */
 @layer components {
   .ascii-chart {
     font-family: var(--font-mono);
     font-size: 0.65rem;
     line-height: 0.9;
     white-space: pre;
-    color: #A9A9B3;
+    color: #a9a9b3;
   }
 }
 
-/* --- Hide default Tailwind radius overrides --- */
+/* --- Utility overrides --- */
 @layer utilities {
   .rounded-none { border-radius: 0 !important; }
 }

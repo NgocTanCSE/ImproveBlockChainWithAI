@@ -1,95 +1,80 @@
----
-title: Blockchain AI Sentinel
-emoji: 🛡️
-colorFrom: blue
-colorTo: red
-sdk: docker
-pinned: false
----
+# Blockchain AI Sentinel
 
-# Blockchain AI Sentinel - Microservices Edition 🚀
+A dark-tech **exchange terminal** for AI-powered blockchain threat detection.
+Runs locally with Docker. No external deployment, no HuggingFace Space, no cloud.
 
-A state-of-the-art, fully decoupled microservices platform for real-time blockchain threat detection, risk management, and AI-driven compliance.
+## What it is
 
-## 🏗️ Architecture Overview
+Three direct-URL consoles (no login, no navbar, no inter-app switcher):
 
-The system uses a 14-container microservices stack with a single PostgreSQL database.
+| URL                  | Role                              |
+| -------------------- | --------------------------------- |
+| `http://localhost:3000/trade`             | Trader / user terminal — pick a seeded wallet, send a simulated transfer, see the AI risk verdict live. |
+| `http://localhost:3000/stress`            | Operator console — inject mixed traffic (8 case profiles), watch detection metrics + live log. |
+| `http://localhost:3000/dashboard-platform` | Admin platform — role selector, risk distribution, alerts, blocked transfers, system controls. |
 
-```mermaid
-graph TB
-  subgraph "Frontend Layer"
-    UI["Frontend (Next.js) :3000"]
-  end
+The ledger is **simulated** (SQLite by default; PostgreSQL optional). Transfers never
+hit a real chain — `POST /send` persists a row and runs the AI detection engine
+locally.
 
-  subgraph "Gateway Layer"
-    GW["API Gateway (Node.js) :8001"]
-  end
+## Stack
 
-  subgraph "Microservices Layer"
-    Auth["Auth Service :3001"]
-    Wallet["Wallet Service :3002"]
-    Alert["Alert Service :3003"]
-    Transfer["Transfer Service :3004"]
-    Analytics["Analytics Service :3005"]
-    Compliance["Compliance Service :3006"]
-    Event["Event Service :3007"]
-    AI["AI Service (Python) :8000"]
-    Scanner["Autonomous Scanner"]
-  end
+- **Backend**: FastAPI (Python) on `:8000` — `backend/app/main.py`.
+  `GET /accounts` (seeds 20 wallets + 1000 ETH each on cold DB, idempotent),
+  `POST /send`, `GET /alerts/recent`, `GET /blocked-transfers`,
+  `GET /wallet/{addr}/balance`, `GET /wallet/{addr}/transactions`,
+  `POST /admin/stress`, `GET /admin/stress/status`, `GET /admin/stress/events`.
+- **AI engine**: `ai/` — `MultiAgentDetectionEngine` (thread-safe singleton) +
+  `MLRiskPredictor` (rule-based fallback when `.pkl` is absent) + `HFSecurityAnalyst`.
+  `PYTHONPATH=/app/backend:/app` so `ai.*` and `app.services.*` both resolve.
+- **Frontend**: Next.js 14 standalone (`.next/standalone/server.js`) on `:3000`,
+  proxying `/api/*` to the backend at `127.0.0.1:8000`.
+- **Real-time**: JSON polling every ~1.5 s (no SSE / WebSocket server needed for the
+  demo; the Socket.io event-service on `:3007` is started but optional).
 
-  subgraph "Infrastructure Layer"
-    PG["PostgreSQL :5432"]
-    Redis["Redis :6379"]
-    RMQ["RabbitMQ :5672"]
-  end
+## Run locally (Docker)
 
-  UI --> GW
-  GW --> Auth
-  GW --> Wallet
-  GW --> Alert
-  GW --> Transfer
-  GW --> Analytics
-  GW --> Compliance
-  GW --> Event
-  GW --> AI
-  
-  Auth & Wallet & Compliance & Analytics & Transfer & AI & Alert --> PG
-  Alert & Event & Transfer & Compliance --> RMQ
-  Scanner --> AI & Alert
-```
-
-## 🛠️ Key Features
-
-- **Decoupled Architecture**: Each domain logic is isolated in its own service.
-- **Centralized API Gateway**: Single entry point with JWT authentication, rate limiting, and observability.
-- **Real-time Observability**: request tracing via `x-correlation-id` and structured JSON logging.
-- **Event-Driven**: Asynchronous communication via RabbitMQ for high throughput.
-- **AI-Powered**: Dedicated Python AI service for deep transaction analysis and risk scoring.
-- **Autonomous Scanner**: Background scanner that monitors the chain and flags threats in real-time.
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Docker & Docker Compose
-- Node.js 18+ (for local development)
-
-### One-Click Deployment
-Simply run the following command in the root directory:
 ```bash
-docker-compose up -d --build
+docker compose up --build
+# then open http://localhost:3000/trade
 ```
 
-### Accessing the System
-- **Frontend**: http://localhost:3000
-- **API Gateway**: http://localhost:8001
-- **RabbitMQ Dashboard**: http://localhost:15672 (admin/admin123)
-- **Grafana**: http://localhost:3002 (admin/admin)
+- First start seeds the SQLite DB in `/data` (idempotent) → 20 accounts ready.
+- Override anything via `.env.local` (copy from `.env.local.example`):
+  `DATABASE_URL`, `GEMINI_API_KEY` (optional — rule-based fallback works without it),
+  `ENABLE_DEMO_THREATS=1`, `RESET_DB=1`.
 
-## 📁 Project Structure
+```bash
+cp .env.local.example .env.local
+docker compose up --build
+```
 
-- `/services`: Core microservices (Auth, Wallet, Transfer, etc.)
-- `/frontend`: Next.js web application
-- `/backend`: AI Service (Python FastAPI) + training scripts
-- `/database`: SQL init scripts and migrations
-- `/monitoring`: Prometheus, Grafana, Filebeat configs
-- `/database`: SQL migration scripts
+### PostgreSQL (optional)
+
+Uncomment the `postgres` service in `docker-compose.yml` and set
+`DATABASE_URL=postgresql://blockchain:blockchain_main@postgres:5432/blockchain_main`.
+
+## Layout
+
+```
+ai/                  AI engine (detection, features, models, training)
+api/                 legacy microservices (auth, wallet, transfer, event, …)
+backend/             FastAPI backend + entrypoint seed scripts
+database/            SQL init + seed SQL (Postgres)
+frontend/            Next.js 3-console terminal UI
+scripts/             demo traffic / threat injectors
+docs/                design plan + reference docs
+docker-compose.yml   local Docker Compose (monolith: FE+BE+WS+scanner+demo)
+Dockerfile           multi-stage: build FE → runtime BE+FE+WS+scanner+demo
+entrypoint.sh        orchestrates seed + services inside the container
+.env.local.example   local runtime config template (gitignored copy → .env.local)
+```
+
+## Notes
+
+- `local-only/` contains obsolete microservices compose files from an earlier
+  architecture (they reference `./services/` which no longer exists). They are
+  **not used** — ignore them. The canonical local setup is the root
+  `docker-compose.yml`.
+- No real on-chain broadcast. `config.py` has **Alchemy/Alchemy Configuration
+  REMOVED, using DB-only transaction data**.
