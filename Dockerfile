@@ -1,14 +1,17 @@
 # --- Stage 1: Frontend Builder ---
 # Build: 2026-06-25 - removed login/register
+# Build the Next.js frontend once (standalone) so the runtime image can serve it.
+# Local-only: NEXT_PUBLIC_* are baked here because the frontend is a Next
+# standalone server.js that has no access to the host .env at runtime; it
+# connects to the in-container backend (8000) and event-service (3007).
 FROM node:18-alpine AS frontend-builder
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_PUBLIC_API_URL=
 ENV BACKEND_URL=http://127.0.0.1:8000
-# NEXT_PUBLIC_SOCKET_URL is baked at build time (gitignored .env is absent on the
-# HF clone), so the frontend client connects to the in-container event-service WS.
 ENV NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3007
 RUN npm run build
 
@@ -51,11 +54,11 @@ RUN chmod +x /app/entrypoint.sh
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app/backend:/app
-ENV PORT=7860
+ENV PORT=3000
 
-EXPOSE 7860
+EXPOSE 3000 8000 3007
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-  CMD curl -f http://127.0.0.1:8000/ || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=6 \
+  CMD curl -f http://127.0.0.1:8000/accounts || exit 1
 
 CMD ["/app/entrypoint.sh"]

@@ -6,7 +6,6 @@ echo "STEP 1: Environment"
 echo "=============================="
 echo "PWD=$(pwd)"
 echo "DATABASE_URL=$DATABASE_URL"
-echo "SPACE_ID=$SPACE_ID"
 echo "PATH=$PATH"
 echo "node=$(which node 2>&1 || echo 'NOT FOUND')"
 echo "python=$(which python 2>&1)"
@@ -131,7 +130,7 @@ echo "STEP 5: Wait for backend"
 echo "=============================="
 READY=0
 for i in $(seq 1 40); do
-    if curl -sf http://127.0.0.1:8000/ > /dev/null 2>&1; then
+    if curl -sf http://127.0.0.1:8000/accounts > /dev/null 2>&1; then
         echo "Backend ready after ${i}s"
         READY=1
         break
@@ -154,10 +153,9 @@ cd /app/frontend
 ls server.js 2>&1 || echo "server.js NOT FOUND"
 ls node_modules 2>&1 | head -3 || echo "node_modules NOT FOUND"
 
-# NEXT_PUBLIC_SOCKET_URL — frontend WebSocket connection
-# Trên HF: event-service chay o port 3007 (khong qua api-gateway 8001)
+# Frontend connects to the in-container backend (8000) and event-service (3007).
 SOCKET_URL="${NEXT_PUBLIC_SOCKET_URL:-http://127.0.0.1:3007}"
-HOSTNAME=0.0.0.0 PORT=7860 BACKEND_URL=http://127.0.0.1:8000 \
+HOSTNAME=0.0.0.0 PORT=3000 BACKEND_URL=http://127.0.0.1:8000 \
     NEXT_PUBLIC_SOCKET_URL="$SOCKET_URL" \
     NODE_ENV=production node server.js 2>&1 &
 FPID=$!

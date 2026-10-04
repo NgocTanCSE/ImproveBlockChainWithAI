@@ -10,6 +10,13 @@ frontend/npm-debug.log*
 frontend/yarn-debug.log*
 frontend/yarn-error.log*
 
+# Environment / secrets (never bake into the image)
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
+
 # Backend
 backend/__pycache__
 backend/*.pyc
@@ -19,20 +26,20 @@ backend/.pytest_cache
 backend/venv
 backend/.env
 
-# Docker
-docker-compose.yml
-api/docker-compose.yml
-Dockerfile
+# Docker compose / local config (excluded from the image build context)
+docker-compose*.yml
 backend/Dockerfile
 api/*/Dockerfile
 supervisord.conf
 .dockerignore
+
+# Local-only legacy docker configs (obsolete microservices references)
 local-only/
 
-# Local-only monitoring stack (Prometheus, Grafana, ELK — not used on HF)
+# Local-only monitoring stack (Prometheus, Grafana, ELK — not used locally)
 monitoring/
 
-# Service node_modules (local installs — HF runs npm install in Dockerfile)
+# Service node_modules (installed at build time inside their contexts)
 api/*/node_modules
 api/node_modules
 frontend/node_modules
