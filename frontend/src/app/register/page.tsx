@@ -50,7 +50,7 @@ export default function RegisterPage() {
         password,
         wallet_address: walletAddress.trim() || undefined,
       });
-      router.push("/login");
+      router.push("/");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Đăng ký thất bại");
     } finally {
@@ -185,7 +185,7 @@ export default function RegisterPage() {
 
           <p className="text-center text-sm text-text-secondary mt-6">
             Đã có tài khoản?{" "}
-            <Link href="/login" className="text-accent-green hover:text-accent-red">
+            <Link href="/" className="text-accent-green hover:text-accent-red">
               Đăng nhập
             </Link>
           </p>
