@@ -98,7 +98,17 @@ class TokenTransfer(Base):
 
 
 class Wallet(Base):
-    """Ethereum wallet address with risk assessment metadata."""
+    """Ethereum wallet address with risk assessment metadata.
+
+    Security note: this table stores the wallet ADDRESS and risk metadata
+    only. Private keys are NEVER persisted in the application database
+    (secure-by-default; see `.gitignore`, which excludes `private_keys/`).
+    For the local Anvil universe (10,000 funded genesis accounts created with
+    `--accounts 10000`), the account keys are generated and held internally
+    by the Anvil node (default mnemonic) and are consumed only via
+    `eth_sendTransaction`; the application reads addresses through `eth_accounts`
+    and never holds the keys themselves.
+    """
 
     __tablename__ = "wallets"
 

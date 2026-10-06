@@ -5,6 +5,9 @@ from decimal import Decimal
 from io import StringIO
 import csv
 from typing import Any, Dict, List, Optional
+import json
+import time
+import urllib.request
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -115,6 +118,32 @@ class DataIntegrityAutoFixRequest(BaseModel):
     dry_run: bool = False
 
 
+def _ping_endpoint(url: str, timeout: float = 1.0) -> Optional[float]:
+    """Ping an RPC endpoint with eth_blockNumber; return RTT in ms or None.
+
+    Latency is measured on-demand (not persisted). The application never stores
+    private keys or credentials — it reads RPC latency solely for health display.
+    """
+    if not url:
+        return None
+    try:
+        payload = json.dumps(
+            {"jsonrpc": "2.0", "method": "eth_blockNumber", "params": [], "id": 1}
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json", "Content-Length": str(len(payload))},
+            method="POST",
+        )
+        t0 = time.perf_counter()
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            resp.read()
+        return round((time.perf_counter() - t0) * 1000.0, 1)
+    except Exception:
+        return None
+
+
 @router.get("/system/node-endpoints")
 def list_node_endpoints(
     chain: Optional[str] = Query(default=None),
@@ -149,6 +178,7 @@ def list_node_endpoints(
                 "health_status": item.health_status,
                 "last_error": item.last_error,
                 "last_checked_at": item.last_checked_at.isoformat() if item.last_checked_at else None,
+                "latency_ms": _ping_endpoint(item.endpoint_url),
             }
             for item in records
         ],

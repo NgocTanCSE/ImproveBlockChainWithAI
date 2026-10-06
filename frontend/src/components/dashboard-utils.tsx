@@ -45,6 +45,7 @@ export type NodeEndpointItem = {
   health_status: string;
   last_error: string | null;
   last_checked_at: string | null;
+  latency_ms: number | null;
 };
 
 export type PipelineMetricItem = {

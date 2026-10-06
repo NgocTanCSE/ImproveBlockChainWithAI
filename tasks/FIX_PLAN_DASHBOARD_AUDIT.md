@@ -63,17 +63,17 @@
 ---
 
 ## P2 — Documentation Hygiene
-### P2.1 Sửa tham chiếu "er.py"
-**Vấn đề:** Báo cáo/docs nhắc tới `er.py` (ingester) — file không tồn tại.
-**Fix:** Tìm & thay `er.py` → `chain_ingestion_worker.py` trong `tasks/plan.md`, `README.md`, `backend/README.md`, docs.
-**Files:** docs liên quan.
-**Verify:** `grep -rn "er.py"` trả về 0 kết quả (trừ các match vô nghĩa như `server.py`).
+### P2.1 Sửa tham chiếu "er.py"  [đã kiểm tra — KHÔNG cần sửa trong codebase]
+**Vấn đề:** Audit report (text người dùng gửi) nhắc tới `er.py` (ingester) — nhưng `er.py` không tồn tại trong repo.
+**Fix:** Tìm toàn repo (`grep -rnE "(^|[^_a-zA-Z0-9])er\.py"`) → **không có tham chiếu `er.py` standalone nào** trong docs/README/source (các match trùng khớp đều là substring của `ai_router.py`). Ingester thực sự là `backend/chain_ingestion_worker.py` — đã dùng tên đúng. Nhận định sai chỉ nằm trong bản audit report, không có trong codebase.
+**Verify:** grep standalone `er.py` = 0 kết quả.
 
-### P2.2 Đính chính nhận định Private Key
-**Vấn đề:** Nhận định "10,000 ví… đầy đủ Private Key" — DB `wallets` **không có cột `private_key`**.
-**Fix:** Cập nhật docs/README: private key do Anvil quản lý (default mnemonic), app chỉ lưu địa chỉ + metadata; **không lưu private key** (secure-by-default).
-**Files:** `README.md`, docs liên quan.
-**Verify:** `PRAGMA table_info(wallets)` không có `private_key`.
+### P2.2 Đính chĩnh nhận định Private Key  [đã thực hiện]
+**Vấn đề:** Audit report nhận định "10,000 ví… đầy đủ Private Key" — nhưng DB `wallets` **không có cột `private_key`**.
+**Fix:** 
+- `backend/app/models/models.py` (class `Wallet`): mở rộng docstring giải thích rõ model bảo mật — private key **không bao giờ** lưu trong DB (secure-by-default; `.gitignore` loại trừ `private_keys/`); với vũ trụ Anvil 10,000 tài khoản, key do Anvil giữ nội bộ (default mnemonic), app chỉ lấy address qua `eth_accounts` và dùng `eth_sendTransaction`.
+- `backend/seed_10k_universe.py`: làm rõ docstring `get_anvil_accounts` — lấy address thực từ Anvil, key không được xuất khẩu/lưu.
+**Verify:** `py_compile` 2 file OK; schema `wallets` (21 cột) **không có `private_key`**.
 
 ---
 

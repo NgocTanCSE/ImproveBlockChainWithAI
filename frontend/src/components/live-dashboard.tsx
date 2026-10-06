@@ -237,67 +237,44 @@ export default function LiveDashboard() {
   const [sysLogSearch, setSysLogSearch] = useState<string>("");
 
   const sysNodesList = useMemo(() => {
-    if (nodeEndpoints.length > 0) {
-      const sorted = [...nodeEndpoints].sort((a, b) => {
-        const aIsAnvil = a.provider_name === "anvil_local" || a.endpoint_url?.includes("8545");
-        const bIsAnvil = b.provider_name === "anvil_local" || b.endpoint_url?.includes("8545");
-        if (aIsAnvil && !bIsAnvil) return -1;
-        if (!aIsAnvil && bIsAnvil) return 1;
-        return (a.priority || 0) - (b.priority || 0);
-      });
+    if (nodeEndpoints.length === 0) return [];
+    const sorted = [...nodeEndpoints].sort((a, b) => {
+      const aIsAnvil = a.provider_name === "anvil_local" || a.endpoint_url?.includes("8545");
+      const bIsAnvil = b.provider_name === "anvil_local" || b.endpoint_url?.includes("8545");
+      if (aIsAnvil && !bIsAnvil) return -1;
+      if (!aIsAnvil && bIsAnvil) return 1;
+      return (a.priority || 0) - (b.priority || 0);
+    });
 
-      const seen = new Set<string>();
-      const deduped: NodeEndpointItem[] = [];
-      for (const ep of sorted) {
-        const key = `${ep.provider_name}_${ep.chain}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          deduped.push(ep);
-        }
+    const seen = new Set<string>();
+    const deduped: NodeEndpointItem[] = [];
+    for (const ep of sorted) {
+      const key = `${ep.provider_name}_${ep.chain}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        deduped.push(ep);
       }
-
-      return deduped.slice(0, 6).map((n) => {
-        const isAnvil = n.provider_name === "anvil_local" || n.endpoint_url?.includes("8545");
-        return {
-          name: isAnvil ? "Anvil Node (EVM Core)" : (n.provider_name || `Sentinel-${n.id.slice(0, 6)}`),
-          protocol: isAnvil ? "JSON-RPC (8545)" : (n.protocol?.toUpperCase() || "WSS/RPC"),
-          latency: isAnvil ? "2ms" : "11ms",
-          status: n.health_status?.toUpperCase() || "HEALTHY",
-        };
-      });
     }
-    return [
-      { name: "Sentinel-Ingest-01", protocol: "WSS/RPC", latency: "11ms", status: "HEALTHY" },
-      { name: "Sentinel-Ingest-02", protocol: "WSS/RPC", latency: "14ms", status: "HEALTHY" },
-      { name: "Mempool-Scanner-01", protocol: "P2P Core", latency: "8ms", status: "HEALTHY" },
-      { name: "ML-Inference-Node-01", protocol: "gRPC", latency: "18ms", status: "HEALTHY" },
-      { name: "Threat-Mitigation-01", protocol: "HTTP/2", latency: "9ms", status: "HEALTHY" },
-      { name: "Archival-Sync-01", protocol: "JSON-RPC", latency: "13ms", status: "HEALTHY" },
-    ];
+
+    return deduped.slice(0, 6).map((n) => {
+      const isAnvil = n.provider_name === "anvil_local" || n.endpoint_url?.includes("8545");
+      return {
+        name: isAnvil ? "Anvil Node (EVM Core)" : (n.provider_name || `Sentinel-${n.id.slice(0, 6)}`),
+        protocol: isAnvil ? "JSON-RPC (8545)" : (n.protocol?.toUpperCase() || "WSS/RPC"),
+        latency: typeof n.latency_ms === "number" ? `${n.latency_ms}ms` : "—",
+        status: n.health_status?.toUpperCase() || "HEALTHY",
+      };
+    });
   }, [nodeEndpoints]);
 
   const sysPipelineSamples = useMemo(() => {
-    if (pipelineMetrics.length > 0) return pipelineMetrics.slice(0, 5);
-    return [
-      { chain: currentChain.toUpperCase(), block_number: 20912488, throughput_tps: 472.5, ingestion_latency_ms: 418, decode_latency_ms: 172 },
-      { chain: currentChain.toUpperCase(), block_number: 20912487, throughput_tps: 468.1, ingestion_latency_ms: 435, decode_latency_ms: 180 },
-      { chain: currentChain.toUpperCase(), block_number: 20912486, throughput_tps: 459.0, ingestion_latency_ms: 422, decode_latency_ms: 168 },
-      { chain: currentChain.toUpperCase(), block_number: 20912485, throughput_tps: 465.4, ingestion_latency_ms: 440, decode_latency_ms: 175 },
-      { chain: currentChain.toUpperCase(), block_number: 20912484, throughput_tps: 469.8, ingestion_latency_ms: 429, decode_latency_ms: 179 },
-    ];
-  }, [pipelineMetrics, currentChain]);
+    if (pipelineMetrics.length === 0) return [];
+    return pipelineMetrics.slice(0, 5);
+  }, [pipelineMetrics]);
 
   const sysFilteredLogs = useMemo(() => {
-    const rawLogs = diagnosticsLogs.length > 0 ? diagnosticsLogs : [
-      { id: "log-1", timestamp: new Date(Date.now() - 1000 * 20).toISOString(), log_type: "INFO", message: `Node-01 state synced with ${currentChain.toUpperCase()} RPC provider`, endpoint: "/api/ingest/sync" },
-      { id: "log-2", timestamp: new Date(Date.now() - 1000 * 55).toISOString(), log_type: "WARN", message: "Ingest latency p95 hovered near 431ms (within budget)", endpoint: "/api/ops/slo" },
-      { id: "log-3", timestamp: new Date(Date.now() - 1000 * 120).toISOString(), log_type: "INFO", message: "AI Sentinel model weights re-verified (0% drift detected)", endpoint: "/api/models/active" },
-      { id: "log-4", timestamp: new Date(Date.now() - 1000 * 190).toISOString(), log_type: "INFO", message: "Pipeline TPS nominal at 466.9 TPS across all workers", endpoint: "/api/pipeline/metrics" },
-      { id: "log-5", timestamp: new Date(Date.now() - 1000 * 300).toISOString(), log_type: "WARN", message: "Mempool traffic surge detected on secondary socket channel", endpoint: "/api/mempool/monitor" },
-      { id: "log-6", timestamp: new Date(Date.now() - 1000 * 450).toISOString(), log_type: "INFO", message: "Automated audit trail snapshot persisted to database", endpoint: "/api/audit/snapshot" },
-    ];
-
-    return rawLogs.filter((l) => {
+    if (diagnosticsLogs.length === 0) return [];
+    return diagnosticsLogs.filter((l) => {
       const matchesType =
         sysLogFilter === "all" ||
         (sysLogFilter === "warn" && l.log_type.toLowerCase().includes("warn")) ||
@@ -309,15 +286,16 @@ export default function LiveDashboard() {
         (l.endpoint && l.endpoint.toLowerCase().includes(sysLogSearch.toLowerCase()));
       return matchesType && matchesSearch;
     });
-  }, [diagnosticsLogs, currentChain, sysLogFilter, sysLogSearch]);
+  }, [diagnosticsLogs, sysLogFilter, sysLogSearch]);
 
   // AI Data Engineer Z-Pattern Unified Cockpit states
   const [aiViewMode, setAiViewMode] = useState<"cockpit" | "features" | "models">("cockpit");
   const [aiFeatureSearch, setAiFeatureSearch] = useState<string>("");
 
   const aiPieData = useMemo(() => {
-    const enabled = featureConfigs.filter((f) => f.enabled).length || 8;
-    const disabled = Math.max(0, featureConfigs.length - enabled) || 2;
+    if (featureConfigs.length === 0) return [];
+    const enabled = featureConfigs.filter((f) => f.enabled).length;
+    const disabled = Math.max(0, featureConfigs.length - enabled);
     return [
       { name: "Active / Enabled", value: enabled, color: "#10B981" },
       { name: "Standby / Disabled", value: disabled, color: "#475569" },
@@ -325,27 +303,14 @@ export default function LiveDashboard() {
   }, [featureConfigs]);
 
   const aiDisplayModels = useMemo(() => {
-    if (modelRegistry.length > 0) return modelRegistry;
-    return [
-      { id: "m-1", model_name: "risk_detector_xgb", version: "v2.4.1", framework: "onnx", is_active: true, promoted_at: new Date(Date.now() - 3600000 * 24).toISOString(), promoted_by: "system_ai" },
-      { id: "m-2", model_name: "phishing_sentinel_rf", version: "v1.9.0", framework: "pkl", is_active: true, promoted_at: new Date(Date.now() - 3600000 * 48).toISOString(), promoted_by: "system_ai" },
-      { id: "m-3", model_name: "anomaly_lstm_seq", version: "v3.0.0-rc1", framework: "pt", is_active: false, promoted_at: null, promoted_by: null },
-      { id: "m-4", model_name: "counterparty_clustering", version: "v1.2.4", framework: "onnx", is_active: true, promoted_at: new Date(Date.now() - 3600000 * 72).toISOString(), promoted_by: "system_ai" },
-    ];
+    if (modelRegistry.length === 0) return [];
+    return modelRegistry;
   }, [modelRegistry]);
 
   const aiDisplayFeatures = useMemo(() => {
-    const base = featureConfigs.length > 0 ? featureConfigs : [
-      { id: "f-1", feature_key: "tx_velocity_1h", enabled: true, expression: "COUNT(txs) WHERE window <= 1h", owner_user_id: "sec_engine" },
-      { id: "f-2", feature_key: "high_risk_counterparty_score", enabled: true, expression: "AVG(risk_score) OF peer_wallets", owner_user_id: "sec_engine" },
-      { id: "f-3", feature_key: "dormancy_burst_ratio", enabled: true, expression: "recent_volume / (dormant_days * 1.5)", owner_user_id: "ai_core" },
-      { id: "f-4", feature_key: "mixer_hop_distance", enabled: true, expression: "MIN(hops_to_known_mixer)", owner_user_id: "compliance" },
-      { id: "f-5", feature_key: "gas_anomaly_zscore", enabled: false, expression: "STDDEV(gas_price_paid)", owner_user_id: "experimental" },
-      { id: "f-6", feature_key: "phishing_domain_lexical", enabled: true, expression: "SIMILARITY(domain, known_phish)", owner_user_id: "sec_engine" },
-    ];
-
-    if (!aiFeatureSearch) return base;
-    return base.filter(
+    if (featureConfigs.length === 0) return [];
+    if (!aiFeatureSearch) return featureConfigs;
+    return featureConfigs.filter(
       (f) =>
         f.feature_key.toLowerCase().includes(aiFeatureSearch.toLowerCase()) ||
         f.owner_user_id?.toLowerCase().includes(aiFeatureSearch.toLowerCase()) ||
@@ -1167,7 +1132,7 @@ export default function LiveDashboard() {
         <main
           ref={mainScrollRef}
           onScroll={handleMainScroll}
-          className="flex-1 min-w-0 h-full overflow-y-auto p-2 sm:p-2.5 md:p-3 2xl:p-4 space-y-2.5 2xl:space-y-3.5"
+          className="flex-1 min-w-0 h-full overflow-y-auto p-2 sm:p-2.5 md:p-3 2xl:p-4 flex flex-col gap-2.5 2xl:gap-3.5"
         >
           {error ? (
             <div className="bg-accent-red/10 border border-accent-red/30 rounded-xl p-3 text-xs text-accent-red">
@@ -1177,9 +1142,9 @@ export default function LiveDashboard() {
 
           {/* If system_admin: Unified Z-Pattern Cockpit */}
           {role.key === "system_admin" ? (
-            <div className="space-y-2.5">
+            <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
               {sysViewMode === "orgs" ? (
-                <div className="space-y-2.5">
+                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
                   <div className="flex items-center justify-between pb-1">
                     <button
                       type="button"
@@ -1195,7 +1160,7 @@ export default function LiveDashboard() {
                   </CardShell>
                 </div>
               ) : sysViewMode === "api" ? (
-                <div className="space-y-2.5">
+                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
                   <div className="flex items-center justify-between pb-1">
                     <button
                       type="button"
@@ -1211,7 +1176,7 @@ export default function LiveDashboard() {
                   </CardShell>
                 </div>
               ) : (
-                <>
+                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
                   {/* Z-PATTERN ROW 1: 4 EXECUTIVE KPI CARDS */}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
                     {roleMetricCards.map((card) => (
@@ -1389,7 +1354,7 @@ export default function LiveDashboard() {
                       <div className="border border-border-weak rounded overflow-hidden mt-auto">
                         <div className="bg-bg-elevated/60 px-3 py-1.5 border-b border-border-weak text-[11px] font-mono font-semibold text-text-secondary flex items-center justify-between">
                           <span>LATEST PIPELINE SAMPLES</span>
-                          <span className="text-text-muted text-[10px]">Avg TPS: {pipelineSummary?.avg_throughput_tps != null ? pipelineSummary.avg_throughput_tps.toFixed(1) : "466.9"}</span>
+                          <span className="text-text-muted text-[10px]">Avg TPS: {pipelineSummary?.avg_throughput_tps != null ? pipelineSummary.avg_throughput_tps.toFixed(1) : "—"}</span>
                         </div>
                         <div className="overflow-x-auto max-h-[140px] overflow-y-auto">
                           <table className="min-w-full text-left font-mono text-xs">
@@ -1497,13 +1462,13 @@ export default function LiveDashboard() {
                       </div>
                     </div>
                   </div>
-                </>
+                </div>
               )}
             </div>
           ) : role.key === "ai_data_engineer" ? (
-            <div className="space-y-2.5">
+            <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
               {aiViewMode === "features" ? (
-                <div className="space-y-2.5">
+                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
                   <div className="flex items-center justify-between pb-1">
                     <button
                       type="button"
@@ -1519,7 +1484,7 @@ export default function LiveDashboard() {
                   </CardShell>
                 </div>
               ) : aiViewMode === "models" ? (
-                <div className="space-y-2.5">
+                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
                   <div className="flex items-center justify-between pb-1">
                     <button
                       type="button"
@@ -1535,7 +1500,7 @@ export default function LiveDashboard() {
                   </CardShell>
                 </div>
               ) : (
-                <>
+                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                     {/* Card 1: Feature Signals */}
@@ -1897,7 +1862,7 @@ export default function LiveDashboard() {
                       </div>
                     </div>
                   </div>
-                </>
+                </div>
               )}
             </div>
           ) : role.key === "security_analyst" ? (
@@ -1951,7 +1916,7 @@ export default function LiveDashboard() {
                   </CardShell>
                 </div>
               ) : (
-                <>
+                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                     {/* Card 1: Active Threat Alerts */}
@@ -2325,7 +2290,7 @@ export default function LiveDashboard() {
                       </div>
                     </div>
                   </div>
-                </>
+                </div>
               )}
             </div>
           ) : role.key === "compliance_risk_manager" ? (
@@ -2395,7 +2360,7 @@ export default function LiveDashboard() {
                   </CardShell>
                 </div>
               ) : (
-                <>
+                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                     {/* Card 1: Active Policy Guardrails */}
@@ -2731,11 +2696,11 @@ export default function LiveDashboard() {
                       </div>
                     </div>
                   </div>
-                </>
+                </div>
               )}
             </div>
           ) : (
-            <>
+            <div className="flex-1 min-h-0 flex flex-col gap-2.5 2xl:gap-3.5">
               {/* Default multi-role sidebar view */}
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
                 {roleMetricCards.map((card) => (
@@ -2752,7 +2717,7 @@ export default function LiveDashboard() {
               <CardShell title={selectedPanel.title} subtitle={selectedPanel.description} icon={ChartColumn}>
                 {selectedPanel.content}
               </CardShell>
-            </>
+            </div>
           )}
         </main>
       </div>

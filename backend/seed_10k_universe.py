@@ -31,7 +31,13 @@ LOCAL_RPC_URL = os.getenv("LOCAL_RPC_URL", "http://127.0.0.1:8545")
 
 
 def get_anvil_accounts(limit: int = 10000) -> list[str]:
-    """Fetch accounts from running Anvil node or generate deterministic addresses."""
+    """Fetch account addresses from the running Anvil node (or synthesize).
+
+    These are real Anvil genesis accounts. Their private keys are generated
+    and held internally by the Anvil node (default mnemonic) and are NOT
+    exported or stored by the application (secure-by-default); the app only
+    ever handles the public addresses.
+    """
     urls = [RPC_URL, LOCAL_RPC_URL]
     for url in urls:
         try:

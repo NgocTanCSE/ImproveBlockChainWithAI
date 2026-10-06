@@ -108,6 +108,8 @@ def run_worker():
                         b_timestamp = datetime.fromtimestamp(b_timestamp_int, tz=timezone.utc)
 
                         total_block_eth = Decimal("0")
+                        block_inflow = Decimal("0")
+                        block_outflow = Decimal("0")
 
                         for tx in tx_list:
                             tx_hash = tx.get("hash", "").lower()
@@ -191,8 +193,10 @@ def run_worker():
                                     wallet.last_activity_at = b_timestamp
                                     if is_sender:
                                         wallet.total_value_sent = (wallet.total_value_sent or 0) + val_wei
+                                        block_outflow += val_eth
                                     else:
                                         wallet.total_value_received = (wallet.total_value_received or 0) + val_wei
+                                        block_inflow += val_eth
 
                         t_decode = time.perf_counter()
                         ingest_latency_ms = int((t_ingest - t_start) * 1000)
@@ -209,13 +213,15 @@ def run_worker():
                         )
                         db.add(pipeline_metric)
 
-                        # Record Money Flow Snapshot if txs were present
+                        # Record Money Flow Snapshot if txs were present.
+                        # Directional flow: inflow = ETH received by tracked wallets,
+                        # outflow = ETH sent by tracked wallets (non-symmetric).
                         if tx_list and total_block_eth > 0:
                             flow_snapshot = m.MoneyFlowSnapshot(
                                 id=uuid.uuid4(),
                                 timestamp=b_timestamp,
-                                inflow_eth=float(total_block_eth),
-                                outflow_eth=float(total_block_eth),
+                                inflow_eth=float(block_inflow),
+                                outflow_eth=float(block_outflow),
                                 chain_id="ethereum",
                             )
                             db.add(flow_snapshot)
