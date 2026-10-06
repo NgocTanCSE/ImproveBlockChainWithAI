@@ -173,7 +173,7 @@ export default function LiveDashboard() {
   // Header auto-hide on scroll down / reveal on scroll up
   const [isHeaderVisible, setIsHeaderVisible] = useState<boolean>(true);
   const headerRef = useRef<HTMLElement | null>(null);
-  const [headerHeight, setHeaderHeight] = useState<number>(56);
+  const [headerHeight, setHeaderHeight] = useState<number>(64);
   const lastScrollTopRef = useRef<number>(0);
   const accumulatedDeltaRef = useRef<number>(0);
   const mainScrollRef = useRef<HTMLElement | null>(null);
@@ -182,7 +182,7 @@ export default function LiveDashboard() {
   useEffect(() => {
     const updateHeaderHeight = () => {
       if (headerRef.current) {
-        setHeaderHeight(headerRef.current.offsetHeight || 56);
+        setHeaderHeight(headerRef.current.offsetHeight || 64);
       }
     };
     updateHeaderHeight();
@@ -214,12 +214,10 @@ export default function LiveDashboard() {
     }
     accumulatedDeltaRef.current += diff;
 
-    // Scroll down significantly (> 25px): hide header
-    if (accumulatedDeltaRef.current > 25) {
+    // Auto-hide header when scrolling down past threshold, show when scrolling up
+    if (accumulatedDeltaRef.current > 60) {
       setIsHeaderVisible(false);
-    }
-    // Scroll up significantly (< -15px): reveal header
-    else if (accumulatedDeltaRef.current < -15) {
+    } else if (accumulatedDeltaRef.current < -30) {
       setIsHeaderVisible(true);
     }
   }, []);
@@ -229,6 +227,11 @@ export default function LiveDashboard() {
     if (e.deltaY > 15 && mainScrollRef.current) {
       mainScrollRef.current.scrollTop += e.deltaY;
     }
+  }, []);
+
+  // Toggle header visibility manually
+  const toggleHeader = useCallback(() => {
+    setIsHeaderVisible(prev => !prev);
   }, []);
 
   // System Admin Z-Pattern Unified Cockpit states
@@ -865,21 +868,21 @@ export default function LiveDashboard() {
         </button>
       </div>
 
-      {/* 1. Master Fixed Top Header (Full Width - Precision Cybersecurity Ops Bar with Auto-Hide on Scroll) */}
+      {/* 1. Master Top Header (Full Width - Precision Cybersecurity Ops Bar, pinned & visible on scroll) */}
       <header
         ref={headerRef}
         onWheel={handleHeaderWheel}
-        style={{
-          marginTop: isHeaderVisible ? 0 : -headerHeight,
-        }}
         className={cn(
-          "w-full shrink-0 border-b border-border-weak bg-[#0A0D12] px-3 py-2 z-30 flex flex-wrap items-center justify-between gap-2.5 transition-all duration-300 ease-in-out overflow-hidden",
-          isHeaderVisible ? "opacity-100" : "opacity-0 pointer-events-none border-b-transparent"
+          "w-full shrink-0 border-b border-border-weak bg-[#0A0D12] px-3 py-3 md:py-4 2xl:py-5 min-h-[64px] md:min-h-[72px] 2xl:min-h-[80px] z-30 flex flex-wrap items-center justify-between gap-2.5 transition-all duration-300 ease-in-out overflow-hidden",
+          isHeaderVisible ? "opacity-100 translate-y-0" : "-translate-y-full opacity-0 pointer-events-none border-b-transparent"
         )}
+        style={{
+          transform: isHeaderVisible ? 'translateY(0)' : 'translateY(-100%)',
+        }}
       >
         {/* Left: Brand Identity & Live Engine Badge */}
         <div className="flex items-center gap-3">
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-accent-green/30 bg-accent-green/10 text-accent-green shrink-0">
+          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-accent-green/10 text-accent-green shrink-0">
             <Shield className="h-4 w-4" />
             <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-accent-green ring-2 ring-[#0A0D12] animate-pulse" />
           </div>
@@ -891,7 +894,7 @@ export default function LiveDashboard() {
               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-text-muted bg-white/[0.04] border border-border-weak">
                 v2.4
               </span>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-accent-green/10 text-accent-green border border-accent-green/30">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-accent-green/10 text-accent-green">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent-green" />
                 LIVE
               </span>
@@ -973,7 +976,7 @@ export default function LiveDashboard() {
                   className={cn(
                     "inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md transition-all cursor-pointer",
                     isActive
-                      ? "bg-bg-panel text-accent-green font-bold border border-accent-green/30 shadow-[0_0_10px_rgba(16,185,129,0.1)]"
+                      ? "bg-bg-panel text-accent-green font-bold shadow-[0_0_10px_rgba(16,185,129,0.1)]"
                       : "text-text-secondary hover:text-text-primary hover:bg-white/[0.04] font-medium"
                   )}
                 >
@@ -996,7 +999,7 @@ export default function LiveDashboard() {
               className={cn(
                 "inline-flex items-center gap-1 px-2 py-1 text-xs font-mono font-semibold rounded-md transition-all cursor-pointer",
                 currentChain === "ethereum"
-                  ? "bg-bg-panel text-accent-green border border-accent-green/30"
+                  ? "bg-bg-panel text-accent-green"
                   : "text-text-muted hover:text-text-secondary"
               )}
             >
@@ -1031,6 +1034,20 @@ export default function LiveDashboard() {
           >
             <RefreshCcw className={cn("h-3.5 w-3.5", isLoading && "animate-spin text-accent-green")} />
             <span className="hidden sm:inline">Refresh</span>
+          </button>
+
+          {/* Header Toggle Button */}
+          <button
+            type="button"
+            onClick={toggleHeader}
+            className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-border-weak bg-bg-panel hover:bg-bg-elevated text-text-secondary hover:text-accent-green transition-all cursor-pointer"
+            title={isHeaderVisible ? "Hide header (more space)" : "Show header"}
+          >
+            {isHeaderVisible ? (
+              <ChevronDown className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4 rotate-180" />
+            )}
           </button>
 
           {/* User Profile / Logout */}
@@ -1103,14 +1120,14 @@ export default function LiveDashboard() {
                         className={[
                           "w-full rounded-lg p-2 text-left transition-all flex items-center gap-2.5",
                           isActiveFeature
-                            ? "bg-accent-green/10 border border-accent-green/30 text-text-primary shadow-[0_0_15px_-3px_rgba(16,185,129,0.15)]"
+                            ? "bg-accent-green/10 text-text-primary shadow-[0_0_15px_-3px_rgba(16,185,129,0.15)]"
                             : "border border-transparent text-text-secondary hover:text-text-primary hover:bg-white/[0.03]",
                         ].join(" ")}
                       >
                         <span className={[
                           "flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors",
                           isActiveFeature
-                            ? "bg-accent-green/20 text-accent-green border border-accent-green/30"
+                            ? "bg-accent-green/20 text-accent-green"
                             : "bg-bg-elevated text-text-muted border border-border-weak",
                         ].join(" ")}>
                           <Icon className="h-3.5 w-3.5" />
@@ -1132,10 +1149,10 @@ export default function LiveDashboard() {
         <main
           ref={mainScrollRef}
           onScroll={handleMainScroll}
-          className="flex-1 min-w-0 h-full overflow-y-auto p-2 sm:p-2.5 md:p-3 2xl:p-4 flex flex-col gap-2.5 2xl:gap-3.5"
+          className="flex-1 min-w-0 h-full overflow-y-auto p-2 sm:p-3 md:p-4 lg:p-5 xl:p-6 flex flex-col gap-3 lg:gap-4"
         >
           {error ? (
-            <div className="bg-accent-red/10 border border-accent-red/30 rounded-xl p-3 text-xs text-accent-red">
+            <div className="bg-accent-red/10 rounded-xl p-3 text-xs text-accent-red">
               Live data error: {error}
             </div>
           ) : null}
@@ -1190,26 +1207,26 @@ export default function LiveDashboard() {
                     ))}
                   </div>
 
-                  {/* Z-PATTERN ROW 2: TELEMETRY FLOW (LEFT 60%) & SLO BENCHMARKS (RIGHT 40%) */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                    {/* Area Chart: Liquidity Stream */}
-                    <div className="lg:col-span-7 panel p-3 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
-                        <div>
-                          <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-                            <Activity className="h-4 w-4 text-accent-green" />
-                            Network Liquidity Flow
-                          </h4>
-                          <p className="text-xs text-text-muted">Inflow vs. Outflow stream • Live telemetry window</p>
-                        </div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400 border border-emerald-500/20 font-mono">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          {flowStats.length > 0 ? "Live Snapshots" : "Pipeline Telemetry"}
-                        </span>
-                      </div>
+{/* Z-PATTERN ROW 2: TELEMETRY FLOW (LEFT 60%) & SLO BENCHMARKS (RIGHT 40%) */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                     {/* Area Chart: Liquidity Stream */}
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col min-h-[300px]">
+                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak flex-wrap gap-2">
+                         <div>
+                           <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+                             <Activity className="h-4 w-4 text-accent-green" />
+                             Network Liquidity Flow
+                           </h4>
+                           <p className="text-xs text-text-muted">Inflow vs. Outflow stream • Live telemetry window</p>
+                         </div>
+                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400 border border-emerald-500/20 font-mono">
+                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                           {flowStats.length > 0 ? "Live Snapshots" : "Pipeline Telemetry"}
+                         </span>
+                       </div>
 
-                      <div className="h-[250px] w-full pt-2">
-                        <ResponsiveContainer width="100%" height="100%">
+                       <div className="flex-1 min-h-[200px] w-full pt-2">
+                         <ResponsiveContainer width="100%" height="100%">
                           <AreaChart data={flowChartData} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.08)" vertical={false} />
                             <XAxis dataKey="date" tick={{ fill: "#71717A", fontSize: 11 }} stroke="rgba(255, 255, 255, 0.08)" tickLine={false} axisLine={false} />
@@ -1233,8 +1250,8 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right: SLO Benchmarks */}
-                    <div className="xl:col-span-5 panel p-3 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col justify-between">
+{/* Right: SLO Benchmarks */}
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col justify-between min-h-[300px]">
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
                         <div>
                           <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
@@ -1243,7 +1260,7 @@ export default function LiveDashboard() {
                           </h4>
                           <p className="text-xs text-text-muted">Service level objectives & error budget burn</p>
                         </div>
-                        <span className="text-[10px] font-mono font-bold bg-accent-green/15 text-accent-green px-2 py-0.5 rounded border border-accent-green/30">
+                        <span className="text-[10px] font-mono font-bold bg-accent-green/15 text-accent-green px-2 py-0.5 rounded">
                           SLO PASSED
                         </span>
                       </div>
@@ -1305,10 +1322,10 @@ export default function LiveDashboard() {
                     </div>
                   </div>
 
-                  {/* Z-PATTERN ROW 3: NODE TOPOLOGY & PIPELINE SAMPLES (LEFT) & LIVE LOGS (RIGHT) */}
-                  <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5">
-                    {/* Node Cluster & Pipeline */}
-                    <div className="xl:col-span-6 panel p-3 rounded-lg border border-border-weak bg-bg-panel flex flex-col">
+{/* Z-PATTERN ROW 3: NODE TOPOLOGY & PIPELINE SAMPLES (LEFT) & LIVE LOGS (RIGHT) */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                     {/* Node Cluster & Pipeline */}
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col min-h-[350px]">
                       <div className="flex items-center justify-between pb-2 mb-3 border-b border-border-weak">
                         <div>
                           <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
@@ -1383,8 +1400,8 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Live Diagnostics Logs */}
-                    <div className="xl:col-span-6 panel p-3 rounded-lg border border-border-weak bg-bg-panel flex flex-col">
+{/* Live Diagnostics Logs */}
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col min-h-[350px]">
                       <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-border-weak gap-2">
                         <div>
                           <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
@@ -1437,10 +1454,10 @@ export default function LiveDashboard() {
                                     className={cn(
                                       "px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 mt-0.5",
                                       isError
-                                        ? "bg-accent-red/20 text-accent-red border border-accent-red/40"
+                                        ? "bg-accent-red/20 text-accent-red"
                                         : isWarn
-                                        ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
-                                        : "bg-accent-green/20 text-accent-green border border-accent-green/40"
+                                        ? "bg-amber-500/20 text-amber-400"
+                                        : "bg-accent-green/20 text-accent-green"
                                     )}
                                   >
                                     {log.log_type || "INFO"}
@@ -1514,7 +1531,7 @@ export default function LiveDashboard() {
                           {featureConfigs.filter((f) => f.enabled).length || 5}
                           <span className="text-sm font-normal text-text-muted"> / {featureConfigs.length || 6}</span>
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           {Math.round(((featureConfigs.filter((f) => f.enabled).length || 5) / (featureConfigs.length || 6)) * 100)}% ACTIVE
                         </span>
                       </div>
@@ -1534,7 +1551,7 @@ export default function LiveDashboard() {
                           {aiDisplayModels.filter((m) => m.is_active).length}
                           <span className="text-sm font-normal text-text-muted"> / {aiDisplayModels.length}</span>
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           SERVING
                         </span>
                       </div>
@@ -1553,7 +1570,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {pipelineMetrics[0]?.ingestion_latency_ms ? `${pipelineMetrics[0].ingestion_latency_ms.toFixed(1)}ms` : "42.8ms"}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           OPTIMAL
                         </span>
                       </div>
@@ -1582,10 +1599,10 @@ export default function LiveDashboard() {
                     </div>
                   </div>
 
-                  {/* Z-3: MIDDLE ROW (7:5) - VISUAL TELEMETRY & SERVING GOVERNANCE */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                    {/* Left (7 cols): Feature Store Distribution & Signal Enablement */}
-                    <div className="lg:col-span-7 p-3 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between">
+{/* Z-3: MIDDLE ROW (7:5) - VISUAL TELEMETRY & SERVING GOVERNANCE */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                     {/* Left (7 cols): Feature Store Distribution & Signal Enablement */}
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between min-h-[300px]">
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
                         <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
@@ -1596,7 +1613,7 @@ export default function LiveDashboard() {
                             Signal enablement and real-time drift tracking
                           </p>
                         </div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-bg-elevated border border-border-weak text-text-secondary">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-bg-elevated text-text-secondary">
                           {featureConfigs.length} Registered Signals
                         </span>
                       </div>
@@ -1668,8 +1685,8 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right (5 cols): Real-Time Serving Health & Drift Benchmark */}
-                    <div className="lg:col-span-5 p-3 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between">
+{/* Right (5 cols): Real-Time Serving Health & Drift Benchmark */}
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between min-h-[300px]">
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
                         <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
@@ -1680,7 +1697,7 @@ export default function LiveDashboard() {
                             Real-time inference latency and drift indices
                           </p>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-accent-green/10 text-accent-green border border-accent-green/30">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-accent-green/10 text-accent-green">
                           SLO PASS
                         </span>
                       </div>
@@ -1734,10 +1751,10 @@ export default function LiveDashboard() {
                     </div>
                   </div>
 
-                  {/* Z-4: BOTTOM ROW (6:6) - OPERATIONAL INVENTORIES & TABLES */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                    {/* Left (6 cols): Active Production Models */}
-                    <div className="lg:col-span-6 p-3 rounded-lg border border-border-weak bg-bg-panel flex flex-col">
+{/* Z-4: BOTTOM ROW (6:6) - OPERATIONAL INVENTORIES & TABLES */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                     {/* Left (6 cols): Active Production Models */}
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col min-h-[320px]">
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
                         <div className="flex items-center gap-2">
                           <Cpu className="h-4 w-4 text-accent-green" />
@@ -1780,7 +1797,7 @@ export default function LiveDashboard() {
                               className={cn(
                                 "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0",
                                 m.is_active
-                                  ? "bg-accent-green/10 text-accent-green border border-accent-green/30"
+                                  ? "bg-accent-green/10 text-accent-green"
                                   : "bg-slate-500/10 text-slate-400 border border-slate-500/30"
                               )}
                             >
@@ -1791,8 +1808,8 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right (6 cols): Live Feature Signals Inventory */}
-                    <div className="lg:col-span-6 p-3 rounded-lg border border-border-weak bg-bg-panel flex flex-col">
+{/* Right (6 cols): Live Feature Signals Inventory */}
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col min-h-[320px]">
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
                         <div className="flex items-center gap-2">
                           <SlidersHorizontal className="h-4 w-4 text-accent-green" />
@@ -1850,7 +1867,7 @@ export default function LiveDashboard() {
                                 className={cn(
                                   "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0",
                                   f.enabled
-                                    ? "bg-accent-green/10 text-accent-green border border-accent-green/30"
+                                    ? "bg-accent-green/10 text-accent-green"
                                     : "bg-slate-500/10 text-slate-400 border border-slate-500/30"
                                 )}
                               >
@@ -1929,7 +1946,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {totalAlertCount || recentAlerts.length}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-red bg-accent-red/10 px-1.5 py-0.5 rounded border border-accent-red/20">
+                        <span className="text-[10px] font-semibold text-accent-red bg-accent-red/10 px-1.5 py-0.5 rounded">
                           {alertsSummary?.critical ?? 2} CRITICAL
                         </span>
                       </div>
@@ -1948,7 +1965,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {totalCaseCount || caseItems.length}
                         </span>
-                        <span className="text-[10px] font-semibold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                        <span className="text-[10px] font-semibold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">
                           {caseSummary?.unassigned ?? 3} UNASSIGNED
                         </span>
                       </div>
@@ -1967,7 +1984,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {dashboardStats?.overview?.total_blocked ?? 6}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           MITIGATED
                         </span>
                       </div>
@@ -1986,7 +2003,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           4.2 min
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           SLA PASS
                         </span>
                       </div>
@@ -1996,10 +2013,10 @@ export default function LiveDashboard() {
                     </div>
                   </div>
 
-                  {/* Z-3: MIDDLE ROW (7:5) - THREAT SEVERITY & CASE POSTURE */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                    {/* Left (7 cols): Severity Breakdown & Threat Vectors */}
-                    <div className="lg:col-span-7 p-3 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between">
+{/* Z-3: MIDDLE ROW (7:5) - THREAT SEVERITY & CASE POSTURE */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                     {/* Left (7 cols): Severity Breakdown & Threat Vectors */}
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between min-h-[300px]">
                       <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
                         <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
@@ -2010,7 +2027,7 @@ export default function LiveDashboard() {
                             Real-time threat triage profile and category breakdown
                           </p>
                         </div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-bg-elevated border border-border-weak text-text-secondary">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-bg-elevated text-text-secondary">
                           {recentAlerts.length} Active Feeds
                         </span>
                       </div>
@@ -2066,8 +2083,8 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right (5 cols): Case Pipeline & Analyst Workload */}
-                    <div className="lg:col-span-5 p-3 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between">
+{/* Right (5 cols): Case Pipeline & Analyst Workload */}
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between min-h-[300px]">
                       <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
                         <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
@@ -2131,17 +2148,17 @@ export default function LiveDashboard() {
 
                       <div className="pt-2 border-t border-border-weak flex items-center justify-between text-[11px]">
                         <span className="text-text-muted">High-Risk Unassigned Backlog:</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-accent-red/20 text-accent-red border border-accent-red/40">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-accent-red/20 text-accent-red">
                           {caseSummary?.high_risk_unassigned ?? 1} Critical Unassigned
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Z-4: BOTTOM ROW (6:6) - ACTIONABLE STREAMS & INVENTORIES */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                    {/* Left (6 cols): Real-Time Alert Incident Stream */}
-                    <div className="lg:col-span-6 p-3 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col">
+{/* Z-4: BOTTOM ROW (6:6) - ACTIONABLE STREAMS & INVENTORIES */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                     {/* Left (6 cols): Real-Time Alert Incident Stream */}
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col min-h-[320px]">
                       <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
                         <div className="flex items-center gap-2">
                           <AlertTriangle className="h-4 w-4 text-accent-red" />
@@ -2203,8 +2220,8 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right (6 cols): Active Cases Under Investigation */}
-                    <div className="lg:col-span-6 p-3 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col">
+{/* Right (6 cols): Active Cases Under Investigation */}
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col min-h-[320px]">
                       <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
                         <div className="flex items-center gap-2">
                           <FileCheck2 className="h-4 w-4 text-amber-400" />
@@ -2256,10 +2273,10 @@ export default function LiveDashboard() {
                                       className={cn(
                                         "px-1.5 py-0.5 rounded text-[9px] font-mono font-bold",
                                         c.risk_score >= 80
-                                          ? "bg-accent-red/20 text-accent-red border border-accent-red/30"
+                                          ? "bg-accent-red/20 text-accent-red"
                                           : c.risk_score >= 50
-                                          ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                                          : "bg-accent-green/20 text-accent-green border border-accent-green/30"
+                                          ? "bg-amber-500/20 text-amber-400"
+                                          : "bg-accent-green/20 text-accent-green"
                                       )}
                                     >
                                       SCORE {c.risk_score}
@@ -2274,12 +2291,12 @@ export default function LiveDashboard() {
                                 className={cn(
                                   "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0 uppercase",
                                   c.status === "FRAUD"
-                                    ? "bg-accent-red/10 text-accent-red border border-accent-red/30"
+                                    ? "bg-accent-red/10 text-accent-red"
                                     : c.status === "VERIFIED"
-                                    ? "bg-accent-green/10 text-accent-green border border-accent-green/30"
+                                    ? "bg-accent-green/10 text-accent-green"
                                     : c.status === "UNDER_REVIEW"
-                                    ? "bg-accent-blue/10 text-accent-blue border border-accent-blue/30"
-                                    : "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+                                    ? "bg-accent-blue/10 text-accent-blue"
+                                    : "bg-amber-500/10 text-amber-400"
                                 )}
                               >
                                 {c.status}
@@ -2374,7 +2391,7 @@ export default function LiveDashboard() {
                           {policyRules.filter((p) => p.is_active).length || 6}
                           <span className="text-sm font-normal text-text-muted"> / {policyRules.length || 6}</span>
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           ENFORCED
                         </span>
                       </div>
@@ -2393,7 +2410,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {auditCompleteness?.completeness_pct ? `${auditCompleteness.completeness_pct.toFixed(1)}%` : "94.2%"}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           HEALTHY
                         </span>
                       </div>
@@ -2412,7 +2429,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {controlEffectiveness?.metrics?.block_rate_pct ? `${controlEffectiveness.metrics.block_rate_pct.toFixed(1)}%` : "96.5%"}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           OPTIMAL
                         </span>
                       </div>
@@ -2431,7 +2448,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {reportingSummary?.kpis?.blocked_value_eth ? `${(1420.5 - reportingSummary.kpis.blocked_value_eth).toFixed(1)} ETH` : "1,418.2 ETH"}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded border border-accent-green/20">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           VERIFIED
                         </span>
                       </div>
@@ -2441,10 +2458,10 @@ export default function LiveDashboard() {
                     </div>
                   </div>
 
-                  {/* Z-3: MIDDLE ROW (7:5) - REGULATORY BENCHMARKS & AUDIT ASSURANCE */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                    {/* Left (7 cols): Framework Mandates & Assurance Benchmarks */}
-                    <div className="lg:col-span-7 p-3 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between">
+{/* Z-3: MIDDLE ROW (7:5) - REGULATORY BENCHMARKS & AUDIT ASSURANCE */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                     {/* Left (7 cols): Framework Mandates & Assurance Benchmarks */}
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between min-h-[300px]">
                       <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
                         <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
@@ -2521,8 +2538,8 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right (5 cols): Audit Gap Analysis & Evidence Posture */}
-                    <div className="lg:col-span-5 p-3 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between">
+{/* Right (5 cols): Audit Gap Analysis & Evidence Posture */}
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between min-h-[300px]">
                       <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
                         <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
@@ -2533,7 +2550,7 @@ export default function LiveDashboard() {
                             Status of mandatory regulatory proof points
                           </p>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-accent-green/10 text-accent-green border border-accent-green/30">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-accent-green/10 text-accent-green">
                           ASSURED
                         </span>
                       </div>
@@ -2569,10 +2586,10 @@ export default function LiveDashboard() {
                     </div>
                   </div>
 
-                  {/* Z-4: BOTTOM ROW (6:6) - POLICY RULEBOOK & AUDIT EVIDENCE */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                    {/* Left (6 cols): Active Regulatory Policy Rules */}
-                    <div className="lg:col-span-6 p-3 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col">
+{/* Z-4: BOTTOM ROW (6:6) - POLICY RULEBOOK & AUDIT EVIDENCE */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                     {/* Left (6 cols): Active Regulatory Policy Rules */}
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col min-h-[320px]">
                       <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
                         <div className="flex items-center gap-2">
                           <SlidersHorizontal className="h-4 w-4 text-accent-green" />
@@ -2619,7 +2636,7 @@ export default function LiveDashboard() {
                                   <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-white/[0.05] text-text-secondary border border-border-weak">
                                     P{p.priority}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-accent-blue/10 text-accent-blue border border-accent-blue/20">
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-accent-blue/10 text-accent-blue">
                                     SCORE &gt;= {p.min_risk_score}
                                   </span>
                                 </div>
@@ -2631,7 +2648,7 @@ export default function LiveDashboard() {
                                 className={cn(
                                   "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0 uppercase",
                                   p.is_active
-                                    ? "bg-accent-green/10 text-accent-green border border-accent-green/30"
+                                    ? "bg-accent-green/10 text-accent-green"
                                     : "bg-slate-500/10 text-slate-400 border border-slate-500/30"
                                 )}
                               >
@@ -2643,8 +2660,8 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right (6 cols): Audit Checks Evidence Trail */}
-                    <div className="lg:col-span-6 p-3 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col">
+{/* Right (6 cols): Audit Checks Evidence Trail */}
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col min-h-[320px]">
                       <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="h-4 w-4 text-accent-blue" />
@@ -2680,8 +2697,8 @@ export default function LiveDashboard() {
                                 className={cn(
                                   "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0 uppercase",
                                   chk.present
-                                    ? "bg-accent-green/10 text-accent-green border border-accent-green/30"
-                                    : "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+                                    ? "bg-accent-green/10 text-accent-green"
+                                    : "bg-amber-500/10 text-amber-400"
                                 )}
                               >
                                 {chk.present ? "VERIFIED" : "GAP"}

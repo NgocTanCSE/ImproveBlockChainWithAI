@@ -23,9 +23,9 @@ const buttonVariants = cva(
         neon:
           "bg-white/[0.04] border border-border-warm text-text-primary hover:bg-white/[0.08]",
         "neon-red":
-          "bg-accent-red/10 border border-accent-red/30 text-accent-red hover:bg-accent-red/20 shadow-glow-red",
+          "bg-accent-red/10 text-accent-red hover:bg-accent-red/20 shadow-glow-red",
         "neon-green":
-          "bg-accent-green/10 border border-accent-green/30 text-accent-green hover:bg-accent-green/20 shadow-glow-green",
+          "bg-accent-green/10 text-accent-green hover:bg-accent-green/20 shadow-glow-green",
       },
       size: {
         default: "h-9 px-4 py-2",

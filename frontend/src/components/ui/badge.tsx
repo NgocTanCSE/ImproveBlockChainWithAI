@@ -9,27 +9,27 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-accent-cyan/10 text-accent-cyan border border-accent-cyan/25",
+          "bg-accent-cyan/10 text-accent-cyan",
         secondary:
-          "bg-bg-elevated text-text-secondary border border-border-weak",
+          "bg-bg-elevated text-text-secondary",
         destructive:
-          "bg-accent-red/10 text-accent-red border border-accent-red/30",
+          "bg-accent-red/10 text-accent-red",
         success:
-          "bg-accent-green/10 text-accent-green border border-accent-green/25",
+          "bg-accent-green/10 text-accent-green",
         warning:
-          "bg-amber-500/10 text-amber-400 border border-amber-500/25",
+          "bg-amber-500/10 text-amber-400",
         info:
-          "bg-sky-500/10 text-sky-400 border border-sky-500/25",
-        outline: "text-text-primary border border-border-weak",
+          "bg-sky-500/10 text-sky-400",
+        outline: "text-text-primary",
         // Risk level badges
         critical:
-          "bg-accent-red/15 text-accent-red border border-accent-red/30 shadow-glow-red animate-pulse",
+          "bg-accent-red/15 text-accent-red shadow-glow-red animate-pulse",
         high:
-          "bg-amber-500/15 text-amber-400 border border-amber-500/30",
+          "bg-amber-500/15 text-amber-400",
         medium:
-          "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30",
+          "bg-yellow-500/15 text-yellow-400",
         low:
-          "bg-accent-green/15 text-accent-green border border-accent-green/30",
+          "bg-accent-green/15 text-accent-green",
       },
     },
     defaultVariants: {
