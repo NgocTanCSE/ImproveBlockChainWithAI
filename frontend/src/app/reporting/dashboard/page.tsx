@@ -12,8 +12,10 @@ function DashboardFallback() {
 
 export default function AdminDashboard() {
   return (
-    <Suspense fallback={<DashboardFallback />}>
-      <LiveDashboard />
-    </Suspense>
+    <div className="h-screen w-full overflow-hidden bg-bg-primary">
+      <Suspense fallback={<DashboardFallback />}>
+        <LiveDashboard />
+      </Suspense>
+    </div>
   );
 }

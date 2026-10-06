@@ -21,7 +21,7 @@ const Card = React.forwardRef<
     <div
       ref={ref}
       className={cn(
-        "rounded-none border bg-bg-panel text-text-primary transition-none",
+        "rounded-xl border border-border-weak bg-bg-panel text-text-primary shadow-panel transition-all",
         glowClasses[glow],
         className
       )}

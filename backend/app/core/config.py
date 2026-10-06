@@ -49,10 +49,8 @@ ETHERSCAN_BASE_URL: str = "https://api.etherscan.io/v2/api"
 ETHERSCAN_CHAIN_ID: int = 1  # Ethereum Mainnet
 ETHERSCAN_REQUEST_TIMEOUT: int = 10
 
-# --- Alchemy Configuration REMOVED (using DB-only transaction data) ---
-# Alchemy API key and RPC URLs no longer used — all blockchain data
-# comes from seeded DB transactions (see seed_demo_transactions.py).
-# If you need real-time chain data later, re-add Alchemy client.
+# Blockchain RPC Configuration
+BLOCKCHAIN_RPC_URL: str = os.getenv("BLOCKCHAIN_RPC_URL", "http://blockchain-node:8545")
 
 # Database Configuration
 DATABASE_URL: str = os.getenv(

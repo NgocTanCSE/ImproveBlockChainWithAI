@@ -518,6 +518,41 @@ def get_accounts(
     return accounts
 
 
+@router.get("/accounts/risky", response_model=List[AccountOut], tags=["Trading"])
+def get_risky_accounts(
+    limit: int = 25,
+    min_risk: float = 60.0,
+    database_session: Session = Depends(get_db),
+    current_user: Optional[Any] = Depends(optional_auth),
+) -> List[AccountOut]:
+    """Return monitored high-risk wallets directly from SQLite database."""
+    wallets = (
+        database_session.query(Wallet)
+        .filter(Wallet.risk_score >= min_risk)
+        .order_by(Wallet.risk_score.desc())
+        .limit(limit)
+        .all()
+    )
+    results: List[AccountOut] = []
+    for w in wallets:
+        tx_count = int(
+            database_session.query(func.coalesce(func.count(Transaction.id), 0))
+            .filter((Transaction.from_address == w.address) | (Transaction.to_address == w.address))
+            .scalar() or 0
+        )
+        results.append(AccountOut(
+            address=w.address,
+            label=w.label or f"Suspicious {w.entity_type}",
+            entity_type=w.entity_type or "High-Risk",
+            account_status=w.account_status or "active",
+            risk_score=round(float(w.risk_score or 0.0), 1),
+            balance_eth=0.0,
+            total_transactions=tx_count,
+        ))
+    return results
+
+
+
 @router.post("/admin/stress", tags=["Stress Test"])
 def control_stress(
     command: StressCommand,
@@ -552,7 +587,7 @@ def stress_events(
     current_user: Optional[Any] = Depends(optional_auth),
 ) -> Dict[str, Any]:
     """Recent injected transaction events (newest first) for the FE log table."""
-    events = orchestrator.events(limit=limit)
+    events = list(orchestrator.events)[:limit]
     if case_type:
         events = [e for e in events if e.get("case_type") == case_type]
     return {"events": events, "count": len(events)}

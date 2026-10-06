@@ -19,274 +19,229 @@
 
 @layer base {
   :root {
-    /* Surface steps (OLED) */
-    --bg-primary:     10 10 13;     /* #0a0a0d - canvas */
-    --bg-panel:       15 15 20;     /* #15151a - card base */
-    --bg-elevated:    22 22 28;     /* #1a1a20 - active / hover */
-    --bg-grid:        15 15 20;     /* #15151a - grid cell */
+    /* Surface steps (Obsidian Slate) */
+    --bg-primary:     9 11 14;      /* #090B0E - canvas */
+    --bg-panel:       17 20 26;     /* #11141A - card base */
+    --bg-elevated:    24 28 36;     /* #181C24 - active / hover */
+    --bg-grid:        20 24 32;     /* #141820 - grid cell */
 
-    /* Borders - kept deliberately subtle */
-    --border-strong:  230 25 25;    /* hazard red  */
-    --border-weak:    42 42 50;     /* #2a2a32 - surface edge */
-    --border-warm:    136 136 160;  /* #8888A0 - muted edge */
+    /* Borders - refined hairline */
+    --border-strong:  46 52 64;     /* #2E3440 */
+    --border-weak:    255 255 255 / 0.08;
+    --border-warm:    255 255 255 / 0.16;
 
     /* Text */
-    --text-primary:   234 234 238;  /* #eaeaea - body */
-    --text-secondary: 169 169 179;  /* #a9a9b3 - secondary */
-    --text-muted:     90 90 102;    /* #5a5a66 - tertiary / dimmed */
+    --text-primary:   241 243 249;  /* #F1F3F9 - crisp body */
+    --text-secondary: 156 163 175;  /* #9CA3AF - slate */
+    --text-muted:     96 103 117;   /* #606775 - dimmed */
 
-    /* Accents (single semantic pair) */
-    --accent-red:     230 25 25;    /* alerts / down / block */
-    --accent-green:   74 255 38;    /* pass / up / green */
+    /* Accents (Precision FinTech) */
+    --accent-red:     239 68 68;    /* #EF4444 - hazard crimson */
+    --accent-green:   16 185 129;   /* #10B981 - cyber emerald */
 
     /* Typography stacks */
-    --font-mono: 'JetBrains Mono', 'Courier New', monospace;
-    --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  }
-
-  /* Base reset - sharp edges terminal-wide */
-  * {
-    @apply border-border-weak;
-    border-radius: 0 !important;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-sans: 'Geist', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   html {
     scroll-behavior: smooth;
     font-size: 14px;
-    -webkit-font-smoothing: auto;
-    -moz-osx-font-smoothing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply font-sans text-text-primary antialiased;
-    background:
-      repeating-linear-gradient(
-        0deg,
-        transparent,
-        transparent 2px,
-        rgba(74, 255, 38, 0.008) 2px,
-        rgba(74, 255, 38, 0.008) 4px
-      ),
-      #0a0a0d;
+    @apply font-sans text-text-primary antialiased bg-bg-primary;
     min-height: 100vh;
-    color: #eaeaea;
-    font-feature-settings: "rlig" 0, "calt" 0;
-    letter-spacing: 0;
-    line-height: 1.4;
+    color: #F1F3F9;
+    letter-spacing: -0.01em;
+    line-height: 1.5;
   }
 
-  /* --- Typography hierarchy (clean, not all-caps) --- */
+  /* --- Typography hierarchy --- */
   h1 {
-    @apply font-sans font-black text-3xl text-text-primary;
-    letter-spacing: -0.02em;
-    line-height: 1;
+    @apply font-sans font-bold text-2xl text-text-primary md:text-3xl;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
   }
   h2 {
-    @apply font-sans font-black text-2xl text-text-primary;
-    letter-spacing: -0.01em;
-    line-height: 1.05;
+    @apply font-sans font-bold text-xl text-text-primary md:text-2xl;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
   }
   h3 {
-    @apply font-sans font-bold text-lg text-text-primary;
-    letter-spacing: 0;
-    line-height: 1.1;
+    @apply font-sans font-semibold text-base text-text-primary;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
   }
   h4 {
-    @apply font-sans font-semibold text-sm text-text-primary uppercase;
-    letter-spacing: 0.05em;
+    @apply font-sans font-medium text-sm text-text-secondary;
+    letter-spacing: 0.01em;
   }
   p, span, div, li {
     @apply text-sm;
   }
   code, pre, .font-mono {
     font-family: var(--font-mono);
+    font-feature-settings: "tnum" 1;
   }
 
-  /* Links: green resting, red on hover (price-up / price-down grammar) */
+  /* Links: refined emerald with smooth transition */
   a {
-    @apply text-accent-green;
+    @apply text-accent-green transition-colors;
     text-decoration: none;
   }
   a:hover {
-    @apply text-accent-red;
+    @apply text-emerald-400;
   }
 
-  /* Scrollbar - terminal-mechanical, hairline */
+  /* Scrollbar - minimal hairline */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--border-weak);
-    border: 1px solid var(--border-weak);
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.22);
   }
 }
 
-/* --- Panel system (premium: hairline borders, surface steps) --- */
+/* --- Panel system (refined surfaces, subtle border highlight) --- */
 @layer components {
   .panel {
-    @apply bg-bg-panel border border-border-weak p-4 text-xs font-mono;
+    @apply bg-bg-panel border border-border-weak rounded-lg p-4 text-xs font-sans shadow-panel transition-all;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 4px 20px -2px rgba(0, 0, 0, 0.4);
   }
   .panel-thick {
-    @apply bg-bg-panel border-2 border-border-weak p-4 text-xs font-mono;
+    @apply bg-bg-panel border border-border-weak/90 rounded-lg p-4 text-xs font-sans shadow-panel transition-all;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 4px 20px -2px rgba(0, 0, 0, 0.4);
   }
   .panel-title {
-    @apply font-sans font-black text-xs uppercase text-text-primary mb-3 pb-2 border-b border-border-weak;
-    letter-spacing: 0.1em;
+    @apply font-sans font-semibold text-xs tracking-wider uppercase text-text-secondary mb-3 pb-2 border-b border-border-weak;
   }
   .panel-body {
-    @apply text-xs font-mono leading-tight text-text-secondary;
+    @apply text-xs leading-relaxed text-text-secondary;
   }
   .panel-header {
-    @apply flex items-center justify-between mb-2 pb-2 border-b border-border-weak;
+    @apply flex items-center justify-between mb-3 pb-2.5 border-b border-border-weak;
   }
   .panel-header-title {
-    @apply font-sans font-black uppercase text-xs tracking-wider text-text-primary;
+    @apply font-sans font-bold text-sm tracking-tight text-text-primary;
   }
   .panel-header-meta {
-    @apply font-mono text-xs text-text-muted uppercase;
+    @apply font-mono text-xs text-text-muted;
   }
 }
 
-/* --- Data table (clean: single 1px rules) --- */
+/* --- Data table (hairline dividers, smooth row hover) --- */
 @layer components {
   .data-table {
-    @apply w-full border border-border-weak text-xs font-mono;
+    @apply w-full border border-border-weak rounded-lg overflow-hidden text-xs font-sans;
   }
   .data-table th {
-    @apply bg-bg-elevated border-b border-border-weak px-3 py-2 text-xs font-sans font-black text-text-primary;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    @apply bg-bg-elevated/70 border-b border-border-weak px-3.5 py-2.5 text-xs font-sans font-semibold text-text-secondary uppercase tracking-wider text-left;
   }
   .data-table td {
-    @apply border-b border-border-weak px-3 py-2 text-xs font-mono text-text-primary;
+    @apply border-b border-border-weak/50 px-3.5 py-2.5 text-xs text-text-primary transition-colors;
   }
   .data-table tbody tr:last-child td {
     @apply border-0;
   }
   .data-table tbody tr:hover {
-    @apply bg-bg-elevated;
-    background: rgba(234, 234, 238, 0.03);
+    background: rgba(255, 255, 255, 0.025);
   }
 }
 
-/* --- Status badges (tinted, subtle) --- */
+/* --- Status badges (subtle pill, soft glow) --- */
 @layer components {
   .badge {
-    @apply inline-block px-2 py-0.5 text-xs font-sans font-black uppercase;
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-sans font-semibold rounded tracking-wide;
     border: 1px solid;
-    border-radius: 0;
   }
   .badge-critical {
-    @apply bg-accent-red/15 text-accent-red;
-    border-color: #ff5555;
+    @apply bg-accent-red/10 text-accent-red border-accent-red/30 shadow-[0_0_12px_-3px_rgba(239,68,68,0.25)];
   }
   .badge-high {
-    @apply bg-accent-red/10 text-accent-red;
-    border-color: #ff8888;
+    @apply bg-amber-500/10 text-amber-400 border-amber-500/30;
   }
   .badge-medium {
-    @apply bg-accent-green/10 text-accent-green;
-    border-color: #4af626;
+    @apply bg-accent-green/10 text-accent-green border-accent-green/30 shadow-[0_0_12px_-3px_rgba(16,185,129,0.25)];
   }
   .badge-low {
-    @apply bg-text-muted/20 text-text-muted;
-    border-color: #525262;
+    @apply bg-text-muted/15 text-text-secondary border-border-weak;
   }
   .badge-safe {
-    @apply bg-text-secondary/20 text-text-secondary;
-    border-color: #8888A0;
+    @apply bg-accent-green/10 text-accent-green border-accent-green/20;
   }
   .badge-neutral {
-    border-color: #2a2a32;
+    @apply bg-bg-elevated text-text-secondary border-border-weak;
   }
 }
 
-/* --- Framing helpers (kept for legacy dashboards, toned down) --- */
+/* --- Framing helpers --- */
 @layer components {
   .frame {
-    border: 1px solid var(--border-weak);
-    position: relative;
+    @apply border border-border-weak rounded-lg relative;
   }
   .frame::before {
     content: attr(data-label);
     position: absolute;
     top: -8px;
-    left: 10px;
-    background: #0a0a0d;
+    left: 12px;
+    background: #090B0E;
     padding: 0 6px;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 0.65rem;
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: #a9a9b3;
+    letter-spacing: 0.05em;
+    color: #9CA3AF;
   }
   .ascii-label {
     display: inline-block;
     font-family: var(--font-mono);
     font-size: 0.65rem;
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.05em;
     padding: 0 4px;
-    color: #a9a9b3;
+    color: #9CA3AF;
   }
 }
 
-/* --- Terminal-style inputs (clean focus) --- */
+/* --- Modern inputs (smooth focus) --- */
 @layer components {
   .terminal-input {
-    @apply font-mono text-xs bg-bg-elevated border border-border-weak text-text-primary;
-    border-radius: 0 !important;
+    @apply font-mono text-xs bg-bg-elevated border border-border-weak rounded-md text-text-primary px-3 py-1.5 transition-all;
   }
   .terminal-input:focus {
-    outline: 1px solid #4af626;
-    outline-offset: -1px;
+    @apply border-accent-green/50 ring-1 ring-accent-green/20 outline-none;
   }
 }
 
-/* --- Button system (premium, tactile) --- */
+/* --- Button system (tactile, sleek) --- */
 @layer components {
   .btn {
-    @apply font-sans font-black uppercase text-xs tracking-wider;
-    border: 1px solid;
-    border-radius: 0;
-    padding: 6px 12px;
-    cursor: pointer;
-    transition: all 0.15s ease;
+    @apply inline-flex items-center justify-center gap-1.5 font-sans font-semibold text-xs rounded-md px-3.5 py-1.5 cursor-pointer transition-all duration-150 active:scale-[0.98];
   }
   .btn-primary {
-    @apply bg-bg-elevated text-text-primary;
-    border-color: var(--border-weak);
-  }
-  .btn-primary:hover {
-    @apply bg-accent-green text-bg-primary;
-    border-color: #4af626;
+    @apply bg-accent-green text-bg-primary hover:bg-accent-green-hover font-bold shadow-glow-green;
   }
   .btn-secondary {
-    @apply bg-transparent text-text-secondary;
-    border-color: var(--border-weak);
-  }
-  .btn-secondary:hover {
-    @apply border-accent-green text-accent-green;
+    @apply bg-bg-elevated text-text-secondary border border-border-weak hover:text-text-primary hover:border-border-warm hover:bg-white/[0.04];
   }
   .btn-sm {
-    padding: 4px 8px;
-    font-size: 0.7rem;
+    @apply px-2.5 py-1 text-[11px] rounded;
   }
   .btn-danger {
-    @apply bg-accent-red/15 text-accent-red;
-    border-color: #e61919;
-  }
-  .btn-danger:hover {
-    @apply bg-accent-red text-bg-primary;
+    @apply bg-accent-red/15 text-accent-red border border-accent-red/30 hover:bg-accent-red hover:text-white shadow-glow-red;
   }
 }
 

@@ -1,7 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
-import { authFetch } from "./api";
+import React, { createContext, useContext, ReactNode } from "react";
 
 interface UserData {
   id: string;
@@ -23,55 +22,16 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [token, setToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    const storedToken = localStorage.getItem("auth_token");
-    if (storedToken) {
-      setToken(storedToken);
-      authFetch("/auth/validate", {
-        headers: { Authorization: `Bearer ${storedToken}` },
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.valid && data.user) {
-            setUser(data.user);
-          } else {
-            localStorage.removeItem("auth_token");
-            setToken(null);
-          }
-        })
-        .catch(() => {
-          localStorage.removeItem("auth_token");
-          setToken(null);
-        })
-        .finally(() => setIsLoading(false));
-    } else {
-      setIsLoading(false);
-    }
-  }, []);
-
-  const login = useCallback((newToken: string, userData: UserData) => {
-    setToken(newToken);
-    setUser(userData);
-    localStorage.setItem("auth_token", newToken);
-  }, []);
-
-  const logout = useCallback(() => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem("auth_token");
-  }, []);
-
+  // Authentication is intentionally disabled in this demo deployment.
+  // All routes operate without an auth token, so this provider exposes a
+  // static, unauthenticated context and never calls /auth/validate.
   const value: AuthContextType = {
-    user,
-    isAuthenticated: !!user,
-    isLoading,
-    token,
-    login,
-    logout,
+    user: null,
+    isAuthenticated: false,
+    isLoading: false,
+    token: null,
+    login: () => void 0,
+    logout: () => void 0,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

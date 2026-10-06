@@ -84,9 +84,9 @@ except Exception:
     print(0)
 " 2>/dev/null || echo "0")
     echo "Existing wallet count: $WALLET_COUNT"
-    if [ "$WALLET_COUNT" -gt 0 ] && [ "${SKIP_SEEDING:-0}" != "1" ]; then
-        echo "Database already has wallet data ($WALLET_COUNT rows). Skipping seed scripts."
-        echo "Set SKIP_SEEDING=0 to force re-seed."
+    if [ "$WALLET_COUNT" -ge 10000 ] && [ "${SKIP_SEEDING:-0}" != "1" ]; then
+        echo "Database already has full 10,000 wallet universe ($WALLET_COUNT rows). Skipping seed scripts."
+        echo "Set SKIP_SEEDING=0 or FORCE_SEED=1 to force re-seed."
         SKIP_SEEDING="1"
     fi
 fi
@@ -101,6 +101,7 @@ if [ "$SKIP_SEEDING" != "1" ] || [ "${FORCE_SEED}" = "1" ]; then
     python seed_system_admin_data.py 2>&1 || echo "SYSTEM ADMIN SEED FAILED"
     python seed_security_data.py 2>&1 || echo "SECURITY DATA SEED FAILED"
     python seed_compliance_data.py 2>&1 || echo "COMPLIANCE DATA SEED FAILED"
+    python seed_10k_universe.py 2>&1 || echo "10K UNIVERSE SEED FAILED"
 else
     echo "Seeding skipped. Set FORCE_SEED=1 to force re-seed."
 fi
@@ -184,29 +185,29 @@ SPID=$!
 echo "Scanner PID=$SPID"
 
 echo "=============================="
-echo "STEP 8: Start demo traffic"
+echo "STEP 7.5: Start chain ingester"
 echo "=============================="
 cd /app/backend
-API_URL=http://127.0.0.1:8000 python /app/scripts/sim_generate_traffic.py 2>&1 &
+python chain_ingestion_worker.py 2>&1 &
+CIPID=$!
+echo "Chain Ingester PID=$CIPID"
+
+echo "=============================="
+echo "STEP 8: Start on-chain traffic injector"
+echo "=============================="
+cd /app/backend
+python /app/scripts/onchain_traffic_injector.py 2>&1 &
 DTPID=$!
-echo "Demo Traffic PID=$DTPID"
+echo "On-Chain Injector PID=$DTPID"
 
-# STEP 9: Start demo threats (if not disabled)
-if [ "${ENABLE_DEMO_THREATS:-0}" = "1" ]; then
-    echo "=============================="
-    echo "STEP 9: Start demo threats"
-    echo "=============================="
-    API_URL=http://127.0.0.1:8000 python /app/scripts/sim_inject_threats.py 2>&1 &
-    DTTHPID=$!
-    echo "Demo Threats PID=$DTTHPID"
-else
-    echo "Demo threats disabled (set ENABLE_DEMO_THREATS=1 to enable)"
-    DTTHPID=""
-fi
-
+# NOTE: Demo threat injection now handled ON-CHAIN by onchain_traffic_injector.py
+# (started above). Legacy sim_inject_threats.py removed — it called the deleted
+# /auth/register + /auth/login flow and used a payload shape incompatible with the
+# current /protected-transfer schema (requires from_wallet_id + to_wallet_id).
+# Same threat categories (smurf/phishing/wash/mixer) are injected as real EVM txs.
 echo "=============================="
-echo "ALL STARTED: backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID demo-traffic=$DTPID demo-threats=$DTTHPID"
+echo "ALL STARTED: backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID ingester=$CIPID onchain-traffic=$DTPID"
 echo "=============================="
 
-trap "kill $BPID $FPID $EPID $SPID $DTPID $DTTHPID 2>/dev/null; exit 0" SIGTERM SIGINT
+trap "kill $BPID $FPID $EPID $SPID $CIPID $DTPID 2>/dev/null; exit 0" SIGTERM SIGINT
 wait

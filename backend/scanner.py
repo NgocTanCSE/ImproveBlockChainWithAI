@@ -109,16 +109,17 @@ def get_random_target_wallet(session: Session) -> str:
     Returns:
         Wallet address string
     """
-    # Prefer known wallets in DB (real data), then blacklist.
-    wallets = session.query(Wallet).all()
-    if wallets:
-        selected = random.choice(wallets)
-        return selected.address
+    # Prefer wallets with recent activity or sample efficiently without loading entire 10k universe
+    total_wallets = session.query(Wallet).count()
+    if total_wallets > 0:
+        offset_idx = random.randint(0, max(0, total_wallets - 1))
+        target_wallet = session.query(Wallet.address).offset(offset_idx).limit(1).scalar()
+        if target_wallet:
+            return target_wallet
 
-    blacklist_wallets = session.query(Blacklist).all()
-    if blacklist_wallets:
-        selected = random.choice(blacklist_wallets)
-        return selected.address
+    blacklist_address = session.query(Blacklist.address).limit(1).scalar()
+    if blacklist_address:
+        return blacklist_address
 
     # Nothing to scan yet
     return ""

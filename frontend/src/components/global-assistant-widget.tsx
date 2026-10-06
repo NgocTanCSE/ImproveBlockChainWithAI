@@ -18,8 +18,6 @@ function isDashboardRoleKey(value: string | null): value is DashboardRoleKey {
 }
 
 function resolveScope(pathname: string): AssistantScope {
-  if (pathname.startsWith("/reporting/tracking")) return "tracking";
-  if (pathname.startsWith("/reporting/history")) return "case";
   if (pathname.startsWith("/reporting/dashboard")) return "dashboard";
   if (pathname.startsWith("/user/exchange") || pathname.startsWith("/user/history")) return "wallet";
   return "dashboard";

@@ -5,11 +5,11 @@ No remote deployment. The three consoles are direct-URL, no-auth, no nav switche
 
 | URL | Console |
 | --- | --- |
-| `/trade` | Trader terminal — wallet sidebar, AI risk bar, price line, transfer form. |
+| `/reporting/dashboard` | Live Operations Dashboard — stats, flow, alerts, blocked transfers, wallet tracker. |
+| `/mock-app/test-env` | Test User App — interactive mock testing, test transfer /send, live AI verdict. |
 | `/stress` | Operator console — start/stop, metric cards, 2 charts, live log (poll 1.5s). |
-| `/dashboard-platform` | Admin platform — role selector, stats, risk pie, alerts, blocked, system controls. |
 
-Open `/` redirects to `/trade`.
+Open `/` redirects to `/reporting/dashboard`.
 
 ## Design
 

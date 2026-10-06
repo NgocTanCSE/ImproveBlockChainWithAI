@@ -9,7 +9,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func
+from sqlalchemy import func, case
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -129,7 +129,11 @@ def list_node_endpoints(
     if only_active:
         query = query.filter(NodeEndpoint.is_active.is_(True))
 
-    records = query.order_by(NodeEndpoint.priority.asc(), NodeEndpoint.created_at.asc()).all()
+    records = query.order_by(
+        case((NodeEndpoint.provider_name == "anvil_local", 0), else_=1),
+        NodeEndpoint.priority.asc(),
+        NodeEndpoint.created_at.desc()
+    ).all()
 
     response = {
         "count": len(records),
@@ -304,7 +308,12 @@ def get_pipeline_metrics_summary(chain: Optional[str] = Query(default=None), db:
     avg_tps = base_query.with_entities(func.avg(PipelineMetric.throughput_tps)).scalar()
     avg_ingest = base_query.with_entities(func.avg(PipelineMetric.ingestion_latency_ms)).scalar()
     avg_decode = base_query.with_entities(func.avg(PipelineMetric.decode_latency_ms)).scalar()
-    last_block = base_query.with_entities(func.max(PipelineMetric.block_number)).scalar()
+    latest_metric = (
+        base_query.filter(PipelineMetric.block_number.isnot(None))
+        .order_by(PipelineMetric.id.desc())
+        .first()
+    )
+    last_block = latest_metric.block_number if latest_metric else None
     total_points = base_query.count()
 
     response = {

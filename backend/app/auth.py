@@ -41,9 +41,7 @@ class UpdateProfilePreferencesRequest(BaseModel):
 
 # Configuration — lazy JWT secret: checked at first use, not at import time
 def _get_jwt_secret() -> str:
-    secret = os.getenv("JWT_SECRET_KEY", "")
-    if not secret:
-        raise RuntimeError("JWT_SECRET_KEY environment variable is not set. Authentication cannot function without a secret key.")
+    secret = os.getenv("JWT_SECRET_KEY", "dev-only-change-me")
     return secret
 
 ALGORITHM = "HS256"
@@ -642,28 +640,59 @@ def get_current_user(
     return user
 
 
+def _default_user() -> User:
+    """Synthetic admin user returned when no bearer token is supplied.
+
+    Used in no-auth/demo mode so protected routes keep working without a
+    database lookup (e.g. when the DB session is unavailable). The role is
+    hardcoded to ``admin`` so admin-or-analyst guards pass.
+    """
+    return User(
+        id=uuid.uuid4(),
+        username="system",
+        email="system@localhost",
+        password_hash="",
+        role="admin",
+        organization_id=None,
+        is_active=True,
+    )
+
+
+def _system_user(db: Session) -> User:
+    """Real admin user from the DB for no-auth mode.
+
+    Returns the seeded admin user so rows created by protected routes
+    (e.g. ``UserProfile(user_id=current_user.id)``) keep their foreign keys
+    satisfied. Falls back to :func:`_default_user` when no admin row exists.
+    """
+    try:
+        user = db.query(User).filter(User.role == "admin").first()
+        if user is not None:
+            return user
+    except Exception:
+        pass
+    return _default_user()
+
+
 def require_auth(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db)
 ) -> User:
-    """Require authentication - raises 401 if not authenticated."""
-    _ensure_auth_enabled()
+    """Return the authenticated user, or the system admin user when no bearer
+    token is supplied.
+
+    In this no-auth deployment protected routes never raise 401 -
+    authentication is intentionally disabled (per project choice).
+    """
     if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    user = get_current_user(token, db)
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    return user
+        return _system_user(db)
+    try:
+        user = get_current_user(token, db)
+        if user is not None:
+            return user
+    except Exception:
+        pass
+    return _system_user(db)
 
 
 def optional_auth(
@@ -702,323 +731,6 @@ def admin_or_analyst(
     return current_user
 
 
-# ==========================================
-# AUTH ENDPOINTS
-# ==========================================
-
-@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-@router.post("/_legacy_/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def register_user(user_data: UserCreate, request: Request, db: Session = Depends(get_db)):
-    """
-    Register a new user account.
-
-    Rate limited to prevent spam account creation:
-    - Max 3 registrations per IP per hour
-    - Minimum 30 seconds between registrations
-
-    Args:
-        user_data: Username, email, password, and optional wallet address
-        request: FastAPI request for IP extraction
-
-    Returns:
-        Created user data (without password)
-    """
-
-    # Get client IP for rate limiting
-    client_ip = request.client.host if request.client else "unknown"
-    forwarded_for = request.headers.get("X-Forwarded-For")
-    if forwarded_for:
-        client_ip = forwarded_for.split(",")[0].strip()
-
-    # Check rate limit
-    allowed, error_msg, retry_after = registration_limiter.check_rate_limit(client_ip)
-    if not allowed:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=error_msg,
-            headers={"Retry-After": str(retry_after)} if retry_after else None
-        )
-
-    # Check for spam account patterns
-    spam_score, spam_reasons = SpamAccountDetector.analyze_registration(
-        username=user_data.username,
-        email=user_data.email,
-        wallet_address=user_data.wallet_address
-    )
-
-    if spam_score >= SPAM_SCORE_THRESHOLD:
-        logger.warning(
-            f"Blocked spam registration from {client_ip}: "
-            f"username={user_data.username}, score={spam_score}, reasons={spam_reasons}"
-        )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Registration blocked: {'; '.join(spam_reasons)}"
-        )
-
-    # Check if username exists
-    existing_user = db.query(User).filter(User.username == user_data.username).first()
-    if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username already registered"
-        )
-
-    # Check if email exists
-    existing_email = db.query(User).filter(User.email == user_data.email).first()
-    if existing_email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered"
-        )
-
-    # Handle organization
-    org_id = user_data.organization_id
-    if not org_id and user_data.organization_name:
-        # Create new organization if name provided
-        from app.models.models import Organization
-        org_slug = re.sub(r"[^a-z0-9]+", "-", user_data.organization_name.lower()).strip("-") or "organization"
-        existing_org = db.query(Organization).filter(Organization.slug == org_slug).first()
-        if existing_org:
-            org_id = str(existing_org.id)
-        else:
-            new_org = Organization(
-                name=user_data.organization_name,
-                slug=org_slug,
-                is_active=True
-            )
-            db.add(new_org)
-            db.flush()
-            org_id = str(new_org.id)
-
-    # If wallet not provided, auto-provision a unique wallet address.
-    wallet_address = user_data.wallet_address.lower() if user_data.wallet_address else _generate_unique_wallet_address(db)
-
-    # Check if wallet address exists on another user account.
-    existing_wallet = db.query(User).filter(User.wallet_address == wallet_address).first()
-    if existing_wallet:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Wallet address already linked to another account"
-        )
-
-    # Ensure a wallet profile row exists for this address (new or existing).
-    wallet_profile = db.query(Wallet).filter(Wallet.address == wallet_address).first()
-    if not wallet_profile:
-        wallet_profile = Wallet(
-            id=uuid.uuid4(),
-            address=wallet_address,
-            label=f"{user_data.username} wallet",
-            entity_type="User",
-            account_status="active",
-            risk_score=0.0,
-            risk_category=None,
-            total_transactions=0,
-            total_value_sent=0,
-            total_value_received=0,
-            first_seen_at=datetime.now(timezone.utc),
-            last_activity_at=datetime.now(timezone.utc),
-            notes="Auto-created during user registration",
-        )
-        db.add(wallet_profile)
-
-    # Create new user
-    new_user = User(
-        id=uuid.uuid4(),
-        username=user_data.username,
-        email=user_data.email,
-        password_hash=get_password_hash(user_data.password),
-        wallet_address=wallet_address,
-        role="user",
-        organization_id=uuid.UUID(org_id) if org_id else None,
-        is_active=True,
-        warning_count=0
-    )
-
-    db.add(new_user)
-    db.flush()  # Get new_user.id before commit
-
-    # Auto-create UserProfile with default preferences
-    from app.models.models import UserProfile as UserProfileModel
-    user_profile = UserProfileModel(
-        user_id=new_user.id,
-        full_name=user_data.username,
-        phone=None,
-        address=None,
-        preferences={"email": True, "push": False, "sms": False}
-    )
-    db.add(user_profile)
-
-    db.commit()
-    db.refresh(new_user)
-
-    # Auto-link this account to existing wallet-centric records.
-    _link_registered_user_wallet(db, new_user)
-    db.commit()
-    db.refresh(new_user)
-
-    # Record successful registration for rate limiting
-    registration_limiter.record_registration(client_ip)
-
-    return UserResponse(
-        id=str(new_user.id),
-        username=new_user.username,
-        email=new_user.email,
-        role=new_user.role,
-        wallet_address=new_user.wallet_address,
-        warning_count=new_user.warning_count,
-        is_active=new_user.is_active,
-        created_at=new_user.created_at
-    )
-
-
-@router.post("/login", response_model=Token)
-def login_user(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    """
-    Authenticate user and return JWT token.
-
-    Accepts username or email in the username field.
-
-    Args:
-        form_data: OAuth2 form with username and password
-
-    Returns:
-        JWT access token
-    """
-
-    normalized_username = (form_data.username or "").strip().lower()
-    if not normalized_username or not form_data.password:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username/email and password are required"
-        )
-
-    _check_login_lockout(normalized_username)
-
-    try:
-        user = _fetch_login_user(db, normalized_username)
-
-        if not user or not verify_password(form_data.password, str(user.get("password_hash") or "")):
-            _record_login_attempt(normalized_username, False)
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Incorrect username or password",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        _record_login_attempt(normalized_username, True)
-
-        if not bool(user.get("is_active", True)):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User account is disabled. Contact admin for assistance."
-            )
-
-        # Update last login
-        try:
-            db.execute(
-                text("UPDATE users SET last_login_at = :ts WHERE id = :user_id"),
-                {"ts": datetime.now(timezone.utc), "user_id": str(user.get("id"))},
-            )
-            db.commit()
-        except Exception:
-            # Don't block login if legacy schema does not have last_login_at.
-            db.rollback()
-
-        # Create access token
-        access_token = create_access_token(
-            data={
-                "sub": str(user.get("id")),
-                "username": str(user.get("username") or normalized_username),
-                "role": str(user.get("role") or "user"),
-                "org_id": str(user.get("organization_id")) if user.get("organization_id") else None,
-            }
-        )
-
-        return Token(
-            access_token=access_token,
-            token_type="bearer",
-            expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60
-        )
-    except HTTPException:
-        raise
-    except SQLAlchemyError as exc:
-        db.rollback()
-        logger.exception("Database error during login for username=%s", normalized_username)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database is temporarily unavailable. Please try again in a moment."
-        ) from exc
-    except Exception as exc:
-        db.rollback()
-        logger.exception("Unexpected error during login for username=%s", form_data.username)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Login failed due to an internal error: {exc.__class__.__name__}"
-        ) from exc
-
-
-@router.get("/me", response_model=UserResponse)
-def get_current_user_info(current_user: User = Depends(require_auth)):
-    """
-    Get current authenticated user's information.
-
-    Returns:
-        Current user data (without password)
-    """
-
-    return UserResponse(
-        id=str(current_user.id),
-        username=current_user.username,
-        email=current_user.email,
-        role=current_user.role,
-        wallet_address=current_user.wallet_address,
-        warning_count=current_user.warning_count,
-        is_active=current_user.is_active,
-        created_at=current_user.created_at
-    )
-
-
-@router.post("/logout")
-def logout_user():
-    """
-    Logout user (client-side token removal).
-
-    JWT tokens are stateless, so logout is handled client-side
-    by removing the token from storage.
-
-    Returns:
-        Success message
-    """
-    return {"message": "Successfully logged out"}
-
-
-@router.post("/refresh")
-def refresh_token(current_user: User = Depends(require_auth)):
-    """
-    Refresh JWT access token.
-
-    Returns:
-        New JWT token
-    """
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    new_token = create_access_token(
-        data={
-            "sub": str(current_user.id),
-            "username": current_user.username,
-            "role": current_user.role,
-            "org_id": str(current_user.organization_id) if current_user.organization_id else None,
-        },
-        expires_delta=access_token_expires
-    )
-    return {
-        "access_token": new_token,
-        "token_type": "bearer",
-        "expires_in": int(access_token_expires.total_seconds())
-    }
-
-
-# ==========================================
 # CSRF PROTECTION
 # ==========================================
 
@@ -1069,30 +781,6 @@ def require_csrf(request: Request) -> None:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="CSRF token missing or invalid",
             )
-
-
-@router.get("/csrf-token", tags=["Authentication"])
-def get_csrf_token(current_user: User = Depends(require_auth)):
-    """Get a CSRF token for state-changing requests."""
-    token = generate_csrf_token(str(current_user.id))
-    return {"csrf_token": token, "expires_in": CSRF_TOKEN_EXPIRE_SECONDS}
-
-
-@router.post("/validate")
-def validate_token(current_user: User = Depends(require_auth)):
-    """
-    Validate the current JWT token.
-
-    Returns:
-        Token validity information
-    """
-    return {
-        "valid": True,
-        "user_id": str(current_user.id),
-        "username": current_user.username,
-        "role": current_user.role,
-        "org_id": str(current_user.organization_id) if current_user.organization_id else None
-    }
 
 
 @router.get("/profile/full", tags=["Profile"])

@@ -268,12 +268,37 @@ export const SIDEBAR_GROUPS: Array<{ title: string; start: number; end: number }
 
 export const ROLE_ICONS = [Gauge, ChartColumn, Brain, Shield, FileCheck2, Wallet];
 
-/* Brutalist color palette for charts — flat, desaturated */
+/* Semantic color palettes for security, cases, and metrics */
+export const SEVERITY_COLORS: Record<string, string> = {
+  CRITICAL: "#EF4444", // Neon Red / Rose
+  HIGH: "#F97316",     // Vibrant Orange
+  MEDIUM: "#F59E0B",   // Warning Amber
+  LOW: "#06B6D4",      // Cyan / Electric Blue
+  INFO: "#64748B",     // Slate
+};
+
+export const STATUS_COLORS: Record<string, string> = {
+  PENDING: "#F59E0B",  // Warning Amber
+  VERIFIED: "#10B981", // Success Emerald
+  FRAUD: "#EF4444",    // Danger Rose
+  IGNORED: "#64748B",  // Muted Slate
+  UNDER_REVIEW: "#8B5CF6", // Purple
+};
+
+export const CHART_THEME = {
+  grid: "rgba(255, 255, 255, 0.08)",
+  axis: "#71717A",
+  tooltipBg: "#12131A",
+  tooltipBorder: "rgba(255, 255, 255, 0.12)",
+  text: "#E4E4E7",
+};
+
+/* Modern fintech / cybersecurity palette for charts */
 export const ROLE_COLORS: Record<RoleKey, string[]> = {
-  system_admin: ["#1A1A1A", "#3A3A3A", "#525262"],
-  ai_data_engineer: ["#2A2A2A", "#4A4A4A", "#525262"],
-  security_analyst: ["#3A3A3A", "#5A5A5A", "#8888A0"],
-  compliance_risk_manager: ["#2A2A2A", "#4A4A4A", "#8888A0"],
+  system_admin: ["#06B6D4", "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B", "#64748B", "#EC4899", "#14B8A6"],
+  ai_data_engineer: ["#8B5CF6", "#A855F7", "#EC4899", "#3B82F6", "#06B6D4", "#10B981", "#F59E0B", "#6366F1"],
+  security_analyst: ["#EF4444", "#F97316", "#F59E0B", "#06B6D4", "#10B981", "#64748B", "#8B5CF6", "#EC4899"],
+  compliance_risk_manager: ["#10B981", "#06B6D4", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#64748B"],
 };
 
 export const QUICK_ROUTES = [
@@ -356,7 +381,7 @@ export function percentage(value: number, total: number): number {
   return (value / total) * 100;
 }
 
-/* --- BRUTALIST COMPONENT REPLACEMENTS --- */
+/* --- PRECISION STEALTH FINTECH COMPONENT SYSTEM --- */
 
 export function SeverityPill({ severity }: { severity: string }) {
   const cls = severity === "CRITICAL" ? "badge-critical"
@@ -367,15 +392,34 @@ export function SeverityPill({ severity }: { severity: string }) {
   return <span className={`badge ${cls}`}>{severity}</span>;
 }
 
-export function CardShell({ title, subtitle, children, icon: Icon }: { title: string; subtitle: string; children: React.ReactNode; icon?: React.ComponentType<{ className?: string }> }) {
+export function CardShell({
+  title,
+  subtitle,
+  children,
+  icon: Icon,
+  action,
+}: {
+  title: string;
+  subtitle: string;
+  children: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+  action?: React.ReactNode;
+}) {
   return (
-    <section className="panel-thick" data-label={`[ ${title.toUpperCase()} ]`}>
-      <div className="panel-header">
-        <div>
-          <h3 className="panel-header-title">{title}</h3>
-          <p className="text-xs text-text-muted mt-1">{subtitle}</p>
+    <section className="bg-bg-panel border border-border-weak rounded-xl p-4 md:p-5 shadow-panel transition-all duration-200">
+      <div className="flex items-center justify-between gap-4 mb-4 pb-3 border-b border-border-weak">
+        <div className="flex items-center gap-2.5">
+          {Icon ? (
+            <div className="p-1.5 rounded-md bg-white/[0.04] text-text-secondary border border-border-weak">
+              <Icon className="h-4 w-4" />
+            </div>
+          ) : null}
+          <div>
+            <h3 className="font-bold text-sm text-text-primary tracking-tight">{title}</h3>
+            {subtitle && <p className="text-xs text-text-muted mt-0.5">{subtitle}</p>}
+          </div>
         </div>
-        {Icon ? <Icon className="h-5 w-5 text-text-muted" /> : null}
+        {action && <div>{action}</div>}
       </div>
       {children}
     </section>
@@ -383,33 +427,42 @@ export function CardShell({ title, subtitle, children, icon: Icon }: { title: st
 }
 
 export function MetricCard({ label, value, hint, accentClass }: { label: string; value: string; hint: string; accentClass: string }) {
-  /* Map legacy accent classes to brutalist risk color */
-  const riskColor = accentClass.includes("amber") || accentClass.includes("red") || accentClass.includes("slate-200")
+  const isCritical = accentClass.includes("amber") || accentClass.includes("red") || accentClass.includes("critical");
+  const isPositive = accentClass.includes("teal") || accentClass.includes("green") || accentClass.includes("medium");
+  const valueColor = isCritical
     ? "text-accent-red"
-    : accentClass.includes("teal") || accentClass.includes("green")
-    ? "text-risk-medium"
+    : isPositive
+    ? "text-accent-green"
     : "text-text-primary";
+
   return (
-    <div className="panel p-3">
-      <p className="text-[0.65rem] uppercase tracking-wider text-text-muted">{label}</p>
-      <p className={`mt-1 text-xl font-black ${riskColor} md:text-2xl`}>{value}</p>
-      <p className="mt-1 text-xs text-text-muted">{hint}</p>
+    <div className="bg-bg-panel border border-border-weak rounded-xl p-4 shadow-panel transition-all hover:border-border-warm/60 group">
+      <p className="text-[11px] font-medium text-text-muted tracking-wide">{label}</p>
+      <p className={`mt-2 text-2xl font-bold font-mono tracking-tight ${valueColor} group-hover:scale-[1.01] transition-transform`}>{value}</p>
+      <p className="mt-1.5 text-xs text-text-secondary/80">{hint}</p>
     </div>
   );
 }
 
 export function MetricBlock({ label, value, helper, tone }: { label: string; value: string; helper: string; tone: keyof typeof TONAL_STYLES }) {
   return (
-    <div className="panel p-3">
-      <p className="text-[0.65rem] uppercase tracking-wider text-text-muted">{label}</p>
-      <p className="mt-1 text-xl font-black text-text-primary md:text-2xl">{value}</p>
-      <p className="mt-1 text-xs text-text-muted">{helper}</p>
+    <div className="bg-bg-panel border border-border-weak rounded-xl p-4 shadow-panel transition-all hover:border-border-warm/60">
+      <p className="text-[11px] font-medium text-text-muted tracking-wide">{label}</p>
+      <p className="mt-2 text-2xl font-bold font-mono text-text-primary tracking-tight">{value}</p>
+      <p className="mt-1.5 text-xs text-text-secondary/80">{helper}</p>
     </div>
   );
 }
 
 export function EmptyState({ message }: { message: string }) {
-  return <div className="panel-thick py-8 text-center text-xs text-text-muted" data-label="[ EMPTY ]">{message}</div>;
+  return (
+    <div className="bg-bg-panel/40 border border-border-weak/80 rounded-xl py-10 px-4 text-center">
+      <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.04] text-text-muted mb-2.5 border border-border-weak">
+        <Search className="h-4 w-4" />
+      </div>
+      <p className="text-xs text-text-secondary max-w-sm mx-auto">{message}</p>
+    </div>
+  );
 }
 
 export function TablePager({
@@ -435,27 +488,44 @@ export function TablePager({
   const end = Math.min(itemCount, page * pageSize);
 
   return (
-    <div className="panel flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
-      <span className="text-text-muted">Showing {start}-{end} of {itemCount}</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-bg-panel/60 border border-border-weak rounded-lg text-xs">
+      <span className="text-text-muted">
+        Showing <span className="font-mono text-text-secondary font-medium">{start}-{end}</span> of <span className="font-mono text-text-secondary font-medium">{itemCount}</span>
+      </span>
       <div className="flex items-center gap-2">
         {pageSizeOptions && onPageSizeChange ? (
           <select
             value={pageSize}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="terminal-input w-auto"
+            aria-label="Items per page"
+            className="terminal-input w-auto py-1 px-2 text-xs"
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>{size}/page</option>
             ))}
           </select>
         ) : null}
-        <button type="button" onClick={onPrev} disabled={page <= 1} className="btn btn-sm btn-secondary disabled:opacity-50">
-          PREV
-        </button>
-        <span className="text-text-muted">PAGE {page}/{totalPages}</span>
-        <button type="button" onClick={onNext} disabled={page >= totalPages} className="btn btn-sm btn-secondary disabled:opacity-50">
-          NEXT
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onPrev}
+            disabled={page <= 1}
+            className="px-2.5 py-1 rounded bg-bg-elevated border border-border-weak text-text-secondary hover:text-text-primary disabled:opacity-30 disabled:pointer-events-none transition-colors"
+          >
+            Prev
+          </button>
+          <span className="px-2 text-xs font-mono text-text-muted">
+            {page} / {Math.max(1, totalPages)}
+          </span>
+          <button
+            type="button"
+            onClick={onNext}
+            disabled={page >= totalPages}
+            className="px-2.5 py-1 rounded bg-bg-elevated border border-border-weak text-text-secondary hover:text-text-primary disabled:opacity-30 disabled:pointer-events-none transition-colors"
+          >
+            Next
+          </button>
+        </div>
       </div>
     </div>
   );

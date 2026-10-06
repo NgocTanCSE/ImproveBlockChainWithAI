@@ -650,6 +650,7 @@ app.include_router(auth_router)
 # Mount case-management router
 from app.case_management import router as case_router
 app.include_router(case_router)
+app.include_router(case_router, prefix="/api")
 
 # Mount Phase 2 operations router
 from app.phase2_ops import router as phase2_ops_router

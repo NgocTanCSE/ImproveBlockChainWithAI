@@ -5,33 +5,33 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-none text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-bg-primary text-bg-primary hover:bg-bg-primary ",
+          "bg-accent-green text-bg-primary hover:bg-accent-green-hover font-bold shadow-glow-green",
         destructive:
-          "bg-bg-elevated text-text-primary hover:bg-bg-elevated ",
+          "bg-accent-red text-white hover:bg-accent-red-dark shadow-glow-red",
         outline:
-          "border border-border-weak bg-transparent hover:bg-bg-elevated hover:border-border-weak hover:text-text-primary",
+          "border border-border-weak bg-transparent hover:bg-white/[0.04] hover:border-border-warm text-text-primary",
         secondary:
-          "bg-bg-elevated text-text-primary hover:bg-bg-elevated border border-border-weak",
+          "bg-bg-elevated text-text-primary hover:bg-white/[0.06] border border-border-weak",
         ghost:
-          "hover:bg-bg-elevated hover:text-text-primary",
-        link: "text-text-primary underline-offset-4 hover:underline",
+          "hover:bg-white/[0.04] hover:text-text-primary text-text-secondary",
+        link: "text-accent-green underline-offset-4 hover:underline",
         neon:
-          "bg-transparent border-2 border-border-warm text-text-primary   transition-none",
+          "bg-white/[0.04] border border-border-warm text-text-primary hover:bg-white/[0.08]",
         "neon-red":
-          "bg-transparent border-2 border-border-weak text-text-muted   transition-none",
+          "bg-accent-red/10 border border-accent-red/30 text-accent-red hover:bg-accent-red/20 shadow-glow-red",
         "neon-green":
-          "bg-transparent border-2 border-border-warm text-text-primary   transition-none",
+          "bg-accent-green/10 border border-accent-green/30 text-accent-green hover:bg-accent-green/20 shadow-glow-green",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-none px-3",
-        lg: "h-11 rounded-none px-8",
-        icon: "h-10 w-10",
+        default: "h-9 px-4 py-2",
+        sm: "h-8 rounded px-3 text-xs",
+        lg: "h-10 rounded-lg px-6",
+        icon: "h-9 w-9",
       },
     },
     defaultVariants: {

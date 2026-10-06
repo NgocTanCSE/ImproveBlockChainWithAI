@@ -21,20 +21,67 @@ router = APIRouter(prefix="", tags=["AI Service"])
 
 @router.get("/diagnostics/chain/{wallet_address}")
 def diagnose_wallet_data(wallet_address: str, chain: str = Query("ethereum"), database_session: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
-    """Check wallet data availability in DB (Alchemy removed)."""
+    """Check wallet on-chain data directly from blockchain node (Anvil / RPC) and database."""
+    import os
+    import requests
     normalized = wallet_address.lower().strip()
+    rpc_url = os.getenv("BLOCKCHAIN_RPC_URL", "http://blockchain-node:8545")
+
+    onchain_balance_eth = 0.0
+    onchain_nonce = 0
+    is_contract = False
+    latest_block = 0
+    node_connected = False
+
+    for url in [rpc_url, "http://127.0.0.1:8545"]:
+        try:
+            bn_resp = requests.post(url, json={"jsonrpc": "2.0", "method": "eth_blockNumber", "params": [], "id": 1}, timeout=2)
+            if bn_resp.status_code == 200 and "result" in bn_resp.json():
+                latest_block = int(bn_resp.json()["result"], 16)
+                node_connected = True
+
+                bal_resp = requests.post(url, json={"jsonrpc": "2.0", "method": "eth_getBalance", "params": [normalized, "latest"], "id": 2}, timeout=2)
+                if bal_resp.status_code == 200 and "result" in bal_resp.json():
+                    onchain_balance_eth = int(bal_resp.json()["result"], 16) / 1e18
+
+                nonce_resp = requests.post(url, json={"jsonrpc": "2.0", "method": "eth_getTransactionCount", "params": [normalized, "latest"], "id": 3}, timeout=2)
+                if nonce_resp.status_code == 200 and "result" in nonce_resp.json():
+                    onchain_nonce = int(nonce_resp.json()["result"], 16)
+
+                code_resp = requests.post(url, json={"jsonrpc": "2.0", "method": "eth_getCode", "params": [normalized, "latest"], "id": 4}, timeout=2)
+                if code_resp.status_code == 200 and "result" in code_resp.json():
+                    code = code_resp.json()["result"]
+                    is_contract = code != "0x" and code != ""
+                break
+        except Exception:
+            pass
+
     tx_count = database_session.query(func.count(Transaction.id)).filter(
         (Transaction.from_address == normalized) |
         (Transaction.to_address == normalized)
     ).scalar() or 0
     wr = database_session.query(Wallet).filter(Wallet.address == normalized).first()
+
     return {
         "wallet_address": normalized,
-        "data_source": "database",
-        "transaction_count": tx_count,
-        "wallet_found": wr is not None,
-        "risk_score": float(wr.risk_score) if wr and wr.risk_score else 0.0,
-        "note": "All blockchain data is sourced from the local database (Alchemy integration removed)",
+        "data_source": "live_blockchain_node" if node_connected else "database",
+        "node_rpc_connected": node_connected,
+        "onchain": {
+            "balance_eth": onchain_balance_eth,
+            "nonce_tx_count": onchain_nonce,
+            "account_type": "Smart Contract" if is_contract else "EOA (Externally Owned Account)",
+            "latest_block_height": latest_block,
+            "chain": chain,
+        },
+        "database": {
+            "wallet_found": wr is not None,
+            "label": wr.label if wr else "Unknown",
+            "entity_type": wr.entity_type if wr else "Unknown",
+            "risk_score": float(wr.risk_score) if wr and wr.risk_score else 0.0,
+            "account_status": wr.account_status if wr else "unknown",
+            "indexed_transactions": tx_count,
+        },
+        "note": "Live on-chain telemetry queried directly via Anvil EVM node RPC (port 8545)." if node_connected else "Blockchain node unreachable, displaying cached database view.",
     }
 
 @router.get("/analyze/{wallet_address}")

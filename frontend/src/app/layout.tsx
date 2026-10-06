@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import "./styles/exchange.css";
+import "@/styles/exchange.css";
 import { Providers } from "@/app/providers";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="font-mono antialiased">
+      <body className="font-sans antialiased bg-bg-primary text-text-primary selection:bg-accent-green/20 selection:text-accent-green">
         <Providers>{children}</Providers>
       </body>
     </html>

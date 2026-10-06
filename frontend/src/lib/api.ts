@@ -50,19 +50,11 @@ async function fetchWithRetry(
 }
 
 /**
- * Wrapper around fetch that automatically includes the auth token.
- * Required because Next.js rewrites proxy directly to the gateway
- * (bypassing the API route handler that would extract cookies).
+ * Thin wrapper around fetchWithRetry. Authentication is disabled in this demo
+ * deployment, so no auth token/cookie is attached.
  */
 export function authFetch(url: string, options?: RequestInit & { timeout?: number; retry?: number }): Promise<Response> {
-  const headers = new Headers(options?.headers);
-  if (typeof window !== "undefined" && !headers.has("Authorization")) {
-    const token = localStorage.getItem("auth_token");
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
-    }
-  }
-  return fetchWithRetry(url, { ...options, headers });
+  return fetchWithRetry(url, options);
 }
 
 export interface DashboardStats {
@@ -823,6 +815,14 @@ export async function fetchAccounts(limit = 20): Promise<Account[]> {
   if (!res.ok) return [];
   const data = await res.json();
   return Array.isArray(data) ? data : data.accounts || [];
+}
+
+/** Monitored high-risk wallets fetched from DB (mixers, phishing, darknet miners). */
+export async function fetchRiskyAccounts(limit = 25, minRisk = 60): Promise<Account[]> {
+  const res = await authFetch(`${API_BASE}/accounts/risky?limit=${limit}&min_risk=${minRisk}`);
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
 }
 
 /** Real transfer — hits BE /send (persist + AI risk + DB ledger). No-auth mode. */

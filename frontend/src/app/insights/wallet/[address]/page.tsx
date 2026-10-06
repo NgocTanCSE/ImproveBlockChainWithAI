@@ -368,7 +368,7 @@ function WalletInsightContent() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                        <Database className="h-5 w-5 text-text-secondary" />
-                       <h3 className="text-lg font-bold text-text-primary">External RPC Provider (Alchemy)</h3>
+                       <h3 className="text-lg font-bold text-text-primary">Live Blockchain Node RPC (Anvil / EVM)</h3>
                     </div>
                     <Badge variant="outline" className="border-border-weak text-text-secondary bg-bg-elevated">LIVE NODE ACCESS</Badge>
                   </div>
@@ -382,8 +382,8 @@ function WalletInsightContent() {
               ) : (
                 <div className="flex flex-col items-center justify-center py-20 gap-6 border-2 border-dashed border-border-weak rounded-none">
                    <Database className="h-12 w-12 text-text-muted" />
-                   <p className="text-text-primary text-center max-w-sm italic">Click the tab again to force-pull raw diagnostic data from the Alchemy production node for this address.</p>
-                   <Button onClick={() => void fetchAlchemyData()} className="bg-bg-elevated border border-border-weak text-text-secondary hover:bg-bg-elevated">Pull Fresh Chain Data</Button>
+                   <p className="text-text-primary text-center max-w-sm italic">Click the button below to query live on-chain balance, nonce, and telemetry directly from the Anvil node RPC.</p>
+                   <Button onClick={() => void fetchAlchemyData()} className="bg-bg-elevated border border-border-weak text-text-secondary hover:bg-bg-elevated">Query Live Node RPC</Button>
                 </div>
               )}
             </Card>
