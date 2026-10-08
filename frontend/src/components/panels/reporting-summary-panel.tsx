@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Loader2, ShieldCheck, BarChart3 } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -72,7 +71,6 @@ export default function ReportingSummaryPanel({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-emerald-400" />
           <span className="text-sm font-semibold text-text-primary">30-Day Governance & Compliance Posture</span>
         </div>
         <Button 
@@ -82,7 +80,7 @@ export default function ReportingSummaryPanel({
           disabled={isExporting}
           className="border-border-weak bg-bg-elevated hover:bg-bg-elevated text-xs"
         >
-          {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+          {isExporting ? "Exporting... " : ""}
           Export Compliance Report (CSV)
         </Button>
       </div>
@@ -94,7 +92,6 @@ export default function ReportingSummaryPanel({
           <div className="rounded-lg border border-border-weak bg-bg-panel/90 p-4 shadow-sm">
             <div className="flex items-center justify-between pb-2 border-b border-border-weak mb-3">
               <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-emerald-400" />
                 <h4 className="text-sm font-semibold text-text-primary">Operational Pillars Volume</h4>
               </div>
               <span className="text-xs text-text-muted">Multi-metric snapshot</span>

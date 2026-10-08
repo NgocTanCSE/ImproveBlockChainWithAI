@@ -1,13 +1,14 @@
-# Frontend — Exchange Terminal (3 consoles)
+# Frontend — Exchange Terminal
 
 Runs **locally with Docker** (`docker compose up --build` → http://localhost:3000).
-No remote deployment. The three consoles are direct-URL, no-auth, no nav switcher.
+No remote deployment. Report surfaces are direct-URL, no-auth.
 
 | URL | Console |
 | --- | --- |
 | `/reporting/dashboard` | Live Operations Dashboard — stats, flow, alerts, blocked transfers, wallet tracker. |
 | `/mock-app/test-env` | Test User App — interactive mock testing, test transfer /send, live AI verdict. |
-| `/stress` | Operator console — start/stop, metric cards, 2 charts, live log (poll 1.5s). |
+
+*Note: Stress testing is executed via the dedicated CLI Console (`scripts/stress_console.py`).*
 
 Open `/` redirects to `/reporting/dashboard`.
 

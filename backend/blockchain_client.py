@@ -1,7 +1,8 @@
 """Blockchain data client factory.
 
 **NOTE**: Alchemy API integration has been REMOVED. All blockchain transaction
-data now comes from the local database (seeded via seed_demo_transactions.py).
+data now comes from the local Anvil node via the ingestion worker
+(`backend/chain_ingestion_worker.py`) -> PostgreSQL.
 
 This module is kept as a compatibility shim so existing imports
 (`from blockchain_client import fetch_wallet_history`) do not break.

@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { formatCompact, MetricBlock } from "../dashboard-utils";
 import { useToast } from "@/lib/toast-context";
 import { authFetch } from "@/lib/auth-fetch";
-import { Search, Download, Archive } from "lucide-react";
 
 function DiagnosticsLogsPanel({
   logs,
@@ -149,7 +148,6 @@ function DiagnosticsLogsPanel({
           onClick={() => void handleExport()}
           className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-border-weak hover:text-text-primary disabled:opacity-60"
         >
-          <Download className="h-3.5 w-3.5" />
           {isExporting ? "Exporting..." : "Export CSV"}
         </button>
         <button
@@ -158,7 +156,6 @@ function DiagnosticsLogsPanel({
           onClick={() => void handleArchivefiltered(true)}
           className="inline-flex items-center gap-2 rounded-none border border-accent-green/40 bg-bg-elevated px-3 py-2 text-xs font-medium text-teal-50 transition hover:border-accent-green/25 disabled:opacity-60"
         >
-          <Archive className="h-3.5 w-3.5" />
           {isArchiving ? "Archiving..." : `Archive filtered (${filteredLogs.length})`}
         </button>
         <button
@@ -167,7 +164,6 @@ function DiagnosticsLogsPanel({
           onClick={() => void handleArchivefiltered(false)}
           className="inline-flex items-center gap-2 rounded-none border border-accent-red/40 bg-bg-elevated px-3 py-2 text-xs font-medium text-amber-50 transition hover:border-accent-green/25 disabled:opacity-60"
         >
-          <Archive className="h-3.5 w-3.5" />
           {isArchiving ? "Updating..." : "Unarchive filtered"}
         </button>
         <label className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-xs text-text-secondary">
@@ -188,8 +184,7 @@ function DiagnosticsLogsPanel({
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
-          <input
+                    <input
             value={searchFilter}
             onChange={(event) => setSearchFilter(event.target.value)}
             placeholder="Search message or endpoint..."

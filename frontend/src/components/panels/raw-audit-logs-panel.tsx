@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RefreshCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import LogVolumeTrend from "./log-volume-trend";
@@ -26,8 +25,7 @@ export default function RawAuditLogsPanel({ logs, onRefresh }: { logs: any[]; on
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-primary" />
-          <Input 
+                    <Input 
             placeholder="Trace by ID (Correlation ID)..." 
             value={filterId}
             onChange={(e) => setFilterId(e.target.value)}
@@ -35,7 +33,7 @@ export default function RawAuditLogsPanel({ logs, onRefresh }: { logs: any[]; on
           />
         </div>
         <Button variant="ghost" size="sm" onClick={onRefresh} className="text-text-muted hover:text-text-primary">
-          <RefreshCcw className="h-4 w-4 mr-2" /> Refresh Logs
+          Refresh Logs
         </Button>
       </div>
       <div className="overflow-hidden rounded-none border border-border-weak">

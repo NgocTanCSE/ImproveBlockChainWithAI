@@ -70,41 +70,17 @@ if [ "$RESET_DB" = "1" ]; then
     rm -f /data/blockchain_local.db /data/blockchain_local.db-wal /data/blockchain_local.db-shm
 fi
 
-# Idempotency: check if DB already has wallet data before seeding
-SKIP_SEEDING=""
-if [ -f "/data/blockchain_local.db" ]; then
-    WALLET_COUNT=$(python -c "
-import sqlite3
-try:
-    conn = sqlite3.connect('/data/blockchain_local.db')
-    count = conn.execute('SELECT COUNT(*) FROM wallets').fetchone()[0]
-    conn.close()
-    print(count)
-except Exception:
-    print(0)
-" 2>/dev/null || echo "0")
-    echo "Existing wallet count: $WALLET_COUNT"
-    if [ "$WALLET_COUNT" -ge 10000 ] && [ "${SKIP_SEEDING:-0}" != "1" ]; then
-        echo "Database already has full 10,000 wallet universe ($WALLET_COUNT rows). Skipping seed scripts."
-        echo "Set SKIP_SEEDING=0 or FORCE_SEED=1 to force re-seed."
-        SKIP_SEEDING="1"
-    fi
-fi
-
-if [ "$SKIP_SEEDING" != "1" ] || [ "${FORCE_SEED}" = "1" ]; then
-    python seed_wallets.py 2>&1 || echo "SEED FAILED (continuing anyway)"
-    python seed_demo_wallets.py 2>&1 || echo "DEMO WALLETS SEED FAILED"
-    python seed_demo_transactions.py 2>&1 || echo "DEMO TRANSACTIONS SEED FAILED"
-    python seed_alerts.py 2>&1 || echo "ALERTS SEED FAILED"
-    python seed_model_registry.py 2>&1 || echo "MODEL REGISTRY SEED FAILED"
-    python seed_feature_store.py 2>&1 || echo "FEATURE STORE SEED FAILED"
-    python seed_system_admin_data.py 2>&1 || echo "SYSTEM ADMIN SEED FAILED"
-    python seed_security_data.py 2>&1 || echo "SECURITY DATA SEED FAILED"
-    python seed_compliance_data.py 2>&1 || echo "COMPLIANCE DATA SEED FAILED"
-    python seed_10k_universe.py 2>&1 || echo "10K UNIVERSE SEED FAILED"
-else
-    echo "Seeding skipped. Set FORCE_SEED=1 to force re-seed."
-fi
+# STEP 2: Database seed — 10K wallet universe ONLY.
+# seed_10k_universe.py is idempotent: it session.merge's wallets + blacklisted
+# entries and auto-skips once >=10,000 wallets already exist, so re-running on
+# every startup is safe (0 duplicate-key errors). All legacy demo/pumping seeders
+# (seed_wallets, seed_demo_*, seed_alerts, seed_model_registry,
+# seed_feature_store, seed_*_data, seed_transfers) were removed — live data is
+# now driven by the on-chain injector (STEP 8) + the AI scanner (STEP 7).
+# Table schema (incl. model_registry / feature_store) is owned by
+# app.core.database.ensure_schema -> Base.metadata.create_all (CREATE TABLE IF NOT EXISTS).
+cd /app/backend
+python seed_10k_universe.py 2>&1 || echo "10K UNIVERSE SEED FAILED (continuing anyway)"
 
 echo "=============================="
 echo "STEP 3: Test backend import"
@@ -196,9 +172,18 @@ echo "=============================="
 echo "STEP 8: Start on-chain traffic injector"
 echo "=============================="
 cd /app/backend
-python /app/scripts/onchain_traffic_injector.py 2>&1 &
+# Startup (build) on-chain injection: a bounded 10,000 real TXs using the 5
+# relationship pools (NORMAL/SMURF/WASH/PHISHING/MIXER). --count caps it so it
+# stops after 10K instead of running forever; --rate controls throughput.
+# Startup (build) on-chain injection: a bounded 10,000 real TXs using the 5
+# relationship pools (NORMAL/SMURF/WASH/PHISHING/MIXER). --count caps it so it
+# stops after 10K instead of running forever; --rate controls throughput.
+python /app/scripts/onchain_traffic_injector.py --count 10000 --rate 20 2>&1 &
 DTPID=$!
-echo "On-Chain Injector PID=$DTPID"
+echo "On-Chain Injector (startup 10K) PID=$DTPID"
+
+# The 20K stress run is executed SEPARATELY on demand:
+#   docker exec blockchain-ai python /app/scripts/onchain_traffic_injector.py --count 20000 --rate 20
 
 # NOTE: Demo threat injection now handled ON-CHAIN by onchain_traffic_injector.py
 # (started above). Legacy sim_inject_threats.py removed — it called the deleted

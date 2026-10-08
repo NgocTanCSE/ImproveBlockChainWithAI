@@ -4,32 +4,32 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors focus:outline-none",
+  "inline-flex items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider transition-colors focus:outline-none shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-accent-cyan/10 text-accent-cyan",
+          "bg-zinc-900 text-zinc-300 border border-zinc-700",
         secondary:
-          "bg-bg-elevated text-text-secondary",
+          "bg-zinc-900 text-text-secondary border border-zinc-700",
         destructive:
-          "bg-accent-red/10 text-accent-red",
+          "bg-red-600 text-white border border-red-500",
         success:
-          "bg-accent-green/10 text-accent-green",
+          "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80",
         warning:
-          "bg-amber-500/10 text-amber-400",
+          "bg-[#221508] text-amber-300 border border-amber-600/90",
         info:
-          "bg-sky-500/10 text-sky-400",
-        outline: "text-text-primary",
+          "bg-[#0a1424] text-sky-300 border border-sky-600/80",
+        outline: "text-text-primary border border-border-weak",
         // Risk level badges
         critical:
-          "bg-accent-red/15 text-accent-red shadow-glow-red animate-pulse",
+          "bg-red-600 text-white border border-red-500",
         high:
-          "bg-amber-500/15 text-amber-400",
+          "bg-[#221508] text-amber-300 border border-amber-600/90",
         medium:
-          "bg-yellow-500/15 text-yellow-400",
+          "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80",
         low:
-          "bg-accent-green/15 text-accent-green",
+          "bg-zinc-900 text-zinc-400 border border-zinc-700",
       },
     },
     defaultVariants: {

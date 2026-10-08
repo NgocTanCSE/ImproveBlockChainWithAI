@@ -284,8 +284,11 @@ def main():
     except Exception as error:
         logger.warning(f"Database initialization skipped or failed: {error}")
 
-    # External scripts (traffic_generator.py and threat_injector.py) now handle
-    # data simulation to achieve higher throughput (100 TPS) and realistic API testing.
+    # On-chain traffic is injected by scripts/onchain_traffic_injector.py
+    # (5 logical relationship pools: NORMAL/SMURF/WASH/PHISHING/MIXER) at
+    # bounded --count caps — 10K at startup (entrypoint STEP 8) + 20K on-demand
+    # stress (`docker exec ... --count 20000 --rate 20`). This feeds the
+    # ingestion worker -> DB -> AI scanner -> Alert pipeline below.
 
     scan_count = 0
     error_count = 0

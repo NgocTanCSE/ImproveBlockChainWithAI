@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Download, RefreshCcw } from "lucide-react";
 import { authFetch } from "@/lib/auth-fetch";
 import { EmptyState, MetricBlock, formatCompact, integrityRouteForKey } from "../dashboard-utils";
 import type { DataIntegrityReport } from "../dashboard-utils";
@@ -110,7 +109,6 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
           disabled={isFixing || missing.length === 0}
           className="inline-flex items-center gap-2 rounded-none border border-accent-green/40 bg-bg-elevated px-3 py-2 text-xs font-medium text-teal-50 transition hover:border-accent-green/25 disabled:opacity-60"
         >
-          <RefreshCcw className="h-3.5 w-3.5" />
           {isFixing ? "Auto-fixing..." : `Auto-fix missing (${missing.length})`}
         </button>
         <button
@@ -119,7 +117,6 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
           disabled={isExporting}
           className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-border-weak hover:text-text-primary disabled:opacity-60"
         >
-          <Download className="h-3.5 w-3.5" />
           Export integrity CSV
         </button>
         <button
@@ -128,7 +125,6 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
           disabled={isExporting}
           className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary transition hover:border-border-weak hover:text-text-primary disabled:opacity-60"
         >
-          <Download className="h-3.5 w-3.5" />
           Export integrity JSON
         </button>
       </div>

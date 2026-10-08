@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Send } from "lucide-react";
 import { useToast } from "@/lib/toast-context";
 import { sendTestNotification } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -67,7 +66,7 @@ export default function SecurityOpsPanel({ feedbackStats }: { feedbackStats: { t
               disabled={isSending}
               className="w-full h-12 rounded-none bg-accent-green hover:bg-bg-elevated text-text-primary font-bold"
             >
-              {isSending ? <Loader2 className="mr-2 h-4 w-4 " /> : <Send className="mr-2 h-4 w-4" />}
+              {isSending ? "Executing... " : ""}
               Dispatch Test Security Alert
             </Button>
           </div>

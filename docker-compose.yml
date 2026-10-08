@@ -29,9 +29,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: blockchain-ai-project-app:latest
     container_name: blockchain-ai
     depends_on:
       - node
+      - postgres
     ports:
       - "3000:3000"   # Next.js standalone frontend
       - "8000:8000"   # FastAPI backend (uvicorn)
@@ -51,8 +53,11 @@ services:
       - FORCE_SEED=${FORCE_SEED:-0}
       - RESET_DB=${RESET_DB:-0}
     volumes:
-      - blockchain_data:/data        # persisted sqlite DB (cold-start seed is idempotent)
+      - blockchain_data:/data        # ingester checkpoint + misc scratch (postgres is external)
       - blockchain_logs:/app/logs
+      - ./backend/:/app/backend/          # bind-mount source: code edits apply without rebuild
+      - ./scripts:/app/scripts
+      - ./entrypoint.sh:/app/entrypoint.sh
     restart: unless-stopped
     # The 3 demo consoles (/reporting/dashboard, /mock-app/test-env, /stress) need a warm DB
     # with 20 seeded accounts. Give the backend ~90s to import + seed on first start.
@@ -63,29 +68,33 @@ services:
       start_period: 90s
       retries: 6
 
-# Optional: swap sqlite for PostgreSQL. Uncomment the postgres service + set
-# DATABASE_URL=postgresql://blockchain:blockchain_main@postgres:5432/blockchain_main
-# in .env.local, and add `depends_on: postgres` + `network_mode` above.
-#
-#  postgres:
-#    image: postgres:16-alpine
-#    container_name: blockchain-postgres
-#    restart: unless-stopped
-#    ports: ["5432:5432"]
-#    environment:
-#      POSTGRES_USER: blockchain
-#      POSTGRES_PASSWORD: blockchain_main
-#      POSTGRES_DB: blockchain_main
-#    volumes:
-#      - postgres_data:/var/lib/postgresql/data
-#      - ./database/init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
-#    healthcheck:
-#      test: ["CMD-SHELL", "pg_isready -U blockchain -d blockchain_main"]
-#      interval: 10s
-#      timeout: 5s
-#      retries: 5
+# PostgreSQL service for local Docker (preferred over SQLite).
+# The app image ships psycopg2-binary; init.sql provisions the schema on first start.
+  postgres:
+    image: postgres:16-alpine
+    container_name: blockchain-postgres
+    depends_on:
+      - node
+    restart: unless-stopped
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: blockchain
+      POSTGRES_PASSWORD: blockchain_main
+      POSTGRES_DB: blockchain_main
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Schema is provisioned at app startup via app.core.database.ensure_schema()
+      # -> Base.metadata.create_all (from models.py). The static database/init.sql
+      # is intentionally NOT mounted: it has drifted from the ORM models (missing
+      # wallets.is_blacklisted / last_scanned_at) and pre-creates stale tables that
+      # create_all then skips. Letting the app own schema creation keeps them in sync.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blockchain -d blockchain_main"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   blockchain_data:
   blockchain_logs:
-  # postgres_data:
+  postgres_data:

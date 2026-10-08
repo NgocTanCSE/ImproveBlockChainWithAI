@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
 import type { CaseItem, CaseSummary } from "../dashboard-utils";
 import {
   MetricBlock,
@@ -57,8 +56,7 @@ export default function CaseDataPanel({ cases, caseSummary, contextQuery }: { ca
                 <td className="px-4 py-3">
                   <Link href={`/insights/case/${encodeURIComponent(item.tx_hash)}${contextQuery}`} className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary">
                     Case
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
+                    </Link>
                 </td>
               </tr>
             ))}

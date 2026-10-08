@@ -322,7 +322,12 @@ def apply_case_action(tx_hash: str, payload: CaseActionRequest, db: Session = De
     }
 
 
-@router.get("/{tx_hash}/history", summary="Get case history")
+@router.get("/{tx_hash}", summary="Get case details and history")
+def get_case_detail(tx_hash: str, db: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
+    return get_case_history(tx_hash=tx_hash, db=db, current_user=current_user)
+
+
+@router.get("/{tx_hash}/history", summary="Get case history and transaction details")
 def get_case_history(tx_hash: str, db: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
     tx = db.query(Transaction).filter(Transaction.tx_hash == tx_hash).first()
     if not tx:
@@ -335,10 +340,33 @@ def get_case_history(tx_hash: str, db: Session = Depends(get_db), current_user: 
         .all()
     )
 
+    value_raw = tx.value or 0
+    try:
+        value_eth = float(value_raw) / 1e18
+    except Exception:
+        value_eth = 0.0
+
     return {
         "tx_hash": tx_hash,
         "status": tx.case_status,
         "assigned_to": str(tx.assigned_to) if tx.assigned_to else None,
+        "transaction": {
+            "tx_hash": tx.tx_hash,
+            "from_address": tx.from_address,
+            "to_address": tx.to_address,
+            "value_wei": str(value_raw),
+            "value_eth": value_eth,
+            "block_number": tx.block_number,
+            "timestamp": tx.timestamp.isoformat() if tx.timestamp else None,
+            "risk_score": float(tx.normalized_risk_score) if tx.normalized_risk_score is not None else None,
+            "is_flagged": bool(tx.is_flagged),
+            "flag_reason": tx.flag_reason,
+            "chain_id": tx.chain_id or "ethereum",
+            "gas_price": str(tx.gas_price or 0) if tx.gas_price else None,
+            "gas_used": tx.gas_used,
+            "status": tx.status,
+            "updated_at": tx.updated_at.isoformat() if tx.updated_at else None,
+        },
         "history": [
             {
                 "id": str(entry.id),

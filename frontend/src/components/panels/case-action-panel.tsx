@@ -17,7 +17,6 @@ import {
   formatCompact,
   formatPercent,
 } from "../dashboard-utils";
-import { Briefcase, CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
 
 export default function CaseActionPanel({ caseSummary }: { caseSummary: CaseSummary | null }) {
   const totals = caseSummary?.totals ?? {};
@@ -75,7 +74,6 @@ export default function CaseActionPanel({ caseSummary }: { caseSummary: CaseSumm
         <div className="xl:col-span-6 rounded-lg border border-border-weak bg-bg-panel/90 p-4 shadow-sm">
           <div className="flex items-center justify-between pb-3 border-b border-border-weak">
             <div className="flex items-center gap-2">
-              <Briefcase className="h-4 w-4 text-cyan-400" />
               <h3 className="text-sm font-semibold text-text-primary">Case Resolution Status</h3>
             </div>
             <span className="text-xs font-mono text-text-muted">{total} items total</span>
@@ -131,7 +129,6 @@ export default function CaseActionPanel({ caseSummary }: { caseSummary: CaseSumm
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-border-weak">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
                 <h3 className="text-sm font-semibold text-text-primary">Workflow Health & Allocation</h3>
               </div>
               <span className="text-xs text-text-muted">Live Pipeline</span>

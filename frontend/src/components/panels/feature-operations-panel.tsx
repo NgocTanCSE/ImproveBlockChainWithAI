@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
 import { MetricBlock, formatCompact, formatPercent, CHART_THEME } from "../dashboard-utils";
 import type { FeatureConfigItem } from "../dashboard-utils";
-import { Sparkles, SlidersHorizontal, CheckCircle2, Ban } from "lucide-react";
 
 export default function FeatureOperationsPanel({ features }: { features: FeatureConfigItem[] }) {
   const enabled = features.filter((item) => item.enabled).length;
@@ -24,7 +23,6 @@ export default function FeatureOperationsPanel({ features }: { features: Feature
       <div className="rounded-lg border border-border-weak bg-bg-panel/90 p-4 shadow-sm">
         <div className="flex items-center justify-between pb-3 border-b border-border-weak">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-emerald-400" />
             <h4 className="text-sm font-semibold text-text-primary">Feature Store Enablement Ratio</h4>
           </div>
           <span className="text-xs font-mono text-emerald-400 font-semibold">{formatPercent(enabledPct)} Active</span>
@@ -72,7 +70,6 @@ export default function FeatureOperationsPanel({ features }: { features: Feature
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-4">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-purple-400" />
               <h4 className="text-sm font-semibold text-text-primary">Model Feature Governance</h4>
             </div>
             <span className="text-xs text-text-muted">Live Inventory</span>

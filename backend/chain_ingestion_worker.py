@@ -93,6 +93,12 @@ def run_worker():
 
             if current_chain_height > last_processed_block:
                 db = SessionLocal()
+                # Cache wallets resolved within THIS batch. A pending (uncommitted)
+                # Wallet row is invisible to DB SELECTs, so without this cache a
+                # second transaction in the same batch that touches an address we
+                # just created would re-insert it -> UniqueViolation(wallet.id) ->
+                # whole-batch rollback -> permanently skipped blocks (lost TXNs).
+                seen_wallets = {}
                 try:
                     # Ingest all blocks up to current height
                     for b_num in range(last_processed_block + 1, current_chain_height + 1):
@@ -171,7 +177,11 @@ def run_worker():
                             for addr, is_sender in [(from_addr, True), (to_addr, False)]:
                                 if not addr:
                                     continue
-                                wallet = db.query(m.Wallet).filter(m.Wallet.address == addr).first()
+                                if addr in seen_wallets:
+                                    wallet = seen_wallets[addr]
+                                else:
+                                    wallet = db.query(m.Wallet).filter(m.Wallet.address == addr).first()
+                                    seen_wallets[addr] = wallet
                                 if not wallet:
                                     wallet = m.Wallet(
                                         id=uuid.uuid5(uuid.NAMESPACE_OID, addr),
@@ -188,6 +198,10 @@ def run_worker():
                                         total_value_received=0 if is_sender else val_wei,
                                     )
                                     db.add(wallet)
+                                    # Cache the freshly created object so subsequent
+                                    # txns in this batch update it instead of
+                                    # re-inserting (which caused duplicate-key errors).
+                                    seen_wallets[addr] = wallet
                                 else:
                                     wallet.total_transactions = (wallet.total_transactions or 0) + 1
                                     wallet.last_activity_at = b_timestamp

@@ -11,7 +11,6 @@ import {
 import { countBy, SEVERITY_COLORS, CHART_THEME } from "../dashboard-utils";
 import type { AlertsSummary } from "../dashboard-utils";
 import type { Alert } from "@/lib/api";
-import { AlertTriangle, ShieldAlert } from "lucide-react";
 
 export default function AlertSeverityCard({ alertsSummary, alerts }: { alertsSummary: AlertsSummary | null; alerts: Alert[] }) {
   const derivedCounts = countBy(alerts, (entry) => entry.severity);
@@ -32,15 +31,13 @@ export default function AlertSeverityCard({ alertsSummary, alerts }: { alertsSum
   ], [counts.CRITICAL, counts.HIGH, counts.MEDIUM, counts.LOW]);
 
   return (
-    <div className="rounded-lg border border-border-weak bg-bg-panel/90 p-4 shadow-sm backdrop-blur-sm">
-      <div className="flex items-center justify-between pb-3 border-b border-border-weak">
+    <div className="rounded-xl border border-[#404040] bg-[#202020] p-4 shadow-sm">
+      <div className="flex items-center justify-between pb-3 border-b border-[#404040]">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-red-400" />
-          <h3 className="text-sm font-semibold text-text-primary tracking-wide">Threat Severity Mix</h3>
+          <h3 className="text-sm font-semibold text-white tracking-wide">Threat Severity Mix</h3>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs font-semibold text-red-400 border border-red-500/20">
-          <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />
-          {counts.CRITICAL} Critical
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE047]/12 text-[#FDE047] border border-[#FDE047]/25 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider">
+          {counts.CRITICAL} CRITICAL
         </span>
       </div>
 

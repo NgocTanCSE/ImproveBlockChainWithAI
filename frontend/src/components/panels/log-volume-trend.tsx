@@ -11,7 +11,6 @@ import {
   CartesianGrid,
 } from "recharts";
 import { CHART_THEME } from "../dashboard-utils";
-import { Activity } from "lucide-react";
 
 export default function LogVolumeTrend({ logs }: { logs: any[] }) {
   const data = useMemo(() => {
@@ -39,7 +38,6 @@ export default function LogVolumeTrend({ logs }: { logs: any[] }) {
     <div className="mb-6 rounded-lg border border-border-weak bg-bg-panel/80 p-3 shadow-sm">
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
         <div className="flex items-center gap-2">
-          <Activity className="h-3.5 w-3.5 text-cyan-400" />
           <span className="text-xs font-semibold text-text-primary tracking-wide">
             Telemetry Stream Volume (Last 15m)
           </span>

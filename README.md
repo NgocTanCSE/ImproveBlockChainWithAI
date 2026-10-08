@@ -41,7 +41,7 @@ Chạy hoàn toàn **cục bản với Docker** — không triển khai bên ngo
 | --- | --- | --- |
 | `http://localhost:3000/trade` (hoặc `/mock-app/test-env`) | **Exchange Trading Terminal** — sàn giao dịch dark-tech: biểu đồ giá thời gian thực, sổ lệnh (order book), 20 ví trader được cấp vốn sẵn, đặt lệnh chuyển tiền & quyết định AI Sentinel chặn gian lận ngay tại frontend. | Công cộng / không xác thực |
 | `http://localhost:3000/reporting/dashboard` (hoặc `http://localhost:3000/`) | **Live Operations Dashboard** — báo cáo & giám sật vận hành: chỉ số thời gian thực, luồng giao dịch, danh sách cảnh báo, ví bị chặn. | Công cộng / không xác thực |
-| `http://localhost:3000/stress` | **Operator Stress Console** — bơm lưu lượng giao dịch hỗn hợp, biểu đồ độ chính xác & nhật ký sự kiện trực tiếp. | Công cộng / không xác thực |
+| `scripts/stress_console.py` (CLI) | **Operator Stress Console (Terminal)** — công cụ console chuyên dụng: bơm lưu lượng giao dịch hỗn hợp, bảng thống kê thời gian thực & nhật ký sự kiện trực tiếp qua giao diện dòng lệnh. | Terminal / CLI Console |
 | `http://localhost:8000/docs` | **Backend API Docs** — FastAPI Swagger UI, tương tác & kiểm thử trực tiếp. | Công cộng |
 
 > **Ghi chú domain:** Các console và dịch vụ trong dự án **không dùng domain riêng**. Toàn bộ hệ thống chạy trên một máy chủ (container Docker monolith), chia sẻ `http://localhost:3000` cho Frontend và `http://localhost:8000` cho Backend API.
@@ -213,6 +213,25 @@ docker compose up --build
 
 Bỏ comment service `postgres` trong `docker-compose.yml` và đặt
 `DATABASE_URL=postgresql://blockchain:blockchain_main@postgres:5432/blockchain_main`.
+
+---
+
+## ⚡ Công cụ kiểm thử áp lực & mô phỏng tấn công (Operator Console CLI)
+
+Để kiểm thử áp lực tải và đo đạc độ chính xác phát hiện gian lận của mô hình AI trong terminal:
+
+```bash
+# Khởi chạy giao diện Menu tương tác & TUI Live Monitor
+./stress-console.sh
+
+# Hoặc mở trực tiếp màn hình giám sát trực tiếp toàn màn hình
+./stress-console.sh monitor
+
+# Bơm tải nhanh qua dòng lệnh (10 tx/s, kịch bản hỗn hợp)
+./stress-console.sh start --rate 10.0 --mix mixed
+./stress-console.sh stop
+```
+> Chi tiết toàn bộ tính năng và 8 kịch bản tấn công: Xem tài liệu tại [`scripts/README.md`](scripts/README.md).
 
 ---
 

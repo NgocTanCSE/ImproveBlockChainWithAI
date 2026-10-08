@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Search } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -94,15 +93,14 @@ export default function AlertQueuePanel({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-primary" />
-            <input
+                        <input
               value={searchTerm}
               onChange={(event) => {
                 setSearchTerm(event.target.value);
                 setPage(1);
               }}
               placeholder="Search wallet, type, message"
-              className="h-10 w-full rounded-none border border-border-weak bg-bg-panel pl-9 pr-3 text-sm text-text-primary outline-none transition focus:border-border-weak"
+              className="h-10 w-full rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none transition focus:border-border-weak"
             />
           </div>
           <select
@@ -142,8 +140,7 @@ export default function AlertQueuePanel({
                   <td className="px-4 py-3">
                     <Link href={`/insights/wallet/${encodeURIComponent(alert.wallet_address)}${contextQuery}`} className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary">
                       Wallet
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </Link>
+                      </Link>
                   </td>
                 </tr>
               ))}

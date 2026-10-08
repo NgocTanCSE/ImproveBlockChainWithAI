@@ -10,26 +10,26 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-accent-green text-bg-primary hover:bg-accent-green-hover font-bold shadow-glow-green",
+          "bg-accent-green text-bg-primary hover:bg-accent-green-hover font-bold border border-emerald-400/40",
         destructive:
-          "bg-accent-red text-white hover:bg-accent-red-dark shadow-glow-red",
+          "bg-red-600 text-white hover:bg-red-700 border border-red-500",
         outline:
           "border border-border-weak bg-transparent hover:bg-white/[0.04] hover:border-border-warm text-text-primary",
         secondary:
-          "bg-bg-elevated text-text-primary hover:bg-white/[0.06] border border-border-weak",
+          "bg-zinc-900 text-zinc-300 hover:text-white hover:border-zinc-500 border border-zinc-700",
         ghost:
           "hover:bg-white/[0.04] hover:text-text-primary text-text-secondary",
         link: "text-accent-green underline-offset-4 hover:underline",
         neon:
-          "bg-white/[0.04] border border-border-warm text-text-primary hover:bg-white/[0.08]",
+          "bg-zinc-900 border border-zinc-700 text-zinc-300 hover:text-white hover:border-zinc-500",
         "neon-red":
-          "bg-accent-red/10 text-accent-red hover:bg-accent-red/20 shadow-glow-red",
+          "bg-zinc-900 text-rose-300 hover:text-white hover:bg-rose-950/60 border border-rose-800/80 hover:border-rose-500",
         "neon-green":
-          "bg-accent-green/10 text-accent-green hover:bg-accent-green/20 shadow-glow-green",
+          "bg-zinc-900 text-emerald-300 hover:text-white hover:bg-emerald-950/60 border border-emerald-800/80 hover:border-emerald-500",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded px-3 text-xs",
+        default: "h-8 px-3 py-1.5 rounded-[2px]",
+        sm: "h-7 rounded-[2px] px-2.5 text-xs",
         lg: "h-10 rounded-lg px-6",
         icon: "h-9 w-9",
       },
