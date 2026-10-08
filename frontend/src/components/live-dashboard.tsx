@@ -6,31 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast-context";
 import { io } from "socket.io-client";
-import {
-  ChartColumn,
-  Globe2,
-  RefreshCcw,
-  Shield,
-  LogOut,
-  Activity,
-  Server,
-  Clock,
-  Search,
-  CheckCircle2,
-  AlertTriangle,
-  Layers,
-  Brain,
-  SlidersHorizontal,
-  Sparkles,
-  Cpu,
-  FileCheck2,
-  Zap,
-  Scale,
-  FileText,
-  Lock,
-  ArrowLeft,
-  ChevronDown,
-} from "lucide-react";
+
 import { cn } from "@/lib/utils";
 import type { Alert, BlockedTransfer, DashboardStats, FlowStats } from "@/lib/api";
 import {
@@ -73,6 +49,7 @@ import AuditPanel from "./panels/audit-panel";
 import BatchUploadPanel from "./panels/batch-upload-panel";
 import ReportingSummaryPanel from "./panels/reporting-summary-panel";
 import AuditDataPanel from "./panels/audit-data-panel";
+import DashboardModal from "./dashboard-modal";
 
 import {
   Area,
@@ -234,8 +211,25 @@ export default function LiveDashboard() {
     setIsHeaderVisible(prev => !prev);
   }, []);
 
+  // Modal dialog management for operational panels
+  type ActiveModalType =
+    | null
+    | "sys_orgs"
+    | "sys_api"
+    | "ai_feature_store"
+    | "ai_model_registry"
+    | "sec_actions"
+    | "sec_alerts"
+    | "sec_cases"
+    | "cmp_rules"
+    | "cmp_audit"
+    | "cmp_reporting"
+    | "cmp_batch";
+
+  const [activeModal, setActiveModal] = useState<ActiveModalType>(null);
+  const closeModal = useCallback(() => setActiveModal(null), []);
+
   // System Admin Z-Pattern Unified Cockpit states
-  const [sysViewMode, setSysViewMode] = useState<"cockpit" | "orgs" | "api">("cockpit");
   const [sysLogFilter, setSysLogFilter] = useState<string>("all");
   const [sysLogSearch, setSysLogSearch] = useState<string>("");
 
@@ -292,7 +286,6 @@ export default function LiveDashboard() {
   }, [diagnosticsLogs, sysLogFilter, sysLogSearch]);
 
   // AI Data Engineer Z-Pattern Unified Cockpit states
-  const [aiViewMode, setAiViewMode] = useState<"cockpit" | "features" | "models">("cockpit");
   const [aiFeatureSearch, setAiFeatureSearch] = useState<string>("");
 
   const aiPieData = useMemo(() => {
@@ -322,7 +315,6 @@ export default function LiveDashboard() {
   }, [featureConfigs, aiFeatureSearch]);
 
   // SEC Security Analyst Z-Pattern Unified Cockpit states
-  const [secViewMode, setSecViewMode] = useState<"cockpit" | "alerts" | "cases" | "actions">("cockpit");
   const [secAlertSearch, setSecAlertSearch] = useState<string>("");
   const [secCaseSearch, setSecCaseSearch] = useState<string>("");
 
@@ -376,7 +368,6 @@ export default function LiveDashboard() {
   }, [recentAlerts]);
 
   // CMP Compliance Risk Manager Z-Pattern Unified Cockpit states
-  const [cmpViewMode, setCmpViewMode] = useState<"cockpit" | "policies" | "audit" | "batch" | "reporting">("cockpit");
   const [cmpPolicySearch, setCmpPolicySearch] = useState<string>("");
 
   const cmpFilteredPolicies = useMemo(() => {
@@ -850,7 +841,7 @@ export default function LiveDashboard() {
       {/* Floating Header Restore Pill (when hidden) */}
       <div
         className={cn(
-          "fixed top-2.5 right-4 z-40 transition-all duration-300 pointer-events-auto",
+          "fixed top-2 right-4 z-40 transition-all duration-300 pointer-events-auto",
           isHeaderVisible
             ? "opacity-0 -translate-y-4 pointer-events-none"
             : "opacity-100 translate-y-0"
@@ -859,12 +850,10 @@ export default function LiveDashboard() {
         <button
           type="button"
           onClick={() => setIsHeaderVisible(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0A0D12]/95 border border-border-weak/90 text-[11px] font-mono text-text-secondary hover:text-accent-green hover:border-accent-green/40 shadow-[0_4px_16px_rgba(0,0,0,0.5)] backdrop-blur cursor-pointer transition-all"
+          className="inline-flex items-center px-3 py-1 rounded-full bg-[#0A0D12]/95 border border-border-weak/90 text-[11px] font-mono text-text-secondary hover:text-accent-green hover:border-accent-green/40 shadow-[0_4px_16px_rgba(0,0,0,0.5)] backdrop-blur cursor-pointer transition-all"
           title="Click to restore Operations Console bar"
         >
-          <Shield className="h-3 w-3 text-accent-green" />
-          <span className="font-semibold text-text-primary">OPS CONSOLE</span>
-          <ChevronDown className="h-3 w-3 text-accent-green" />
+          <span className="font-semibold text-text-primary">OPS CONSOLE [SHOW]</span>
         </button>
       </div>
 
@@ -873,17 +862,26 @@ export default function LiveDashboard() {
         ref={headerRef}
         onWheel={handleHeaderWheel}
         className={cn(
-          "w-full shrink-0 border-b border-border-weak bg-[#0A0D12] px-3 py-3 md:py-4 2xl:py-5 min-h-[64px] md:min-h-[72px] 2xl:min-h-[80px] z-30 flex flex-wrap items-center justify-between gap-2.5 transition-all duration-300 ease-in-out overflow-hidden",
-          isHeaderVisible ? "opacity-100 translate-y-0" : "-translate-y-full opacity-0 pointer-events-none border-b-transparent"
+          "w-full shrink-0 bg-[#0A0D12] z-30 flex flex-wrap items-center justify-between gap-2.5 transition-all duration-300 ease-in-out overflow-hidden",
+          isHeaderVisible
+            ? "border-b border-border-weak px-3 py-2.5 md:py-3.5 2xl:py-4 min-h-[60px] md:min-h-[68px] 2xl:min-h-[76px] max-h-36 opacity-100 translate-y-0"
+            : "border-b-0 border-transparent px-3 py-0 min-h-0 h-0 max-h-0 opacity-0 pointer-events-none -translate-y-full"
         )}
         style={{
+          height: isHeaderVisible ? undefined : 0,
+          minHeight: isHeaderVisible ? undefined : 0,
+          maxHeight: isHeaderVisible ? '120px' : '0px',
+          paddingTop: isHeaderVisible ? undefined : 0,
+          paddingBottom: isHeaderVisible ? undefined : 0,
+          borderBottomWidth: isHeaderVisible ? undefined : 0,
           transform: isHeaderVisible ? 'translateY(0)' : 'translateY(-100%)',
+          transition: 'all 300ms cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
         {/* Left: Brand Identity & Live Engine Badge */}
         <div className="flex items-center gap-3">
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-accent-green/10 text-accent-green shrink-0">
-            <Shield className="h-4 w-4" />
+          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-accent-green/10 text-accent-green font-mono font-bold text-xs shrink-0 border border-accent-green/20">
+            OC
             <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-accent-green ring-2 ring-[#0A0D12] animate-pulse" />
           </div>
           <div>
@@ -913,7 +911,6 @@ export default function LiveDashboard() {
         {/* Center: Live Cluster Telemetry (Hidden on small, visible on xl+) */}
         <div className="hidden xl:flex items-center gap-3 px-3 py-1 rounded-lg bg-bg-elevated/40 border border-border-weak/60 text-[11px] font-mono text-text-muted">
           <div className="flex items-center gap-1.5">
-            <Layers className="h-3 w-3 text-accent-green" />
             <span className="text-text-secondary">EVM:</span>
             <span className="text-text-primary font-semibold">
               {pipelineSummary?.last_block_number ? `#${pipelineSummary.last_block_number.toLocaleString()}` : "Synced"}
@@ -921,7 +918,6 @@ export default function LiveDashboard() {
           </div>
           <span className="text-border-weak">•</span>
           <div className="flex items-center gap-1.5">
-            <Activity className="h-3 w-3 text-cyan-400" />
             <span className="text-text-secondary">Throughput:</span>
             <span className="text-text-primary font-semibold">
               {pipelineSummary?.avg_throughput_tps ? `${pipelineSummary.avg_throughput_tps.toFixed(0)} TPS` : "250 TPS"}
@@ -929,7 +925,6 @@ export default function LiveDashboard() {
           </div>
           <span className="text-border-weak">•</span>
           <div className="flex items-center gap-1.5">
-            <Shield className="h-3 w-3 text-emerald-400" />
             <span className="text-text-secondary">Threat Posture:</span>
             <span className="text-accent-green font-semibold">NOMINAL</span>
           </div>
@@ -942,14 +937,6 @@ export default function LiveDashboard() {
             {availableRoles.map((entry) => {
               const isActive = entry.key === activeRole;
               const disableRoleButtons = roleSwitchingKey !== null;
-              const RoleIcon =
-                entry.key === "system_admin"
-                  ? Server
-                  : entry.key === "ai_data_engineer"
-                  ? Cpu
-                  : entry.key === "security_analyst"
-                  ? Shield
-                  : Scale;
 
               const roleDisplayLabel =
                 entry.key === "system_admin"
@@ -974,13 +961,12 @@ export default function LiveDashboard() {
                   }}
                   title={entry.label}
                   className={cn(
-                    "inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md transition-all cursor-pointer",
+                    "inline-flex items-center px-2.5 py-1 text-xs rounded-[2px] font-mono font-semibold uppercase tracking-wider transition-all cursor-pointer",
                     isActive
-                      ? "bg-bg-panel text-accent-green font-bold shadow-[0_0_10px_rgba(16,185,129,0.1)]"
-                      : "text-text-secondary hover:text-text-primary hover:bg-white/[0.04] font-medium"
+                      ? "bg-bg-panel text-accent-green font-bold border border-emerald-500/30"
+                      : "text-text-secondary hover:text-text-primary hover:bg-white/[0.04]"
                   )}
                 >
-                  <RoleIcon className={cn("h-3.5 w-3.5", isActive ? "text-accent-green" : "text-text-muted")} />
                   <span className="hidden sm:inline">{roleDisplayLabel}</span>
                   <span className="sm:hidden">{entry.shortLabel}</span>
                 </button>
@@ -989,7 +975,7 @@ export default function LiveDashboard() {
           </div>
 
           {/* Chain Selector — Segmented Toggle */}
-          <div className="flex items-center gap-0.5 bg-bg-elevated/80 border border-border-weak rounded-lg p-0.5">
+          <div className="flex items-center gap-0.5 bg-bg-elevated/80 border border-border-weak rounded-[2px] p-0.5">
             <button
               type="button"
               onClick={() => {
@@ -997,9 +983,9 @@ export default function LiveDashboard() {
                 void loadLiveData(activeRole, "manual", "ethereum");
               }}
               className={cn(
-                "inline-flex items-center gap-1 px-2 py-1 text-xs font-mono font-semibold rounded-md transition-all cursor-pointer",
+                "inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-semibold rounded-[2px] transition-all cursor-pointer",
                 currentChain === "ethereum"
-                  ? "bg-bg-panel text-accent-green"
+                  ? "bg-bg-panel text-accent-green border border-emerald-500/30"
                   : "text-text-muted hover:text-text-secondary"
               )}
             >
@@ -1013,7 +999,7 @@ export default function LiveDashboard() {
                 void loadLiveData(activeRole, "manual", "bsc");
               }}
               className={cn(
-                "inline-flex items-center gap-1 px-2 py-1 text-xs font-mono font-semibold rounded-md transition-all cursor-pointer",
+                "inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-semibold rounded-[2px] transition-all cursor-pointer",
                 currentChain === "bsc"
                   ? "bg-bg-panel text-amber-400 border border-amber-400/30"
                   : "text-text-muted hover:text-text-secondary"
@@ -1029,25 +1015,21 @@ export default function LiveDashboard() {
             type="button"
             onClick={() => void loadLiveData(activeRole, "manual")}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg border border-border-weak bg-bg-panel hover:bg-bg-elevated text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+            className="inline-flex items-center px-2.5 py-1 text-xs font-mono font-semibold rounded-[2px] border border-border-weak bg-bg-panel hover:bg-bg-elevated text-text-secondary hover:text-text-primary active:translate-y-[1px] transition-all cursor-pointer"
             title="Refresh live telemetry"
           >
-            <RefreshCcw className={cn("h-3.5 w-3.5", isLoading && "animate-spin text-accent-green")} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{isLoading ? "REFRESHING..." : "REFRESH"}</span>
+            <span className="sm:hidden">{isLoading ? "..." : "↻"}</span>
           </button>
 
           {/* Header Toggle Button */}
           <button
             type="button"
             onClick={toggleHeader}
-            className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-border-weak bg-bg-panel hover:bg-bg-elevated text-text-secondary hover:text-accent-green transition-all cursor-pointer"
+            className="inline-flex items-center justify-center h-7 w-7 rounded-[2px] border border-border-weak bg-bg-panel hover:bg-bg-elevated text-text-secondary hover:text-accent-green active:translate-y-[1px] transition-all cursor-pointer text-xs font-mono font-semibold"
             title={isHeaderVisible ? "Hide header (more space)" : "Show header"}
           >
-            {isHeaderVisible ? (
-              <ChevronDown className="h-4 w-4" />
-            ) : (
-              <ChevronDown className="h-4 w-4 rotate-180" />
-            )}
+            {isHeaderVisible ? "▲" : "▼"}
           </button>
 
           {/* User Profile / Logout */}
@@ -1060,10 +1042,10 @@ export default function LiveDashboard() {
               <button
                 type="button"
                 onClick={logout}
-                className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-border-weak bg-bg-panel hover:bg-accent-red/10 hover:border-accent-red/30 text-text-secondary hover:text-accent-red transition-all cursor-pointer"
+                className="inline-flex items-center justify-center h-7 px-2 rounded-[2px] border border-zinc-700 bg-zinc-900 hover:bg-red-950/40 hover:border-red-600/80 text-zinc-300 hover:text-red-400 active:translate-y-[1px] transition-all cursor-pointer text-[10px] font-mono font-bold"
                 title="Logout"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                EXIT
               </button>
             </div>
           )}
@@ -1087,10 +1069,10 @@ export default function LiveDashboard() {
               <button
                 type="button"
                 onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-                className="flex h-7 w-7 items-center justify-center rounded-md border border-border-weak bg-bg-elevated text-text-muted hover:text-text-primary transition-colors"
+                className="flex h-7 w-7 items-center justify-center rounded-md border border-border-weak bg-bg-elevated text-text-muted hover:text-text-primary transition-colors text-xs font-mono font-bold"
                 title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
               >
-                <RefreshCcw className={`h-3.5 w-3.5 ${isSidebarCollapsed ? "rotate-180" : ""}`} />
+                ⇄
               </button>
             </div>
 
@@ -1106,7 +1088,6 @@ export default function LiveDashboard() {
                   )}
                   {role.sidebarFeatures.slice(group.start, group.end).map((feature, offset) => {
                     const index = group.start + offset;
-                    const Icon = sidebarIcons[index % sidebarIcons.length];
                     const isActiveFeature = index === activeFeatureIndex;
 
                     return (
@@ -1118,19 +1099,19 @@ export default function LiveDashboard() {
                           updateQuery({ role: role.key, feature: index });
                         }}
                         className={[
-                          "w-full rounded-lg p-2 text-left transition-all flex items-center gap-2.5",
+                          "w-full rounded-md p-2 text-left transition-all flex items-center gap-2.5",
                           isActiveFeature
-                            ? "bg-accent-green/10 text-text-primary shadow-[0_0_15px_-3px_rgba(16,185,129,0.15)]"
+                            ? "bg-bg-elevated text-text-primary border border-emerald-500/30"
                             : "border border-transparent text-text-secondary hover:text-text-primary hover:bg-white/[0.03]",
                         ].join(" ")}
                       >
                         <span className={[
-                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors",
+                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors text-xs font-mono font-bold",
                           isActiveFeature
                             ? "bg-accent-green/20 text-accent-green"
                             : "bg-bg-elevated text-text-muted border border-border-weak",
                         ].join(" ")}>
-                          <Icon className="h-3.5 w-3.5" />
+                          {index + 1}
                         </span>
                         <div className={`min-w-0 ${isSidebarCollapsed ? "w-0 opacity-0 overflow-hidden" : "w-auto opacity-100"}`}>
                           <p className="text-xs font-semibold tracking-tight truncate">{feature}</p>
@@ -1145,11 +1126,11 @@ export default function LiveDashboard() {
           </aside>
         )}
 
-        {/* 2b. SCROLLABLE CONTEXT (Main Content Area): full remaining width & height, independently scrollable */}
+        {/* 2b. SCROLLABLE CONTEXT (Main Content Area): full remaining width & height, fitted viewport */}
         <main
           ref={mainScrollRef}
           onScroll={handleMainScroll}
-          className="flex-1 min-w-0 h-full overflow-y-auto p-2 sm:p-3 md:p-4 lg:p-5 xl:p-6 flex flex-col gap-3 lg:gap-4"
+          className="flex-1 min-w-0 h-full overflow-y-auto px-3.5 py-2.5 sm:px-4 sm:py-3 pb-3 sm:pb-4 flex flex-col gap-2.5 lg:gap-3"
         >
           {error ? (
             <div className="bg-accent-red/10 rounded-xl p-3 text-xs text-accent-red">
@@ -1159,43 +1140,9 @@ export default function LiveDashboard() {
 
           {/* If system_admin: Unified Z-Pattern Cockpit */}
           {role.key === "system_admin" ? (
-            <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
-              {sysViewMode === "orgs" ? (
-                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setSysViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-green" />
-                      <span>Back to System Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Organizations" subtitle="Manage partner bank and exchange accounts (Multi-tenant)." icon={ChartColumn}>
-                    <OrganizationPanel />
-                  </CardShell>
-                </div>
-              ) : sysViewMode === "api" ? (
-                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setSysViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-green" />
-                      <span>Back to System Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="API & Webhook Access" subtitle="Provision API keys and monitor partner connection health." icon={ChartColumn}>
-                    <ApiAccessPanel />
-                  </CardShell>
-                </div>
-              ) : (
-                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
+            <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-4">
                   {/* Z-PATTERN ROW 1: 4 EXECUTIVE KPI CARDS */}
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4 shrink-0">
                     {roleMetricCards.map((card) => (
                       <MetricCard
                         key={card.label}
@@ -1208,13 +1155,12 @@ export default function LiveDashboard() {
                   </div>
 
 {/* Z-PATTERN ROW 2: TELEMETRY FLOW (LEFT 60%) & SLO BENCHMARKS (RIGHT 40%) */}
-                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
                      {/* Area Chart: Liquidity Stream */}
-                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col min-h-[300px]">
-                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak flex-wrap gap-2">
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col h-full min-h-0">
+                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak flex-wrap gap-2 shrink-0">
                          <div>
-                           <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-                             <Activity className="h-4 w-4 text-accent-green" />
+                           <h4 className="text-sm font-semibold text-text-primary">
                              Network Liquidity Flow
                            </h4>
                            <p className="text-xs text-text-muted">Inflow vs. Outflow stream • Live telemetry window</p>
@@ -1225,7 +1171,7 @@ export default function LiveDashboard() {
                          </span>
                        </div>
 
-                       <div className="flex-1 min-h-[200px] w-full pt-2">
+                       <div className="flex-1 min-h-[180px] w-full pt-2">
                          <ResponsiveContainer width="100%" height="100%">
                           <AreaChart data={flowChartData} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.08)" vertical={false} />
@@ -1251,16 +1197,15 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right: SLO Benchmarks */}
-                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col justify-between min-h-[300px]">
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col justify-between h-full min-h-0">
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
                         <div>
-                          <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-                            <Shield className="h-4 w-4 text-accent-green" />
+                          <h4 className="text-sm font-semibold text-text-primary">
                             SLO & Latency Performance
                           </h4>
                           <p className="text-xs text-text-muted">Service level objectives & error budget burn</p>
                         </div>
-                        <span className="text-[10px] font-mono font-bold bg-accent-green/15 text-accent-green px-2 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           SLO PASSED
                         </span>
                       </div>
@@ -1323,37 +1268,35 @@ export default function LiveDashboard() {
                   </div>
 
 {/* Z-PATTERN ROW 3: NODE TOPOLOGY & PIPELINE SAMPLES (LEFT) & LIVE LOGS (RIGHT) */}
-                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
                      {/* Node Cluster & Pipeline */}
-                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col min-h-[350px]">
-                      <div className="flex items-center justify-between pb-2 mb-3 border-b border-border-weak">
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-3 border-b border-border-weak shrink-0">
                         <div>
-                          <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-                            <Server className="h-4 w-4 text-accent-green" />
+                          <h4 className="text-sm font-semibold text-text-primary">
                             Node Cluster Topology ({sloMetrics?.endpoint_health.healthy_active || 6}/{sloMetrics?.endpoint_health.active || 6} Nodes)
                           </h4>
                           <p className="text-xs text-text-muted">Sentinel validators & RPC ingest infrastructure</p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setSysViewMode("orgs")}
-                            className="text-xs text-accent-green hover:underline font-mono"
+                            onClick={() => setActiveModal("sys_orgs")}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                           >
-                            Organizations →
+                            ORGS ↗
                           </button>
-                          <span className="text-border-weak">•</span>
                           <button
                             type="button"
-                            onClick={() => setSysViewMode("api")}
-                            className="text-xs text-accent-green hover:underline font-mono"
+                            onClick={() => setActiveModal("sys_api")}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                           >
-                            API Keys →
+                            API KEYS ↗
                           </button>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 shrink-0">
                         {sysNodesList.map((node, idx) => (
                           <div key={idx} className="bg-bg-elevated/80 border border-border-weak p-2 rounded-md font-mono text-xs">
                             <div className="flex items-center justify-between mb-1">
@@ -1368,12 +1311,12 @@ export default function LiveDashboard() {
                         ))}
                       </div>
 
-                      <div className="border border-border-weak rounded overflow-hidden mt-auto">
-                        <div className="bg-bg-elevated/60 px-3 py-1.5 border-b border-border-weak text-[11px] font-mono font-semibold text-text-secondary flex items-center justify-between">
+                      <div className="border border-border-weak rounded overflow-hidden mt-auto flex-1 min-h-0 flex flex-col">
+                        <div className="bg-bg-elevated/60 px-3 py-1.5 border-b border-border-weak text-[11px] font-mono font-semibold text-text-secondary flex items-center justify-between shrink-0">
                           <span>LATEST PIPELINE SAMPLES</span>
                           <span className="text-text-muted text-[10px]">Avg TPS: {pipelineSummary?.avg_throughput_tps != null ? pipelineSummary.avg_throughput_tps.toFixed(1) : "—"}</span>
                         </div>
-                        <div className="overflow-x-auto max-h-[140px] overflow-y-auto">
+                        <div className="overflow-x-auto flex-1 min-h-0 overflow-y-auto">
                           <table className="min-w-full text-left font-mono text-xs">
                             <thead className="bg-bg-panel text-text-muted text-[10px] uppercase sticky top-0">
                               <tr>
@@ -1401,11 +1344,10 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Live Diagnostics Logs */}
-                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col min-h-[350px]">
-                      <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-border-weak gap-2">
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col h-full min-h-0">
+                      <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-border-weak gap-2 shrink-0">
                         <div>
-                          <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-accent-green" />
+                          <h4 className="text-sm font-semibold text-text-primary">
                             Live Diagnostics Logs
                           </h4>
                           <p className="text-xs text-text-muted">Real-time system diagnostics & API monitoring stream</p>
@@ -1413,13 +1355,12 @@ export default function LiveDashboard() {
 
                         <div className="flex items-center gap-1.5 text-xs font-mono">
                           <div className="relative">
-                            <Search className="absolute left-2 top-1.5 h-3 w-3 text-text-muted" />
                             <input
                               type="text"
                               placeholder="Filter logs..."
                               value={sysLogSearch}
                               onChange={(e) => setSysLogSearch(e.target.value)}
-                              className="bg-bg-elevated border border-border-weak text-[11px] text-text-primary pl-6 pr-2 py-0.5 rounded focus:border-accent-green focus:outline-none w-28 sm:w-36"
+                              className="bg-bg-elevated border border-border-weak text-[11px] text-text-primary px-2.5 py-0.5 rounded focus:border-accent-green focus:outline-none w-28 sm:w-36"
                             />
                           </div>
                           <select
@@ -1435,7 +1376,7 @@ export default function LiveDashboard() {
                         </div>
                       </div>
 
-                      <div className="flex-1 min-h-[220px] max-h-[300px] overflow-y-auto space-y-1.5 font-mono text-xs pr-1">
+                      <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 font-mono text-xs pr-1">
                         {sysFilteredLogs.length === 0 ? (
                           <div className="p-6 text-center text-text-muted text-xs">
                             No diagnostics events matching filter criteria.
@@ -1452,12 +1393,12 @@ export default function LiveDashboard() {
                                 <div className="flex items-start gap-2 min-w-0">
                                   <span
                                     className={cn(
-                                      "px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 mt-0.5",
+                                      "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider shrink-0 mt-0.5",
                                       isError
-                                        ? "bg-accent-red/20 text-accent-red"
+                                        ? "bg-red-600 text-white border border-red-500"
                                         : isWarn
-                                        ? "bg-amber-500/20 text-amber-400"
-                                        : "bg-accent-green/20 text-accent-green"
+                                        ? "bg-[#221508] text-amber-300 border border-amber-600/80"
+                                        : "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
                                     )}
                                   >
                                     {log.log_type || "INFO"}
@@ -1479,52 +1420,15 @@ export default function LiveDashboard() {
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
             </div>
           ) : role.key === "ai_data_engineer" ? (
-            <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
-              {aiViewMode === "features" ? (
-                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setAiViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-green" />
-                      <span>Back to AI Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Feature Store Manager" subtitle="Manage signals, expressions, and real-time enablement states" icon={SlidersHorizontal}>
-                    <FeatureStoreTable features={featureConfigs} />
-                  </CardShell>
-                </div>
-              ) : aiViewMode === "models" ? (
-                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setAiViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-green" />
-                      <span>Back to AI Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Model Registry Manager" subtitle="Manage machine learning model artifacts, versions, and deployment posture" icon={Cpu}>
-                    <ModelRegistryTable models={modelRegistry} activeModels={activeModels} />
-                  </CardShell>
-                </div>
-              ) : (
-                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
+            <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-4">
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
                     {/* Card 1: Feature Signals */}
                     <div className="p-3 rounded-lg border border-border-weak bg-bg-panel relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Feature Signals</span>
-                        <SlidersHorizontal className="h-4 w-4 text-accent-green" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
@@ -1544,7 +1448,6 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-lg border border-border-weak bg-bg-panel relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Active Serving Models</span>
-                        <Cpu className="h-4 w-4 text-accent-green" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
@@ -1564,13 +1467,12 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-lg border border-border-weak bg-bg-panel relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Inference p95</span>
-                        <Clock className="h-4 w-4 text-accent-green" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {pipelineMetrics[0]?.ingestion_latency_ms ? `${pipelineMetrics[0].ingestion_latency_ms.toFixed(1)}ms` : "42.8ms"}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           OPTIMAL
                         </span>
                       </div>
@@ -1583,13 +1485,12 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-lg border border-border-weak bg-bg-panel relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Scored Wallets</span>
-                        <Activity className="h-4 w-4 text-accent-green" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {dashboardStats?.overview?.total_wallets ?? 24}
                         </span>
-                        <span className="text-[10px] font-semibold text-text-secondary bg-white/[0.05] px-1.5 py-0.5 rounded border border-border-weak">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#221508] text-amber-300 border border-amber-600/80">
                           {dashboardStats?.overview?.total_alerts ?? 3} ALERTS
                         </span>
                       </div>
@@ -1600,13 +1501,12 @@ export default function LiveDashboard() {
                   </div>
 
 {/* Z-3: MIDDLE ROW (7:5) - VISUAL TELEMETRY & SERVING GOVERNANCE */}
-                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
                      {/* Left (7 cols): Feature Store Distribution & Signal Enablement */}
-                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between min-h-[300px]">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
-                            <SlidersHorizontal className="h-4 w-4 text-accent-green" />
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Feature Signal Distribution
                           </h3>
                           <p className="text-[11px] text-text-muted mt-0.5">
@@ -1618,7 +1518,7 @@ export default function LiveDashboard() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center flex-1">
                         <div className="md:col-span-5 h-[175px] relative flex items-center justify-center">
                           <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
@@ -1674,7 +1574,6 @@ export default function LiveDashboard() {
                           </div>
                           <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <Activity className="h-3.5 w-3.5 text-accent-green" />
                               <span className="text-xs text-text-secondary">Feature Drift (PSI)</span>
                             </div>
                             <span className="text-xs font-bold font-mono text-accent-green">
@@ -1686,23 +1585,22 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right (5 cols): Real-Time Serving Health & Drift Benchmark */}
-                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between min-h-[300px]">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
-                            <Activity className="h-4 w-4 text-accent-green" />
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Model Serving & Drift Performance
                           </h3>
                           <p className="text-[11px] text-text-muted mt-0.5">
                             Real-time inference latency and drift indices
                           </p>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-accent-green/10 text-accent-green">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           SLO PASS
                         </span>
                       </div>
 
-                      <div className="space-y-3">
+                      <div className="space-y-3 flex-1 flex flex-col justify-center">
                         {/* Metric 1 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
@@ -1752,26 +1650,25 @@ export default function LiveDashboard() {
                   </div>
 
 {/* Z-4: BOTTOM ROW (6:6) - OPERATIONAL INVENTORIES & TABLES */}
-                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
                      {/* Left (6 cols): Active Production Models */}
-                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col min-h-[320px]">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
-                        <div className="flex items-center gap-2">
-                          <Cpu className="h-4 w-4 text-accent-green" />
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak shrink-0">
+                        <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Serving Model Registry
                           </h3>
                         </div>
                         <button
                           type="button"
-                          onClick={() => setAiViewMode("models")}
-                          className="text-[11px] text-accent-green hover:underline font-medium"
+                          onClick={() => setActiveModal("ai_model_registry")}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
-                          View Full Registry →
+                          REGISTRY ↗
                         </button>
                       </div>
 
-                      <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
+                      <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {aiDisplayModels.map((m) => (
                           <div
                             key={m.id}
@@ -1782,10 +1679,10 @@ export default function LiveDashboard() {
                                 <span className="font-mono font-bold text-text-primary truncate">
                                   {m.model_name}
                                 </span>
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase bg-white/[0.05] text-text-secondary border border-border-weak">
+                                <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-zinc-900 text-zinc-400 border border-zinc-700">
                                   {m.version}
                                 </span>
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase bg-white/[0.05] text-text-secondary border border-border-weak">
+                                <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-zinc-900 text-zinc-400 border border-zinc-700">
                                   {m.framework}
                                 </span>
                               </div>
@@ -1795,10 +1692,10 @@ export default function LiveDashboard() {
                             </div>
                             <span
                               className={cn(
-                                "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0",
+                                "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                 m.is_active
-                                  ? "bg-accent-green/10 text-accent-green"
-                                  : "bg-slate-500/10 text-slate-400 border border-slate-500/30"
+                                  ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                  : "bg-zinc-900 text-zinc-400 border border-zinc-700"
                               )}
                             >
                               {m.is_active ? "SERVING" : "STANDBY"}
@@ -1809,35 +1706,33 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right (6 cols): Live Feature Signals Inventory */}
-                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col min-h-[320px]">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
-                        <div className="flex items-center gap-2">
-                          <SlidersHorizontal className="h-4 w-4 text-accent-green" />
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak shrink-0">
+                        <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Feature Store Catalog
                           </h3>
                         </div>
                         <button
                           type="button"
-                          onClick={() => setAiViewMode("features")}
-                          className="text-[11px] text-accent-green hover:underline font-medium"
+                          onClick={() => setActiveModal("ai_feature_store")}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
-                          Manage Features →
+                          FEATURES ↗
                         </button>
                       </div>
 
-                      <div className="mb-2 relative">
-                        <Search className="h-3.5 w-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <div className="mb-2 relative shrink-0">
                         <input
                           type="text"
                           placeholder="Search feature keys or expressions..."
                           value={aiFeatureSearch}
                           onChange={(e) => setAiFeatureSearch(e.target.value)}
-                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md pl-8 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-green/50"
+                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-green/50"
                         />
                       </div>
 
-                      <div className="space-y-2 max-h-[235px] overflow-y-auto pr-1">
+                      <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {aiDisplayFeatures.length === 0 ? (
                           <div className="p-4 text-center text-xs text-text-muted">
                             No matching features found
@@ -1879,74 +1774,22 @@ export default function LiveDashboard() {
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+
             </div>
           ) : role.key === "security_analyst" ? (
-            <div className="space-y-2.5">
-              {secViewMode === "alerts" ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setSecViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-red" />
-                      <span>Back to Security Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Security Alert Queue" subtitle="Manage and filter incoming threat telemetry and flagged transfers" icon={AlertTriangle}>
-                    <AlertQueuePanel alerts={recentAlerts} totalCount={totalAlertCount} alertsSummary={alertsSummary} contextQuery={contextQuery} />
-                  </CardShell>
-                </div>
-              ) : secViewMode === "cases" ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setSecViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-red" />
-                      <span>Back to Security Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Case Investigation Queue" subtitle="High-risk escalated cases requiring analyst triage and on-chain intervention" icon={FileCheck2}>
-                    <CaseQueuePanel cases={caseItems} totalCount={totalCaseCount} caseSummary={caseSummary} contextQuery={contextQuery} />
-                  </CardShell>
-                </div>
-              ) : secViewMode === "actions" ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setSecViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-red" />
-                      <span>Back to Security Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Case Workflow & Actions" subtitle="Live analyst caseload and execution workflows" icon={Zap}>
-                    <CaseActionPanel caseSummary={caseSummary} />
-                  </CardShell>
-                </div>
-              ) : (
-                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
+            <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-4">
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
                     {/* Card 1: Active Threat Alerts */}
                     <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Threat Alerts</span>
-                        <AlertTriangle className="h-4 w-4 text-accent-red" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {totalAlertCount || recentAlerts.length}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-red bg-accent-red/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-red-600 text-white border border-red-500">
                           {alertsSummary?.critical ?? 2} CRITICAL
                         </span>
                       </div>
@@ -1959,13 +1802,12 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Open Cases</span>
-                        <FileCheck2 className="h-4 w-4 text-amber-400" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {totalCaseCount || caseItems.length}
                         </span>
-                        <span className="text-[10px] font-semibold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#221508] text-amber-300 border border-amber-600/80">
                           {caseSummary?.unassigned ?? 3} UNASSIGNED
                         </span>
                       </div>
@@ -1978,13 +1820,12 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Quarantined Tx</span>
-                        <Lock className="h-4 w-4 text-accent-green" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {dashboardStats?.overview?.total_blocked ?? 6}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           MITIGATED
                         </span>
                       </div>
@@ -1997,13 +1838,12 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Mean Triage Time</span>
-                        <Clock className="h-4 w-4 text-accent-blue" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           4.2 min
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           SLA PASS
                         </span>
                       </div>
@@ -2014,13 +1854,12 @@ export default function LiveDashboard() {
                   </div>
 
 {/* Z-3: MIDDLE ROW (7:5) - THREAT SEVERITY & CASE POSTURE */}
-                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
                      {/* Left (7 cols): Severity Breakdown & Threat Vectors */}
-                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between min-h-[300px]">
-                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
-                            <AlertTriangle className="h-4 w-4 text-accent-red" />
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Alert Severity Distribution & Threat Vectors
                           </h3>
                           <p className="text-[11px] text-text-muted mt-0.5">
@@ -2033,7 +1872,7 @@ export default function LiveDashboard() {
                       </div>
 
                       {/* 4 Severity Badges Grid */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3.5 shrink-0">
                         {secSeverityDistribution.map((item) => (
                           <div
                             key={item.name}
@@ -2064,7 +1903,7 @@ export default function LiveDashboard() {
                       </div>
 
                       {/* Categorical Threat Vectors */}
-                      <div className="p-3 rounded-lg bg-bg-elevated/50 border border-border-weak space-y-2 text-xs">
+                      <div className="p-3 rounded-lg bg-bg-elevated/50 border border-border-weak space-y-2 text-xs flex-1 flex flex-col justify-center">
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-text-secondary">Phishing & Domain Deception</span>
                           <span className="font-mono font-semibold text-accent-red">42% of volume (Critical)</span>
@@ -2084,11 +1923,10 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right (5 cols): Case Pipeline & Analyst Workload */}
-                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between min-h-[300px]">
-                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
-                            <FileCheck2 className="h-4 w-4 text-amber-400" />
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Case Pipeline & Analyst Capacity
                           </h3>
                           <p className="text-[11px] text-text-muted mt-0.5">
@@ -2097,14 +1935,14 @@ export default function LiveDashboard() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setSecViewMode("actions")}
-                          className="text-[11px] text-accent-red hover:underline font-medium"
+                          onClick={() => setActiveModal("sec_actions")}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
-                          Triage Actions →
+                          ACTIONS ↗
                         </button>
                       </div>
 
-                      <div className="space-y-3">
+                      <div className="space-y-3 flex-1 flex flex-col justify-center">
                         <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
@@ -2146,53 +1984,51 @@ export default function LiveDashboard() {
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-border-weak flex items-center justify-between text-[11px]">
+                      <div className="pt-2 border-t border-border-weak flex items-center justify-between text-[11px] shrink-0">
                         <span className="text-text-muted">High-Risk Unassigned Backlog:</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-accent-red/20 text-accent-red">
-                          {caseSummary?.high_risk_unassigned ?? 1} Critical Unassigned
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-bold font-mono uppercase tracking-wider bg-red-600 text-white border border-red-500">
+                          {caseSummary?.high_risk_unassigned ?? 1} UNASSIGNED
                         </span>
                       </div>
                     </div>
                   </div>
 
 {/* Z-4: BOTTOM ROW (6:6) - ACTIONABLE STREAMS & INVENTORIES */}
-                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
                      {/* Left (6 cols): Real-Time Alert Incident Stream */}
-                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col min-h-[320px]">
-                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle className="h-4 w-4 text-accent-red" />
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
+                        <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Real-Time Threat Incident Stream
                           </h3>
                         </div>
                         <button
                           type="button"
-                          onClick={() => setSecViewMode("alerts")}
-                          className="text-[11px] text-accent-red hover:underline font-medium"
+                          onClick={() => setActiveModal("sec_alerts")}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-rose-300 hover:text-white bg-zinc-900 hover:bg-rose-950/60 border border-rose-800/80 hover:border-rose-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
-                          View Full Queue →
+                          QUEUE ↗
                         </button>
                       </div>
 
-                      <div className="mb-2 relative">
-                        <Search className="h-3.5 w-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <div className="mb-2 relative shrink-0">
                         <input
                           type="text"
                           placeholder="Search alerts by address, type, or message..."
                           value={secAlertSearch}
                           onChange={(e) => setSecAlertSearch(e.target.value)}
-                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md pl-8 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-red/50"
+                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-red/50"
                         />
                       </div>
 
-                      <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {secFilteredAlerts.length === 0 ? (
                           <div className="p-4 text-center text-xs text-text-muted">
                             No matching alerts found
                           </div>
                         ) : (
-                          secFilteredAlerts.slice(0, 10).map((a, idx) => (
+                          secFilteredAlerts.slice(0, 25).map((a, idx) => (
                             <div
                               key={idx}
                               className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
@@ -2221,41 +2057,39 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right (6 cols): Active Cases Under Investigation */}
-                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col min-h-[320px]">
-                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
-                        <div className="flex items-center gap-2">
-                          <FileCheck2 className="h-4 w-4 text-amber-400" />
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
+                        <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Active Investigation Cases
                           </h3>
                         </div>
                         <button
                           type="button"
-                          onClick={() => setSecViewMode("cases")}
-                          className="text-[11px] text-accent-red hover:underline font-medium"
+                          onClick={() => setActiveModal("sec_cases")}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300 hover:text-white bg-zinc-900 hover:bg-amber-950/60 border border-amber-700/80 hover:border-amber-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
-                          View All Cases →
+                          CASES ↗
                         </button>
                       </div>
 
-                      <div className="mb-2 relative">
-                        <Search className="h-3.5 w-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <div className="mb-2 relative shrink-0">
                         <input
                           type="text"
                           placeholder="Search cases by tx hash, assignee, or status..."
                           value={secCaseSearch}
                           onChange={(e) => setSecCaseSearch(e.target.value)}
-                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md pl-8 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-red/50"
+                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-amber-500/50"
                         />
                       </div>
 
-                      <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {secFilteredCases.length === 0 ? (
                           <div className="p-4 text-center text-xs text-text-muted">
                             No matching cases found
                           </div>
                         ) : (
-                          secFilteredCases.slice(0, 10).map((c, idx) => (
+                          secFilteredCases.slice(0, 25).map((c, idx) => (
                             <div
                               key={idx}
                               className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
@@ -2265,18 +2099,18 @@ export default function LiveDashboard() {
                                   <span className="font-mono font-bold text-text-primary truncate">
                                     {formatAddress(c.tx_hash)}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase bg-white/[0.05] text-text-secondary border border-border-weak">
+                                  <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-zinc-900 text-zinc-400 border border-zinc-700">
                                     {c.value} ETH
                                   </span>
                                   {c.risk_score !== null && (
                                     <span
                                       className={cn(
-                                        "px-1.5 py-0.5 rounded text-[9px] font-mono font-bold",
+                                        "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider",
                                         c.risk_score >= 80
-                                          ? "bg-accent-red/20 text-accent-red"
+                                          ? "bg-red-600 text-white border border-red-500"
                                           : c.risk_score >= 50
-                                          ? "bg-amber-500/20 text-amber-400"
-                                          : "bg-accent-green/20 text-accent-green"
+                                          ? "bg-[#221508] text-amber-300 border border-amber-600/80"
+                                          : "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
                                       )}
                                     >
                                       SCORE {c.risk_score}
@@ -2289,14 +2123,14 @@ export default function LiveDashboard() {
                               </div>
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0 uppercase",
+                                  "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                   c.status === "FRAUD"
-                                    ? "bg-accent-red/10 text-accent-red"
+                                    ? "bg-red-600 text-white border border-red-500"
                                     : c.status === "VERIFIED"
-                                    ? "bg-accent-green/10 text-accent-green"
+                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
                                     : c.status === "UNDER_REVIEW"
-                                    ? "bg-accent-blue/10 text-accent-blue"
-                                    : "bg-amber-500/10 text-amber-400"
+                                    ? "bg-[#0a1424] text-sky-300 border border-sky-600/80"
+                                    : "bg-[#221508] text-amber-300 border border-amber-600/80"
                                 )}
                               >
                                 {c.status}
@@ -2307,91 +2141,23 @@ export default function LiveDashboard() {
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+
             </div>
           ) : role.key === "compliance_risk_manager" ? (
-            <div className="space-y-2.5">
-              {cmpViewMode === "policies" ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setCmpViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-green" />
-                      <span>Back to Compliance Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Regulatory Policy Rulebook" subtitle="Live rule definitions, enforcement actions, and threshold configuration" icon={SlidersHorizontal}>
-                    <PolicyRulesPanel policies={policyRules} reportingSummary={reportingSummary} contextQuery={contextQuery} />
-                  </CardShell>
-                </div>
-              ) : cmpViewMode === "audit" ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setCmpViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-green" />
-                      <span>Back to Compliance Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Audit Coverage & Evidence Trail" subtitle="Verification status and compliance evidence across required regulatory actions" icon={CheckCircle2}>
-                    <AuditPanel auditCompleteness={auditCompleteness} auditGaps={auditGaps} />
-                  </CardShell>
-                </div>
-              ) : cmpViewMode === "batch" ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setCmpViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-green" />
-                      <span>Back to Compliance Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Batch Data Ingest" subtitle="Ingest large historical datasets for bulk AML screening and compliance verification" icon={Layers}>
-                    <BatchUploadPanel />
-                  </CardShell>
-                </div>
-              ) : cmpViewMode === "reporting" ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-1">
-                    <button
-                      type="button"
-                      onClick={() => setCmpViewMode("cockpit")}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-weak bg-bg-panel/80 hover:bg-bg-elevated text-xs font-medium text-text-primary transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="h-4 w-4 text-accent-green" />
-                      <span>Back to Compliance Cockpit</span>
-                    </button>
-                  </div>
-                  <CardShell title="Regulatory Reporting & KPI Dossier" subtitle="30-day compliance summary and control effectiveness indicators" icon={ChartColumn}>
-                    <ReportingSummaryPanel reportingSummary={reportingSummary} controlEffectiveness={controlEffectiveness} auditCompleteness={auditCompleteness} />
-                  </CardShell>
-                </div>
-              ) : (
-                <div className="flex-1 min-h-0 flex flex-col space-y-2.5">
+            <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-4">
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
                     {/* Card 1: Active Policy Guardrails */}
                     <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Policy Guardrails</span>
-                        <SlidersHorizontal className="h-4 w-4 text-accent-green" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {policyRules.filter((p) => p.is_active).length || 6}
                           <span className="text-sm font-normal text-text-muted"> / {policyRules.length || 6}</span>
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           ENFORCED
                         </span>
                       </div>
@@ -2404,13 +2170,12 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Audit Completeness</span>
-                        <CheckCircle2 className="h-4 w-4 text-accent-blue" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {auditCompleteness?.completeness_pct ? `${auditCompleteness.completeness_pct.toFixed(1)}%` : "94.2%"}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           HEALTHY
                         </span>
                       </div>
@@ -2423,13 +2188,12 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Control Effectiveness</span>
-                        <Shield className="h-4 w-4 text-accent-green" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {controlEffectiveness?.metrics?.block_rate_pct ? `${controlEffectiveness.metrics.block_rate_pct.toFixed(1)}%` : "96.5%"}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           OPTIMAL
                         </span>
                       </div>
@@ -2442,13 +2206,12 @@ export default function LiveDashboard() {
                     <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Cleared Volume</span>
-                        <Scale className="h-4 w-4 text-emerald-400" />
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {reportingSummary?.kpis?.blocked_value_eth ? `${(1420.5 - reportingSummary.kpis.blocked_value_eth).toFixed(1)} ETH` : "1,418.2 ETH"}
                         </span>
-                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           VERIFIED
                         </span>
                       </div>
@@ -2459,39 +2222,37 @@ export default function LiveDashboard() {
                   </div>
 
 {/* Z-3: MIDDLE ROW (7:5) - REGULATORY BENCHMARKS & AUDIT ASSURANCE */}
-                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
                      {/* Left (7 cols): Framework Mandates & Assurance Benchmarks */}
-                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between min-h-[300px]">
-                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
-                            <Scale className="h-4 w-4 text-accent-green" />
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Regulatory Framework Adherence & Posture
                           </h3>
                           <p className="text-[11px] text-text-muted mt-0.5">
                             Real-time compliance validation across active frameworks
                           </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setCmpViewMode("reporting")}
-                            className="text-[11px] text-accent-green hover:underline font-medium"
+                            onClick={() => setActiveModal("cmp_reporting")}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                           >
-                            30-Day Reporting →
+                            REPORTS ↗
                           </button>
-                          <span className="text-border-weak">•</span>
                           <button
                             type="button"
-                            onClick={() => setCmpViewMode("batch")}
-                            className="text-[11px] text-accent-green hover:underline font-medium"
+                            onClick={() => setActiveModal("cmp_batch")}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                           >
-                            Batch Upload →
+                            BATCH ↗
                           </button>
                         </div>
                       </div>
 
-                      <div className="space-y-3">
+                      <div className="space-y-3 flex-1 flex flex-col justify-center">
                         {/* Mandate 1 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
@@ -2539,23 +2300,22 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right (5 cols): Audit Gap Analysis & Evidence Posture */}
-                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between min-h-[300px]">
-                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-accent-blue" />
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Audit Trail & Evidence Readiness
                           </h3>
                           <p className="text-[11px] text-text-muted mt-0.5">
                             Status of mandatory regulatory proof points
                           </p>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-accent-green/10 text-accent-green">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           ASSURED
                         </span>
                       </div>
 
-                      <div className="space-y-3">
+                      <div className="space-y-3 flex-1 flex flex-col justify-center">
                         <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                           <span className="text-xs text-text-secondary">Required Audit Actions</span>
                           <span className="text-xs font-bold font-mono text-text-primary">
@@ -2576,10 +2336,9 @@ export default function LiveDashboard() {
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-border-weak flex items-center justify-between text-[11px]">
+                      <div className="pt-2 border-t border-border-weak flex items-center justify-between text-[11px] shrink-0">
                         <span className="text-text-muted">Immutable Ledger Trail:</span>
-                        <span className="text-accent-green font-mono font-semibold flex items-center gap-1">
-                          <CheckCircle2 className="h-3 w-3" />
+                        <span className="text-accent-green font-mono font-semibold">
                           Cryptographically Sealed
                         </span>
                       </div>
@@ -2587,43 +2346,41 @@ export default function LiveDashboard() {
                   </div>
 
 {/* Z-4: BOTTOM ROW (6:6) - POLICY RULEBOOK & AUDIT EVIDENCE */}
-                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
                      {/* Left (6 cols): Active Regulatory Policy Rules */}
-                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col min-h-[320px]">
-                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
-                        <div className="flex items-center gap-2">
-                          <SlidersHorizontal className="h-4 w-4 text-accent-green" />
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
+                        <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Active Regulatory Policy Rules
                           </h3>
                         </div>
                         <button
                           type="button"
-                          onClick={() => setCmpViewMode("policies")}
-                          className="text-[11px] text-accent-green hover:underline font-medium"
+                          onClick={() => setActiveModal("cmp_rules")}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
-                          View Full Rulebook →
+                          RULEBOOK ↗
                         </button>
                       </div>
 
-                      <div className="mb-2 relative">
-                        <Search className="h-3.5 w-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <div className="mb-2 relative shrink-0">
                         <input
                           type="text"
                           placeholder="Search policy rules or descriptions..."
                           value={cmpPolicySearch}
                           onChange={(e) => setCmpPolicySearch(e.target.value)}
-                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md pl-8 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-green/50"
+                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-green/50"
                         />
                       </div>
 
-                      <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                      <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {cmpFilteredPolicies.length === 0 ? (
                           <div className="p-4 text-center text-xs text-text-muted">
                             No matching policies found
                           </div>
                         ) : (
-                          cmpFilteredPolicies.slice(0, 10).map((p) => (
+                          cmpFilteredPolicies.slice(0, 25).map((p) => (
                             <div
                               key={p.id}
                               className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
@@ -2633,10 +2390,10 @@ export default function LiveDashboard() {
                                   <span className="font-mono font-bold text-text-primary truncate">
                                     {p.rule_name}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-white/[0.05] text-text-secondary border border-border-weak">
+                                  <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-zinc-900 text-zinc-400 border border-zinc-700">
                                     P{p.priority}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-accent-blue/10 text-accent-blue">
+                                  <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-[#0a1424] text-sky-300 border border-sky-600/80">
                                     SCORE &gt;= {p.min_risk_score}
                                   </span>
                                 </div>
@@ -2646,10 +2403,10 @@ export default function LiveDashboard() {
                               </div>
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0 uppercase",
+                                  "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                   p.is_active
-                                    ? "bg-accent-green/10 text-accent-green"
-                                    : "bg-slate-500/10 text-slate-400 border border-slate-500/30"
+                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    : "bg-zinc-900 text-zinc-400 border border-zinc-700"
                                 )}
                               >
                                 {p.is_active ? "ACTIVE" : "STANDBY"}
@@ -2661,24 +2418,23 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right (6 cols): Audit Checks Evidence Trail */}
-                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col min-h-[320px]">
-                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3">
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-accent-blue" />
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
+                        <div>
                           <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Evidence Trail & Control Checks
                           </h3>
                         </div>
                         <button
                           type="button"
-                          onClick={() => setCmpViewMode("audit")}
-                          className="text-[11px] text-accent-green hover:underline font-medium"
+                          onClick={() => setActiveModal("cmp_audit")}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
-                          View Audit Evidence →
+                          AUDIT ↗
                         </button>
                       </div>
 
-                      <div className="space-y-2 max-h-[290px] overflow-y-auto pr-1">
+                      <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {auditCompleteness?.checks && auditCompleteness.checks.length > 0 ? (
                           auditCompleteness.checks.map((chk, idx) => (
                             <div
@@ -2695,10 +2451,10 @@ export default function LiveDashboard() {
                               </div>
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0 uppercase",
+                                  "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                   chk.present
-                                    ? "bg-accent-green/10 text-accent-green"
-                                    : "bg-amber-500/10 text-amber-400"
+                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    : "bg-[#221508] text-amber-300 border border-amber-600/80"
                                 )}
                               >
                                 {chk.present ? "VERIFIED" : "GAP"}
@@ -2713,13 +2469,12 @@ export default function LiveDashboard() {
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col gap-2.5 2xl:gap-3.5">
               {/* Default multi-role sidebar view */}
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4 shrink-0">
                 {roleMetricCards.map((card) => (
                   <MetricCard
                     key={card.label}
@@ -2731,13 +2486,127 @@ export default function LiveDashboard() {
                 ))}
               </div>
 
-              <CardShell title={selectedPanel.title} subtitle={selectedPanel.description} icon={ChartColumn}>
+              <CardShell title={selectedPanel.title} subtitle={selectedPanel.description} className="flex-1 min-h-0 flex flex-col">
                 {selectedPanel.content}
               </CardShell>
             </div>
           )}
         </main>
       </div>
+
+      {/* Dynamic Management Modal Dialog Overlay (Backdrop Blur) */}
+      <DashboardModal
+        isOpen={activeModal !== null}
+        onClose={closeModal}
+        title={
+          activeModal === "sys_orgs"
+            ? "Organizations & Partner Tenancy"
+            : activeModal === "sys_api"
+            ? "API & Webhook Access"
+            : activeModal === "ai_model_registry"
+            ? "Model Registry Manager"
+            : activeModal === "ai_feature_store"
+            ? "Feature Store Manager"
+            : activeModal === "sec_actions"
+            ? "Forensic Triage Actions & Workflow"
+            : activeModal === "sec_alerts"
+            ? "Alert Queue & Incident Triage"
+            : activeModal === "sec_cases"
+            ? "Case Management & Investigation Queue"
+            : activeModal === "cmp_reporting"
+            ? "30-Day Executive Compliance & Risk Report"
+            : activeModal === "cmp_batch"
+            ? "Batch Transaction Ingestion & ML Scoring"
+            : activeModal === "cmp_rules"
+            ? "Compliance Rulebook & AML Guardrails"
+            : activeModal === "cmp_audit"
+            ? "Audit Completeness & Assurance Gaps"
+            : ""
+        }
+        subtitle={
+          activeModal === "sys_orgs"
+            ? "Manage partner bank and exchange accounts (Multi-tenant configuration)"
+            : activeModal === "sys_api"
+            ? "Provision API keys and monitor partner connection health"
+            : activeModal === "ai_model_registry"
+            ? "Manage machine learning model artifacts, versions, and deployment posture"
+            : activeModal === "ai_feature_store"
+            ? "Manage signals, expressions, and real-time enablement states"
+            : activeModal === "sec_actions"
+            ? "Investigate wallet graph connectivity, initiate chain-freeze, or sign SAR"
+            : activeModal === "sec_alerts"
+            ? "Real-time multi-chain fraud alarms with risk-level segregation"
+            : activeModal === "sec_cases"
+            ? "Active security tickets requiring compliance & forensic analysts"
+            : activeModal === "cmp_reporting"
+            ? "Download audit-ready KPIs, AML directives compliance, and alert resolution summaries"
+            : activeModal === "cmp_batch"
+            ? "Upload bulk CSV / Excel files for batch pipeline processing"
+            : activeModal === "cmp_rules"
+            ? "Active detection triggers, velocity limits, and sanctions screening policies"
+            : activeModal === "cmp_audit"
+            ? "Cryptographic proof verify, missing action logs, and tamper-evident audit logs"
+            : undefined
+        }
+        badge={
+          activeModal === "sys_orgs" || activeModal === "sys_api"
+            ? "SYSTEM ADMIN"
+            : activeModal === "ai_model_registry" || activeModal === "ai_feature_store"
+            ? "AI DATA ENG"
+            : activeModal === "sec_actions" || activeModal === "sec_alerts" || activeModal === "sec_cases"
+            ? "SEC ANALYST"
+            : "COMPLIANCE"
+        }
+      >
+        {activeModal === "sys_orgs" && <OrganizationPanel />}
+        {activeModal === "sys_api" && <ApiAccessPanel />}
+        {activeModal === "ai_model_registry" && (
+          <ModelRegistryTable models={modelRegistry} activeModels={activeModels} />
+        )}
+        {activeModal === "ai_feature_store" && (
+          <FeatureStoreTable features={featureConfigs} />
+        )}
+        {activeModal === "sec_actions" && (
+          <CaseActionPanel caseSummary={caseSummary} />
+        )}
+        {activeModal === "sec_alerts" && (
+          <AlertQueuePanel
+            alerts={recentAlerts}
+            totalCount={totalAlertCount}
+            alertsSummary={alertsSummary}
+            contextQuery={contextQuery}
+          />
+        )}
+        {activeModal === "sec_cases" && (
+          <CaseQueuePanel
+            cases={caseItems}
+            totalCount={totalCaseCount}
+            caseSummary={caseSummary}
+            contextQuery={contextQuery}
+          />
+        )}
+        {activeModal === "cmp_reporting" && (
+          <ReportingSummaryPanel
+            reportingSummary={reportingSummary}
+            controlEffectiveness={controlEffectiveness}
+            auditCompleteness={auditCompleteness}
+          />
+        )}
+        {activeModal === "cmp_batch" && <BatchUploadPanel />}
+        {activeModal === "cmp_rules" && (
+          <PolicyRulesPanel
+            policies={policyRules}
+            reportingSummary={reportingSummary}
+            contextQuery={contextQuery}
+          />
+        )}
+        {activeModal === "cmp_audit" && (
+          <AuditPanel
+            auditCompleteness={auditCompleteness}
+            auditGaps={auditGaps}
+          />
+        )}
+      </DashboardModal>
     </div>
   );
 }
