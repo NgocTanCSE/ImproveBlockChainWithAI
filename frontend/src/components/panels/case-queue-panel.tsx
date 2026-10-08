@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { authFetch } from "@/lib/auth-fetch";
 import { useToast } from "@/lib/toast-context";
-import { cn } from "@/lib/utils";
 import type { CaseItem, CaseSummary } from "../dashboard-utils";
 import {
   MetricBlock,
@@ -119,22 +118,22 @@ export default function CaseQueuePanel({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-4">
-        <MetricBlock label="Pending" value={formatCompact(caseSummary?.totals.PENDING ?? 0)} helper="Case queue" tone="neutral" />
-        <MetricBlock label="Verified" value={formatCompact(caseSummary?.totals.VERIFIED ?? 0)} helper="Analyst review" tone="neutral" />
-        <MetricBlock label="Fraud" value={formatCompact(caseSummary?.totals.FRAUD ?? 0)} helper="Confirmed risk" tone="critical" />
-        <MetricBlock label="Unassigned" value={formatCompact(caseSummary?.unassigned ?? 0)} helper="Assignment gap" tone="neutral" />
+        <MetricBlock label="Pending" value={formatCompact(caseSummary?.totals.PENDING ?? 0)} helper="Case queue" tone="amber" />
+        <MetricBlock label="Verified" value={formatCompact(caseSummary?.totals.VERIFIED ?? 0)} helper="Analyst review" tone="teal" />
+        <MetricBlock label="Fraud" value={formatCompact(caseSummary?.totals.FRAUD ?? 0)} helper="Confirmed risk" tone="amber" />
+        <MetricBlock label="Unassigned" value={formatCompact(caseSummary?.unassigned ?? 0)} helper="Assignment gap" tone="amber" />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
-          <input
+                    <input
             value={searchTerm}
             onChange={(event) => {
               setSearchTerm(event.target.value);
               setPage(1);
             }}
             placeholder="Search tx hash or wallet"
-            className="h-9 w-full rounded-md border border-[#404040] bg-[#171717] px-3 text-xs text-white placeholder:text-[#737373] outline-none transition focus:border-[#737373]"
+            className="h-10 w-full rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none transition focus:border-border-weak"
           />
         </div>
         <select
@@ -143,7 +142,7 @@ export default function CaseQueuePanel({
             setStatusFilter(event.target.value);
             setPage(1);
           }}
-          className="h-9 rounded-md border border-[#404040] bg-[#171717] px-3 text-xs text-white outline-none"
+          className="h-10 rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none"
         >
           <option value="all">All statuses</option>
           <option value="PENDING">PENDING</option>
@@ -153,45 +152,32 @@ export default function CaseQueuePanel({
         </select>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[#404040] bg-[#202020]">
-        <table className="min-w-full text-sm">
-          <thead className="bg-[#171717] text-[#A3A3A3] border-b border-[#404040]">
+      <div className="overflow-hidden rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="bg-bg-panel text-text-muted">
             <tr>
-              <th className="px-4 py-3 text-left font-medium text-xs"><button type="button" onClick={() => onSort("tx")} className="hover:text-white">TX Hash</button></th>
-              <th className="px-4 py-3 text-left font-medium text-xs"><button type="button" onClick={() => onSort("risk")} className="hover:text-white">Risk</button></th>
-              <th className="px-4 py-3 text-left font-medium text-xs"><button type="button" onClick={() => onSort("status")} className="hover:text-white">Status</button></th>
-              <th className="px-4 py-3 text-left font-medium text-xs">Flag</th>
-              <th className="px-4 py-3 text-left font-medium text-xs">Actions</th>
-              <th className="px-4 py-3 text-left font-medium text-xs">Detail</th>
+              <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("tx")} className="hover:text-text-primary">TX Hash</button></th>
+              <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("risk")} className="hover:text-text-primary">Risk</button></th>
+              <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("status")} className="hover:text-text-primary">Status</button></th>
+              <th className="px-4 py-3 text-left font-medium">Flag</th>
+              <th className="px-4 py-3 text-left font-medium">Actions</th>
+              <th className="px-4 py-3 text-left font-medium">Detail</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#404040] bg-[#202020] text-white">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {pagedCases.map((item) => (
-              <tr key={item.tx_hash} className="hover:bg-[#262626] transition-colors">
+              <tr key={item.tx_hash}>
                 <td className="px-4 py-3 font-mono text-xs">{formatAddress(item.tx_hash)}</td>
-                <td className="px-4 py-3 font-mono text-xs text-[#A3A3A3]">{item.risk_score != null ? formatPercent(item.risk_score * 100) : "-"}</td>
+                <td className="px-4 py-3">{item.risk_score != null ? formatPercent(item.risk_score * 100) : "-"}</td>
+                <td className="px-4 py-3">{item.status}</td>
+                <td className="px-4 py-3">{item.flag_reason ?? (item.is_flagged ? "Flagged" : "-")}</td>
                 <td className="px-4 py-3">
-                  <span
-                    className={cn(
-                      "px-2 py-0.5 rounded-full text-[9px] font-mono uppercase tracking-wider shrink-0",
-                      item.status === "FRAUD"
-                        ? "bg-[#FDE047]/12 text-[#FDE047] border border-[#FDE047]/25 font-bold"
-                        : item.status === "VERIFIED"
-                        ? "bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40 font-medium"
-                        : "bg-white/[0.06] text-[#A3A3A3] border border-[#404040] font-medium"
-                    )}
-                  >
-                    {item.status}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-xs text-[#A3A3A3]">{item.flag_reason ?? (item.is_flagged ? "Flagged" : "-")}</td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     <button
                       type="button"
                       disabled={actingTxHash === item.tx_hash}
                       onClick={() => void handleCaseAction(item.tx_hash, "CONFIRM_FRAUD")}
-                      className="rounded-md border border-[#404040] bg-[#262626] hover:bg-[#303030] text-[#FDE047] px-2 py-1 text-[11px] font-mono transition-colors disabled:opacity-60"
+                      className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
                     >
                       Fraud
                     </button>
@@ -199,7 +185,7 @@ export default function CaseQueuePanel({
                       type="button"
                       disabled={actingTxHash === item.tx_hash}
                       onClick={() => void handleCaseAction(item.tx_hash, "DISMISS")}
-                      className="rounded-md border border-[#404040] bg-[#262626] hover:bg-[#303030] text-[#A3A3A3] hover:text-white px-2 py-1 text-[11px] font-mono transition-colors disabled:opacity-60"
+                      className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
                     >
                       Dismiss
                     </button>
@@ -207,16 +193,16 @@ export default function CaseQueuePanel({
                       type="button"
                       disabled={actingTxHash === item.tx_hash}
                       onClick={() => void handleCaseAction(item.tx_hash, "ESCALATE")}
-                      className="rounded-md border border-[#404040] bg-[#262626] hover:bg-[#303030] text-[#A3A3A3] hover:text-white px-2 py-1 text-[11px] font-mono transition-colors disabled:opacity-60"
+                      className="rounded-none border border-white/15 bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
                     >
                       Escalate
                     </button>
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <Link href={`/insights/case/${encodeURIComponent(item.tx_hash)}${contextQuery}`} className="inline-flex items-center gap-1 text-xs text-[#A3A3A3] hover:text-white transition-colors">
+                  <Link href={`/insights/case/${encodeURIComponent(item.tx_hash)}${contextQuery}`} className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary">
                     Case
-                  </Link>
+                    </Link>
                 </td>
               </tr>
             ))}

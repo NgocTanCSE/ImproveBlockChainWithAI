@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="font-sans antialiased bg-bg-primary text-text-primary selection:bg-[#FDE047]/20 selection:text-[#FDE047]">
+      <body className="font-sans antialiased bg-bg-primary text-text-primary selection:bg-accent-green/20 selection:text-accent-green">
         <Providers>{children}</Providers>
       </body>
     </html>

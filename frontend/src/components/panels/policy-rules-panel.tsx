@@ -1,7 +1,6 @@
 "use client";
 
 import { authFetch } from "@/lib/auth-fetch";
-import { cn } from "@/lib/utils";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -54,13 +53,22 @@ function MetricBlock({
   label: string;
   value: string;
   helper: string;
-  tone?: string;
+  tone: "amber" | "rose" | "violet" | "emerald";
 }) {
+  const toneClass =
+    tone === "amber"
+      ? "border-border-weak bg-bg-elevated"
+      : tone === "rose"
+        ? "border-border-weak bg-bg-elevated"
+        : tone === "violet"
+          ? "border-border-weak bg-bg-elevated"
+          : "border-border-weak bg-bg-elevated";
+
   return (
-    <div className="rounded-xl border border-[#404040] bg-[#202020] p-4 shadow-sm">
-      <p className="text-[11px] font-medium text-[#A3A3A3] tracking-wide">{label}</p>
-      <p className="mt-2 text-2xl font-bold font-mono text-white tracking-tight">{value}</p>
-      <p className="mt-1.5 text-xs text-[#737373]">{helper}</p>
+    <div className={`rounded-none border p-3 ${toneClass}`}>
+      <p className="text-[11px] uppercase tracking-[0.2em] text-text-muted">{label}</p>
+      <p className="mt-2 text-xl font-semibold text-text-primary">{value}</p>
+      <p className="mt-1 text-xs text-text-muted">{helper}</p>
     </div>
   );
 }
@@ -328,25 +336,25 @@ export default function PolicyRulesPanel({
           label="Active rules"
           value={formatCompact(reportingSummary?.kpis?.policy_rules_active ?? mutablePolicies.filter((item) => item.is_active).length)}
           helper="Enforcement surface"
-          tone="neutral"
+          tone="amber"
         />
         <MetricBlock
           label="Blocked transfers"
           value={formatCompact(reportingSummary?.kpis?.blocked_total ?? 0)}
           helper="30-day count"
-          tone="neutral"
+          tone="rose"
         />
         <MetricBlock
           label="Notifications sent"
           value={formatCompact(reportingSummary?.kpis?.notifications_sent ?? 0)}
           helper="Delivery trail"
-          tone="neutral"
+          tone="violet"
         />
         <MetricBlock
           label="Audit events"
           value={formatCompact(reportingSummary?.kpis?.audit_events ?? 0)}
           helper="Evidence trail"
-          tone="neutral"
+          tone="emerald"
         />
       </div>
 
@@ -432,14 +440,14 @@ export default function PolicyRulesPanel({
         </Dialog>
 
         <div className="relative min-w-[220px] flex-1">
-          <input
+                    <input
             value={searchTerm}
             onChange={(event) => {
               setSearchTerm(event.target.value);
               setPage(1);
             }}
             placeholder="Search rule name or description"
-            className="h-9 w-full rounded-md border border-[#404040] bg-[#171717] px-3 text-xs text-white placeholder:text-[#737373] outline-none transition focus:border-[#737373]"
+            className="h-10 w-full rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none transition focus:border-border-weak"
           />
         </div>
         <select
@@ -448,7 +456,7 @@ export default function PolicyRulesPanel({
             setActiveFilter(event.target.value);
             setPage(1);
           }}
-          className="h-9 rounded-md border border-[#404040] bg-[#171717] px-3 text-xs text-white outline-none"
+          className="h-10 rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none"
         >
           <option value="all">All policies</option>
           <option value="active">Active only</option>
@@ -456,59 +464,48 @@ export default function PolicyRulesPanel({
         </select>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[#404040] bg-[#202020]">
-        <table className="min-w-full text-sm">
-          <thead className="bg-[#171717] text-[#A3A3A3] border-b border-[#404040]">
+      <div className="overflow-hidden rounded-none border border-border-weak">
+        <table className="min-w-full border-t-2 border-border-weak text-sm">
+          <thead className="bg-bg-panel text-text-muted">
             <tr>
-              <th className="px-4 py-3 text-left font-medium text-xs">
-                <button type="button" onClick={() => onSort("rule")} className="hover:text-white">
+              <th className="px-4 py-3 text-left font-medium">
+                <button type="button" onClick={() => onSort("rule")} className="hover:text-text-primary">
                   Rule
                 </button>
               </th>
-              <th className="px-4 py-3 text-left font-medium text-xs">
-                <button type="button" onClick={() => onSort("threshold")} className="hover:text-white">
+              <th className="px-4 py-3 text-left font-medium">
+                <button type="button" onClick={() => onSort("threshold")} className="hover:text-text-primary">
                   Threshold
                 </button>
               </th>
-              <th className="px-4 py-3 text-left font-medium text-xs">
-                <button type="button" onClick={() => onSort("priority")} className="hover:text-white">
+              <th className="px-4 py-3 text-left font-medium">
+                <button type="button" onClick={() => onSort("priority")} className="hover:text-text-primary">
                   Priority
                 </button>
               </th>
-              <th className="px-4 py-3 text-left font-medium text-xs">
-                <button type="button" onClick={() => onSort("active")} className="hover:text-white">
+              <th className="px-4 py-3 text-left font-medium">
+                <button type="button" onClick={() => onSort("active")} className="hover:text-text-primary">
                   Active
                 </button>
               </th>
-              <th className="px-4 py-3 text-left font-medium text-xs">Actions</th>
-              <th className="px-4 py-3 text-left font-medium text-xs">Detail</th>
+              <th className="px-4 py-3 text-left font-medium">Actions</th>
+              <th className="px-4 py-3 text-left font-medium">Detail</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#404040] bg-[#202020] text-white">
+          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
             {pagedPolicies.map((policy) => (
-              <tr key={policy.id} className="hover:bg-[#262626] transition-colors">
-                <td className="px-4 py-3 font-mono text-xs">{policy.rule_name}</td>
-                <td className="px-4 py-3 font-mono text-xs text-[#A3A3A3]">{policy.min_risk_score}</td>
-                <td className="px-4 py-3 font-mono text-xs text-[#A3A3A3]">P{policy.priority}</td>
+              <tr key={policy.id}>
+                <td className="px-4 py-3">{policy.rule_name}</td>
+                <td className="px-4 py-3">{policy.min_risk_score}</td>
+                <td className="px-4 py-3">{policy.priority}</td>
+                <td className="px-4 py-3">{policy.is_active ? "Yes" : "No"}</td>
                 <td className="px-4 py-3">
-                  <span
-                    className={cn(
-                      "px-2 py-0.5 rounded-full text-[9px] font-mono uppercase tracking-wider shrink-0 font-medium",
-                      policy.is_active
-                        ? "bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40"
-                        : "bg-white/[0.06] text-[#A3A3A3] border border-[#404040]"
-                    )}
-                  >
-                    {policy.is_active ? "ACTIVE" : "STANDBY"}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     <button
                       type="button"
                       disabled={isMutating}
                       onClick={() => void handleTogglePolicy(policy)}
-                      className="rounded-md border border-[#404040] bg-[#262626] hover:bg-[#303030] text-[#A3A3A3] hover:text-white px-2 py-1 text-[11px] font-mono transition-colors disabled:opacity-60"
+                      className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
                     >
                       {policy.is_active ? "Disable" : "Enable"}
                     </button>
@@ -516,7 +513,7 @@ export default function PolicyRulesPanel({
                       type="button"
                       disabled={isMutating}
                       onClick={() => void handleDeletePolicy(policy)}
-                      className="rounded-md border border-[#404040] bg-[#262626] hover:bg-[#303030] text-[#737373] hover:text-rose-400 px-2 py-1 text-[11px] font-mono transition-colors disabled:opacity-60"
+                      className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
                     >
                       Delete
                     </button>
@@ -525,10 +522,10 @@ export default function PolicyRulesPanel({
                 <td className="px-4 py-3">
                   <Link
                     href={`/insights/policy/${encodeURIComponent(policy.id)}${contextQuery}`}
-                    className="inline-flex items-center gap-1 text-xs text-[#A3A3A3] hover:text-white transition-colors"
+                    className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary"
                   >
                     Policy
-                  </Link>
+                    </Link>
                 </td>
               </tr>
             ))}

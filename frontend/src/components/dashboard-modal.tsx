@@ -59,20 +59,20 @@ export function DashboardModal({
     >
       <div
         className={cn(
-          "relative w-[94vw] max-w-6xl min-h-[580px] max-h-[88vh] bg-[#171717]/98 border border-[#404040] rounded-xl shadow-2xl shadow-black/95 flex flex-col overflow-hidden text-text-primary transition-all duration-200 animate-in zoom-in-95",
+          "relative w-[94vw] max-w-6xl min-h-[580px] max-h-[88vh] bg-[#0c121e]/98 border border-border-weak/80 rounded-md shadow-2xl shadow-black/95 flex flex-col overflow-hidden text-text-primary transition-all duration-200 animate-in zoom-in-95",
           maxWidth
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-[#404040] bg-[#202020] shrink-0">
+        {/* Modal Header (Micro-Hardware Precision) */}
+        <div className="flex items-center justify-between px-5 py-3 border-b border-border-weak bg-bg-panel shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="min-w-0 flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white tracking-tight truncate">
+              <h3 className="text-sm font-bold text-text-primary tracking-tight truncate">
                 {title}
               </h3>
               {badge && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40 shrink-0">
+                <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80 shrink-0">
                   {badge}
                 </span>
               )}
@@ -80,13 +80,13 @@ export function DashboardModal({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 ml-3">
-            <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold text-[#A3A3A3] bg-[#262626] border border-[#404040]">
+            <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-semibold text-zinc-400 bg-zinc-900 border border-zinc-700">
               ESC
             </span>
             <button
               type="button"
               onClick={onClose}
-              className="px-2 py-0.5 rounded text-[#A3A3A3] hover:text-white bg-[#262626] hover:bg-[#323232] border border-[#404040] hover:border-[#525252] active:translate-y-[1px] transition-all cursor-pointer text-xs font-mono font-bold"
+              className="px-2 py-0.5 rounded-[2px] text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer text-xs font-mono font-bold"
               aria-label="Close modal"
             >
               ✕

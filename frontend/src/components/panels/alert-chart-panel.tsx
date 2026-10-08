@@ -97,12 +97,12 @@ export default function AlertChartPanel({ alerts, alertsSummary }: { alerts: Ale
       {/* Main Charts Hub */}
       <div className="grid gap-4 xl:grid-cols-12">
         {/* Severity Impact Chart */}
-        <div className="xl:col-span-5 rounded-xl border border-[#404040] bg-[#202020] p-4 shadow-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-[#404040]">
+        <div className="xl:col-span-5 rounded-lg border border-border-weak bg-bg-panel/90 p-4 shadow-sm">
+          <div className="flex items-center justify-between pb-3 border-b border-border-weak">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-white">Severity Breakdown</h3>
+              <h3 className="text-sm font-semibold text-text-primary">Severity Breakdown</h3>
             </div>
-            <span className="text-xs text-[#A3A3A3]">4 Impact Tiers</span>
+            <span className="text-xs text-text-muted">4 Impact Tiers</span>
           </div>
 
           <div className="h-[280px] w-full pt-4">
@@ -147,12 +147,12 @@ export default function AlertChartPanel({ alerts, alertsSummary }: { alerts: Ale
         </div>
 
         {/* Top Threat Vectors Horizontal Chart */}
-        <div className="xl:col-span-7 rounded-xl border border-[#404040] bg-[#202020] p-4 shadow-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-[#404040]">
+        <div className="xl:col-span-7 rounded-lg border border-border-weak bg-bg-panel/90 p-4 shadow-sm">
+          <div className="flex items-center justify-between pb-3 border-b border-border-weak">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-white">Top Attack Vectors & Exploits</h3>
+              <h3 className="text-sm font-semibold text-text-primary">Top Attack Vectors & Exploits</h3>
             </div>
-            <span className="text-xs text-[#A3A3A3]">By Alert Volume</span>
+            <span className="text-xs text-text-muted">By Alert Volume</span>
           </div>
 
           <div className="h-[280px] w-full pt-4">

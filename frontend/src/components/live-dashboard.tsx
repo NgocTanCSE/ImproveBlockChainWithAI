@@ -293,8 +293,8 @@ export default function LiveDashboard() {
     const enabled = featureConfigs.filter((f) => f.enabled).length;
     const disabled = Math.max(0, featureConfigs.length - enabled);
     return [
-      { name: "Active / Enabled", value: enabled, color: "#FFFFFF" },
-      { name: "Standby / Disabled", value: disabled, color: "#404040" },
+      { name: "Active / Enabled", value: enabled, color: "#10B981" },
+      { name: "Standby / Disabled", value: disabled, color: "#475569" },
     ];
   }, [featureConfigs]);
 
@@ -353,17 +353,17 @@ export default function LiveDashboard() {
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
     if (total === 0) {
       return [
-        { name: "CRITICAL", count: 4, percent: 13, color: "#FDE047" },
-        { name: "HIGH", count: 9, percent: 29, color: "#D4D4D8" },
-        { name: "MEDIUM", count: 12, percent: 39, color: "#A3A3A3" },
-        { name: "LOW", count: 6, percent: 19, color: "#737373" },
+        { name: "CRITICAL", count: 4, percent: 13, color: "#EF4444" },
+        { name: "HIGH", count: 9, percent: 29, color: "#F97316" },
+        { name: "MEDIUM", count: 12, percent: 39, color: "#F59E0B" },
+        { name: "LOW", count: 6, percent: 19, color: "#06B6D4" },
       ];
     }
     return [
-      { name: "CRITICAL", count: counts.CRITICAL, percent: Math.round((counts.CRITICAL / total) * 100), color: "#FDE047" },
-      { name: "HIGH", count: counts.HIGH, percent: Math.round((counts.HIGH / total) * 100), color: "#D4D4D8" },
-      { name: "MEDIUM", count: counts.MEDIUM, percent: Math.round((counts.MEDIUM / total) * 100), color: "#A3A3A3" },
-      { name: "LOW", count: counts.LOW, percent: Math.round((counts.LOW / total) * 100), color: "#737373" },
+      { name: "CRITICAL", count: counts.CRITICAL, percent: Math.round((counts.CRITICAL / total) * 100), color: "#EF4444" },
+      { name: "HIGH", count: counts.HIGH, percent: Math.round((counts.HIGH / total) * 100), color: "#F97316" },
+      { name: "MEDIUM", count: counts.MEDIUM, percent: Math.round((counts.MEDIUM / total) * 100), color: "#F59E0B" },
+      { name: "LOW", count: counts.LOW, percent: Math.round((counts.LOW / total) * 100), color: "#06B6D4" },
     ];
   }, [recentAlerts]);
 
@@ -880,60 +880,60 @@ export default function LiveDashboard() {
       >
         {/* Left: Brand Identity & Live Engine Badge */}
         <div className="flex items-center gap-3">
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-[#202020] text-white font-mono font-bold text-xs shrink-0 border border-[#404040]">
+          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-accent-green/10 text-accent-green font-mono font-bold text-xs shrink-0 border border-accent-green/20">
             OC
-            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#171717] animate-pulse" />
+            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-accent-green ring-2 ring-[#0A0D12] animate-pulse" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold text-white tracking-tight font-sans">
+              <h1 className="text-sm font-bold text-text-primary tracking-tight font-sans">
                 Operations Console
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium text-[#A3A3A3] bg-white/[0.04] border border-[#404040]">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-text-muted bg-white/[0.04] border border-border-weak">
                 v2.4
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-accent-green/10 text-accent-green">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent-green" />
                 LIVE
               </span>
               {activeOrgSlug && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium text-[#A3A3A3] bg-white/[0.04] border border-[#404040]">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-text-secondary bg-white/[0.04] border border-border-weak">
                   {activeOrgSlug.toUpperCase()}
                 </span>
               )}
             </div>
-            <p className="text-[10px] text-[#737373] truncate max-w-[280px] sm:max-w-none">
+            <p className="text-[10px] text-text-muted truncate max-w-[280px] sm:max-w-none">
               Real-time blockchain security diagnostics & AI threat mitigation
             </p>
           </div>
         </div>
 
         {/* Center: Live Cluster Telemetry (Hidden on small, visible on xl+) */}
-        <div className="hidden xl:flex items-center gap-3 px-3 py-1 rounded-lg bg-[#202020] border border-[#404040] text-[11px] font-mono text-[#A3A3A3]">
+        <div className="hidden xl:flex items-center gap-3 px-3 py-1 rounded-lg bg-bg-elevated/40 border border-border-weak/60 text-[11px] font-mono text-text-muted">
           <div className="flex items-center gap-1.5">
-            <span className="text-[#A3A3A3]">EVM:</span>
-            <span className="text-white font-semibold">
+            <span className="text-text-secondary">EVM:</span>
+            <span className="text-text-primary font-semibold">
               {pipelineSummary?.last_block_number ? `#${pipelineSummary.last_block_number.toLocaleString()}` : "Synced"}
             </span>
           </div>
-          <span className="text-[#404040]">•</span>
+          <span className="text-border-weak">•</span>
           <div className="flex items-center gap-1.5">
-            <span className="text-[#A3A3A3]">Throughput:</span>
-            <span className="text-white font-semibold">
+            <span className="text-text-secondary">Throughput:</span>
+            <span className="text-text-primary font-semibold">
               {pipelineSummary?.avg_throughput_tps ? `${pipelineSummary.avg_throughput_tps.toFixed(0)} TPS` : "250 TPS"}
             </span>
           </div>
-          <span className="text-[#404040]">•</span>
+          <span className="text-border-weak">•</span>
           <div className="flex items-center gap-1.5">
-            <span className="text-[#A3A3A3]">Threat Posture:</span>
-            <span className="text-white font-semibold">NOMINAL</span>
+            <span className="text-text-secondary">Threat Posture:</span>
+            <span className="text-accent-green font-semibold">NOMINAL</span>
           </div>
         </div>
 
         {/* Right: Role Navigation + Chain Switcher + Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Role Navigation Switcher — Monochromatic Segmented Control */}
-          <div className="flex items-center gap-0.5 bg-[#202020] border border-[#404040] rounded-lg p-0.5">
+          {/* Role Navigation Switcher — Sleek Hardware Segmented Control */}
+          <div className="flex items-center gap-0.5 bg-bg-elevated/80 border border-border-weak rounded-lg p-0.5">
             {availableRoles.map((entry) => {
               const isActive = entry.key === activeRole;
               const disableRoleButtons = roleSwitchingKey !== null;
@@ -961,10 +961,10 @@ export default function LiveDashboard() {
                   }}
                   title={entry.label}
                   className={cn(
-                    "inline-flex items-center px-2.5 py-1 text-xs rounded-md font-mono font-semibold uppercase tracking-wider transition-all cursor-pointer",
+                    "inline-flex items-center px-2.5 py-1 text-xs rounded-[2px] font-mono font-semibold uppercase tracking-wider transition-all cursor-pointer",
                     isActive
-                      ? "bg-[#262626] text-white font-bold border border-[#525252] shadow-sm"
-                      : "text-[#A3A3A3] hover:text-white hover:bg-white/[0.04]"
+                      ? "bg-bg-panel text-accent-green font-bold border border-emerald-500/30"
+                      : "text-text-secondary hover:text-text-primary hover:bg-white/[0.04]"
                   )}
                 >
                   <span className="hidden sm:inline">{roleDisplayLabel}</span>
@@ -975,7 +975,7 @@ export default function LiveDashboard() {
           </div>
 
           {/* Chain Selector — Segmented Toggle */}
-          <div className="flex items-center gap-0.5 bg-[#202020] border border-[#404040] rounded-md p-0.5">
+          <div className="flex items-center gap-0.5 bg-bg-elevated/80 border border-border-weak rounded-[2px] p-0.5">
             <button
               type="button"
               onClick={() => {
@@ -983,13 +983,13 @@ export default function LiveDashboard() {
                 void loadLiveData(activeRole, "manual", "ethereum");
               }}
               className={cn(
-                "inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-semibold rounded transition-all cursor-pointer",
+                "inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-semibold rounded-[2px] transition-all cursor-pointer",
                 currentChain === "ethereum"
-                  ? "bg-[#262626] text-white border border-[#525252]"
-                  : "text-[#737373] hover:text-[#A3A3A3]"
+                  ? "bg-bg-panel text-accent-green border border-emerald-500/30"
+                  : "text-text-muted hover:text-text-secondary"
               )}
             >
-              <span className={cn("h-1.5 w-1.5 rounded-full", currentChain === "ethereum" ? "bg-emerald-400/80" : "bg-[#525252]")} />
+              <span className={cn("h-1.5 w-1.5 rounded-full", currentChain === "ethereum" ? "bg-accent-green" : "bg-zinc-600")} />
               ETH
             </button>
             <button
@@ -999,13 +999,13 @@ export default function LiveDashboard() {
                 void loadLiveData(activeRole, "manual", "bsc");
               }}
               className={cn(
-                "inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-semibold rounded transition-all cursor-pointer",
+                "inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-semibold rounded-[2px] transition-all cursor-pointer",
                 currentChain === "bsc"
-                  ? "bg-[#262626] text-white border border-[#525252]"
-                  : "text-[#737373] hover:text-[#A3A3A3]"
+                  ? "bg-bg-panel text-amber-400 border border-amber-400/30"
+                  : "text-text-muted hover:text-text-secondary"
               )}
             >
-              <span className={cn("h-1.5 w-1.5 rounded-full", currentChain === "bsc" ? "bg-white/80" : "bg-[#525252]")} />
+              <span className={cn("h-1.5 w-1.5 rounded-full", currentChain === "bsc" ? "bg-amber-400" : "bg-zinc-600")} />
               BSC
             </button>
           </div>
@@ -1015,7 +1015,7 @@ export default function LiveDashboard() {
             type="button"
             onClick={() => void loadLiveData(activeRole, "manual")}
             disabled={isLoading}
-            className="inline-flex items-center px-2.5 py-1 text-xs font-mono font-semibold rounded-md border border-[#404040] bg-[#202020] hover:bg-[#262626] text-[#A3A3A3] hover:text-white active:translate-y-[1px] transition-all cursor-pointer"
+            className="inline-flex items-center px-2.5 py-1 text-xs font-mono font-semibold rounded-[2px] border border-border-weak bg-bg-panel hover:bg-bg-elevated text-text-secondary hover:text-text-primary active:translate-y-[1px] transition-all cursor-pointer"
             title="Refresh live telemetry"
           >
             <span className="hidden sm:inline">{isLoading ? "REFRESHING..." : "REFRESH"}</span>
@@ -1026,7 +1026,7 @@ export default function LiveDashboard() {
           <button
             type="button"
             onClick={toggleHeader}
-            className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-[#404040] bg-[#202020] hover:bg-[#262626] text-[#A3A3A3] hover:text-white active:translate-y-[1px] transition-all cursor-pointer text-xs font-mono font-semibold"
+            className="inline-flex items-center justify-center h-7 w-7 rounded-[2px] border border-border-weak bg-bg-panel hover:bg-bg-elevated text-text-secondary hover:text-accent-green active:translate-y-[1px] transition-all cursor-pointer text-xs font-mono font-semibold"
             title={isHeaderVisible ? "Hide header (more space)" : "Show header"}
           >
             {isHeaderVisible ? "▲" : "▼"}
@@ -1034,15 +1034,15 @@ export default function LiveDashboard() {
 
           {/* User Profile / Logout */}
           {user && (
-            <div className="flex items-center gap-2 border-l border-[#404040] pl-2">
+            <div className="flex items-center gap-2 border-l border-border-weak/80 pl-2">
               <div className="hidden md:flex flex-col text-right">
-                <span className="text-xs font-semibold text-white">{user.username}</span>
-                <span className="text-[9px] text-[#737373] font-mono">{user.role?.toUpperCase() || "USER"}</span>
+                <span className="text-xs font-semibold text-text-primary">{user.username}</span>
+                <span className="text-[9px] text-text-muted font-mono">{user.role?.toUpperCase() || "USER"}</span>
               </div>
               <button
                 type="button"
                 onClick={logout}
-                className="inline-flex items-center justify-center h-7 px-2.5 rounded-md border border-[#404040] bg-[#202020] hover:bg-[#262626] text-[#A3A3A3] hover:text-white active:translate-y-[1px] transition-all cursor-pointer text-[10px] font-mono font-bold"
+                className="inline-flex items-center justify-center h-7 px-2 rounded-[2px] border border-zinc-700 bg-zinc-900 hover:bg-red-950/40 hover:border-red-600/80 text-zinc-300 hover:text-red-400 active:translate-y-[1px] transition-all cursor-pointer text-[10px] font-mono font-bold"
                 title="Logout"
               >
                 EXIT
@@ -1155,365 +1155,365 @@ export default function LiveDashboard() {
                   </div>
 
 {/* Z-PATTERN ROW 2: TELEMETRY FLOW (LEFT 60%) & SLO BENCHMARKS (RIGHT 40%) */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
-                      {/* Area Chart: Liquidity Stream */}
-                      <div className="lg:col-span-7 xl:col-span-8 p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] shadow-sm flex flex-col h-full min-h-0">
-                        <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#404040] flex-wrap gap-2 shrink-0">
-                          <div>
-                            <h4 className="text-sm font-semibold text-white">
-                              Network Liquidity Flow
-                            </h4>
-                            <p className="text-xs text-[#737373]">Inflow vs. Outflow stream • Live telemetry window</p>
-                          </div>
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/30 px-2.5 py-0.5 text-[10px] font-medium text-emerald-400/80 border border-emerald-800/40 font-mono">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                            {flowStats.length > 0 ? "Live Snapshots" : "Pipeline Telemetry"}
-                          </span>
-                        </div>
-
-                        <div className="flex-1 min-h-[180px] w-full pt-2">
-                          <ResponsiveContainer width="100%" height="100%">
-                           <AreaChart data={flowChartData} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
-                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.05)" vertical={false} />
-                             <XAxis dataKey="date" tick={{ fill: "#737373", fontSize: 11 }} stroke="rgba(255, 255, 255, 0.05)" tickLine={false} axisLine={false} />
-                             <YAxis tick={{ fill: "#737373", fontSize: 11 }} stroke="rgba(255, 255, 255, 0.05)" tickLine={false} axisLine={false} />
-                             <Tooltip
-                               contentStyle={{
-                                 backgroundColor: "#202020",
-                                 borderColor: "#404040",
-                                 borderRadius: "8px",
-                                 color: "#FFFFFF",
-                                 fontSize: "12px",
-                                 boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
-                               }}
-                               formatter={(value: number, name: string) => [`${value} ETH`, name]}
-                             />
-                             <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: "10px", fontSize: "11px" }} iconType="circle" />
-                             <Area type="monotone" dataKey="inflow" stroke="#FFFFFF" strokeWidth={1.5} fill="#FFFFFF" fillOpacity={0.05} name="Inflow" isAnimationActive={false} />
-                             <Area type="monotone" dataKey="outflow" stroke="#737373" strokeWidth={1.5} fill="#737373" fillOpacity={0.05} name="Outflow" isAnimationActive={false} />
-                           </AreaChart>
-                         </ResponsiveContainer>
-                       </div>
-                     </div>
-
-                     {/* Right: SLO Benchmarks */}
-                     <div className="lg:col-span-5 xl:col-span-4 p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] shadow-sm flex flex-col justify-between h-full min-h-0">
-                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#404040]">
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
+                     {/* Area Chart: Liquidity Stream */}
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col h-full min-h-0">
+                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak flex-wrap gap-2 shrink-0">
                          <div>
-                           <h4 className="text-sm font-semibold text-white">
-                             SLO & Latency Performance
+                           <h4 className="text-sm font-semibold text-text-primary">
+                             Network Liquidity Flow
                            </h4>
-                           <p className="text-xs text-[#737373]">Service level objectives & error budget burn</p>
+                           <p className="text-xs text-text-muted">Inflow vs. Outflow stream • Live telemetry window</p>
                          </div>
-                         <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
-                           SLO PASSED
+                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400 border border-emerald-500/20 font-mono">
+                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                           {flowStats.length > 0 ? "Live Snapshots" : "Pipeline Telemetry"}
                          </span>
                        </div>
 
-                       <div className="space-y-3 pt-1">
-                         <div className="bg-[#262626] border border-[#404040] p-2.5 rounded-lg">
-                           <div className="flex items-center justify-between text-xs font-mono mb-1">
-                             <span className="text-[#A3A3A3]">Ingest Latency (p95)</span>
-                             <span className="text-white font-bold">
-                               {sloMetrics ? `${sloMetrics.latency_slo.ingest_p95_ms.toFixed(0)} ms` : "431 ms"}
-                               <span className="text-[#737373] font-normal text-[10px] ml-1">
-                                 (Target: {sloMetrics ? `${sloMetrics.latency_slo.ingest_target_ms.toFixed(0)} ms` : "500 ms"})
-                               </span>
-                             </span>
-                           </div>
-                           <div className="h-2 w-full bg-white/[0.06] rounded-full overflow-hidden">
-                             <div
-                               className="h-full bg-emerald-500/80 transition-all rounded-full"
-                               style={{ width: `${Math.min(100, ((sloMetrics?.latency_slo.ingest_p95_ms || 431) / (sloMetrics?.latency_slo.ingest_target_ms || 500)) * 100)}%` }}
-                             />
-                           </div>
-                         </div>
+                       <div className="flex-1 min-h-[180px] w-full pt-2">
+                         <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={flowChartData} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.08)" vertical={false} />
+                            <XAxis dataKey="date" tick={{ fill: "#71717A", fontSize: 11 }} stroke="rgba(255, 255, 255, 0.08)" tickLine={false} axisLine={false} />
+                            <YAxis tick={{ fill: "#71717A", fontSize: 11 }} stroke="rgba(255, 255, 255, 0.08)" tickLine={false} axisLine={false} />
+                            <Tooltip
+                              contentStyle={{
+                                backgroundColor: "#12131A",
+                                borderColor: "rgba(255, 255, 255, 0.12)",
+                                borderRadius: "8px",
+                                color: "#E4E4E7",
+                                fontSize: "12px",
+                                boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
+                              }}
+                              formatter={(value: number, name: string) => [`${value} ETH`, name]}
+                            />
+                            <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: "10px", fontSize: "11px" }} iconType="circle" />
+                            <Area type="monotone" dataKey="inflow" stroke="#10B981" strokeWidth={1.5} fill="#10B981" fillOpacity={0.06} name="Inflow" isAnimationActive={false} />
+                            <Area type="monotone" dataKey="outflow" stroke="#F59E0B" strokeWidth={1.5} fill="#F59E0B" fillOpacity={0.06} name="Outflow" isAnimationActive={false} />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
 
-                         <div className="bg-[#262626] border border-[#404040] p-2.5 rounded-lg">
-                           <div className="flex items-center justify-between text-xs font-mono mb-1">
-                             <span className="text-[#A3A3A3]">Decode Latency (p95)</span>
-                             <span className="text-white font-bold">
-                               {sloMetrics ? `${sloMetrics.latency_slo.decode_p95_ms.toFixed(0)} ms` : "177 ms"}
-                               <span className="text-[#737373] font-normal text-[10px] ml-1">
-                                 (Target: {sloMetrics ? `${sloMetrics.latency_slo.decode_target_ms.toFixed(0)} ms` : "200 ms"})
-                               </span>
-                             </span>
-                           </div>
-                           <div className="h-2 w-full bg-white/[0.06] rounded-full overflow-hidden">
-                             <div
-                               className="h-full bg-emerald-500/80 transition-all rounded-full"
-                               style={{ width: `${Math.min(100, ((sloMetrics?.latency_slo.decode_p95_ms || 177) / (sloMetrics?.latency_slo.decode_target_ms || 200)) * 100)}%` }}
-                             />
-                           </div>
-                         </div>
+{/* Right: SLO Benchmarks */}
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel shadow-sm flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak">
+                        <div>
+                          <h4 className="text-sm font-semibold text-text-primary">
+                            SLO & Latency Performance
+                          </h4>
+                          <p className="text-xs text-text-muted">Service level objectives & error budget burn</p>
+                        </div>
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                          SLO PASSED
+                        </span>
+                      </div>
 
-                         <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                           <div className="bg-[#262626] border border-[#404040] p-2 rounded-lg">
-                             <span className="text-[10px] text-[#737373] block">Error Budget Burn</span>
-                             <span className="text-sm font-bold text-white">
-                               {sloMetrics ? formatPercent(sloMetrics.endpoint_health.error_budget_burn_pct) : "0.0%"}
-                             </span>
-                             <span className="text-[10px] text-[#737373] block mt-0.5">Budget intact (100%)</span>
-                           </div>
-                           <div className="bg-[#262626] border border-[#404040] p-2 rounded-lg">
-                             <span className="text-[10px] text-[#737373] block">Data Integrity</span>
-                             <span className="text-sm font-bold text-white">
-                               {dataIntegrity?.overall_ok !== false ? "100% OK" : "VERIFIED"}
-                             </span>
-                             <span className="text-[10px] text-[#737373] block mt-0.5">Audit trail clean</span>
-                           </div>
-                         </div>
-                       </div>
-                     </div>
-                   </div>
+                      <div className="space-y-3 pt-1">
+                        <div className="bg-bg-elevated/70 border border-border-weak p-2.5 rounded-md">
+                          <div className="flex items-center justify-between text-xs font-mono mb-1">
+                            <span className="text-text-muted">Ingest Latency (p95)</span>
+                            <span className="text-accent-green font-bold">
+                              {sloMetrics ? `${sloMetrics.latency_slo.ingest_p95_ms.toFixed(0)} ms` : "431 ms"}
+                              <span className="text-text-muted font-normal text-[10px] ml-1">
+                                (Target: {sloMetrics ? `${sloMetrics.latency_slo.ingest_target_ms.toFixed(0)} ms` : "500 ms"})
+                              </span>
+                            </span>
+                          </div>
+                          <div className="h-2 w-full bg-white/[0.06] rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-accent-green transition-all"
+                              style={{ width: `${Math.min(100, ((sloMetrics?.latency_slo.ingest_p95_ms || 431) / (sloMetrics?.latency_slo.ingest_target_ms || 500)) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
 
-                   {/* Z-PATTERN ROW 3: NODE TOPOLOGY & PIPELINE SAMPLES (LEFT) & LIVE LOGS (RIGHT) */}
+                        <div className="bg-bg-elevated/70 border border-border-weak p-2.5 rounded-md">
+                          <div className="flex items-center justify-between text-xs font-mono mb-1">
+                            <span className="text-text-muted">Decode Latency (p95)</span>
+                            <span className="text-accent-green font-bold">
+                              {sloMetrics ? `${sloMetrics.latency_slo.decode_p95_ms.toFixed(0)} ms` : "177 ms"}
+                              <span className="text-text-muted font-normal text-[10px] ml-1">
+                                (Target: {sloMetrics ? `${sloMetrics.latency_slo.decode_target_ms.toFixed(0)} ms` : "200 ms"})
+                              </span>
+                            </span>
+                          </div>
+                          <div className="h-2 w-full bg-white/[0.06] rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-accent-green transition-all"
+                              style={{ width: `${Math.min(100, ((sloMetrics?.latency_slo.decode_p95_ms || 177) / (sloMetrics?.latency_slo.decode_target_ms || 200)) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+                          <div className="bg-bg-elevated/70 border border-border-weak p-2 rounded-md">
+                            <span className="text-[10px] text-text-muted block">Error Budget Burn</span>
+                            <span className="text-sm font-bold text-accent-green">
+                              {sloMetrics ? formatPercent(sloMetrics.endpoint_health.error_budget_burn_pct) : "0.0%"}
+                            </span>
+                            <span className="text-[10px] text-text-muted block mt-0.5">Budget intact (100%)</span>
+                          </div>
+                          <div className="bg-bg-elevated/70 border border-border-weak p-2 rounded-md">
+                            <span className="text-[10px] text-text-muted block">Data Integrity</span>
+                            <span className="text-sm font-bold text-accent-green">
+                              {dataIntegrity?.overall_ok !== false ? "100% OK" : "VERIFIED"}
+                            </span>
+                            <span className="text-[10px] text-text-muted block mt-0.5">Audit trail clean</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+{/* Z-PATTERN ROW 3: NODE TOPOLOGY & PIPELINE SAMPLES (LEFT) & LIVE LOGS (RIGHT) */}
                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
                      {/* Node Cluster & Pipeline */}
-                     <div className="lg:col-span-6 xl:col-span-7 p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col h-full min-h-0">
-                       <div className="flex items-center justify-between pb-2 mb-3 border-b border-[#404040] shrink-0">
-                         <div>
-                           <h4 className="text-sm font-semibold text-white">
-                             Node Cluster Topology ({sloMetrics?.endpoint_health.healthy_active || 6}/{sloMetrics?.endpoint_health.active || 6} Nodes)
-                           </h4>
-                           <p className="text-xs text-[#737373]">Sentinel validators & RPC ingest infrastructure</p>
-                         </div>
-                         <div className="flex items-center gap-1.5">
-                           <button
-                             type="button"
-                             onClick={() => setActiveModal("sys_orgs")}
-                             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] hover:border-[#525252] active:translate-y-[1px] transition-all cursor-pointer"
-                           >
-                             ORGS ↗
-                           </button>
-                           <button
-                             type="button"
-                             onClick={() => setActiveModal("sys_api")}
-                             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] hover:border-[#525252] active:translate-y-[1px] transition-all cursor-pointer"
-                           >
-                             API KEYS ↗
-                           </button>
-                         </div>
-                       </div>
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-3 border-b border-border-weak shrink-0">
+                        <div>
+                          <h4 className="text-sm font-semibold text-text-primary">
+                            Node Cluster Topology ({sloMetrics?.endpoint_health.healthy_active || 6}/{sloMetrics?.endpoint_health.active || 6} Nodes)
+                          </h4>
+                          <p className="text-xs text-text-muted">Sentinel validators & RPC ingest infrastructure</p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setActiveModal("sys_orgs")}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
+                          >
+                            ORGS ↗
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveModal("sys_api")}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
+                          >
+                            API KEYS ↗
+                          </button>
+                        </div>
+                      </div>
 
-                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 shrink-0">
-                         {sysNodesList.map((node, idx) => (
-                           <div key={idx} className="bg-[#262626] border border-[#404040] p-2 rounded-lg font-mono text-xs">
-                             <div className="flex items-center justify-between mb-1">
-                               <span className="text-white font-semibold truncate text-[11px]">{node.name}</span>
-                               <span className="h-2 w-2 rounded-full bg-emerald-400/80 shrink-0 ml-1" />
-                             </div>
-                             <div className="text-[10px] text-[#737373] flex items-center justify-between">
-                               <span>{node.protocol}</span>
-                               <span className="text-white font-bold">{node.latency}</span>
-                             </div>
-                           </div>
-                         ))}
-                       </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 shrink-0">
+                        {sysNodesList.map((node, idx) => (
+                          <div key={idx} className="bg-bg-elevated/80 border border-border-weak p-2 rounded-md font-mono text-xs">
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-text-primary font-semibold truncate text-[11px]">{node.name}</span>
+                              <span className="h-2 w-2 rounded-full bg-accent-green shrink-0 ml-1" />
+                            </div>
+                            <div className="text-[10px] text-text-muted flex items-center justify-between">
+                              <span>{node.protocol}</span>
+                              <span className="text-accent-green font-bold">{node.latency}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
 
-                       <div className="border border-[#404040] rounded-lg overflow-hidden mt-auto flex-1 min-h-0 flex flex-col">
-                         <div className="bg-[#262626] px-3 py-1.5 border-b border-[#404040] text-[11px] font-mono font-semibold text-[#A3A3A3] flex items-center justify-between shrink-0">
-                           <span>LATEST PIPELINE SAMPLES</span>
-                           <span className="text-[#737373] text-[10px]">Avg TPS: {pipelineSummary?.avg_throughput_tps != null ? pipelineSummary.avg_throughput_tps.toFixed(1) : "—"}</span>
-                         </div>
-                         <div className="overflow-x-auto flex-1 min-h-0 overflow-y-auto">
-                           <table className="min-w-full text-left font-mono text-xs">
-                             <thead className="bg-[#202020] text-[#737373] text-[10px] uppercase sticky top-0">
-                               <tr>
-                                 <th className="px-3 py-1.5">Chain</th>
-                                 <th className="px-3 py-1.5">Block</th>
-                                 <th className="px-3 py-1.5">TPS</th>
-                                 <th className="px-3 py-1.5">Ingest</th>
-                                 <th className="px-3 py-1.5">Decode</th>
-                               </tr>
-                             </thead>
-                             <tbody className="divide-y divide-[#404040]/50 text-white text-[11px]">
-                               {sysPipelineSamples.map((m, i) => (
-                                 <tr key={i} className="hover:bg-white/[0.02]">
-                                   <td className="px-3 py-1 text-white font-semibold">{m.chain}</td>
-                                   <td className="px-3 py-1 text-[#737373]">{m.block_number ?? "-"}</td>
-                                   <td className="px-3 py-1">{m.throughput_tps != null ? m.throughput_tps.toFixed(1) : "-"}</td>
-                                   <td className="px-3 py-1 text-[#A3A3A3]">{m.ingestion_latency_ms != null ? `${m.ingestion_latency_ms}ms` : "-"}</td>
-                                   <td className="px-3 py-1 text-[#A3A3A3]">{m.decode_latency_ms != null ? `${m.decode_latency_ms}ms` : "-"}</td>
-                                 </tr>
-                               ))}
-                             </tbody>
-                           </table>
-                         </div>
-                       </div>
-                     </div>
+                      <div className="border border-border-weak rounded overflow-hidden mt-auto flex-1 min-h-0 flex flex-col">
+                        <div className="bg-bg-elevated/60 px-3 py-1.5 border-b border-border-weak text-[11px] font-mono font-semibold text-text-secondary flex items-center justify-between shrink-0">
+                          <span>LATEST PIPELINE SAMPLES</span>
+                          <span className="text-text-muted text-[10px]">Avg TPS: {pipelineSummary?.avg_throughput_tps != null ? pipelineSummary.avg_throughput_tps.toFixed(1) : "—"}</span>
+                        </div>
+                        <div className="overflow-x-auto flex-1 min-h-0 overflow-y-auto">
+                          <table className="min-w-full text-left font-mono text-xs">
+                            <thead className="bg-bg-panel text-text-muted text-[10px] uppercase sticky top-0">
+                              <tr>
+                                <th className="px-3 py-1.5">Chain</th>
+                                <th className="px-3 py-1.5">Block</th>
+                                <th className="px-3 py-1.5">TPS</th>
+                                <th className="px-3 py-1.5">Ingest</th>
+                                <th className="px-3 py-1.5">Decode</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border-weak/50 text-text-primary text-[11px]">
+                              {sysPipelineSamples.map((m, i) => (
+                                <tr key={i} className="hover:bg-white/[0.02]">
+                                  <td className="px-3 py-1 text-accent-green font-semibold">{m.chain}</td>
+                                  <td className="px-3 py-1 text-text-muted">{m.block_number ?? "-"}</td>
+                                  <td className="px-3 py-1">{m.throughput_tps != null ? m.throughput_tps.toFixed(1) : "-"}</td>
+                                  <td className="px-3 py-1 text-text-secondary">{m.ingestion_latency_ms != null ? `${m.ingestion_latency_ms}ms` : "-"}</td>
+                                  <td className="px-3 py-1 text-text-secondary">{m.decode_latency_ms != null ? `${m.decode_latency_ms}ms` : "-"}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
 
-                     {/* Live Diagnostics Logs */}
-                     <div className="lg:col-span-6 xl:col-span-5 p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col h-full min-h-0">
-                       <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-[#404040] gap-2 shrink-0">
-                         <div>
-                           <h4 className="text-sm font-semibold text-white">
-                             Live Diagnostics Logs
-                           </h4>
-                           <p className="text-xs text-[#737373]">Real-time system diagnostics & API monitoring stream</p>
-                         </div>
+{/* Live Diagnostics Logs */}
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col h-full min-h-0">
+                      <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-border-weak gap-2 shrink-0">
+                        <div>
+                          <h4 className="text-sm font-semibold text-text-primary">
+                            Live Diagnostics Logs
+                          </h4>
+                          <p className="text-xs text-text-muted">Real-time system diagnostics & API monitoring stream</p>
+                        </div>
 
-                         <div className="flex items-center gap-1.5 text-xs font-mono">
-                           <div className="relative">
-                             <input
-                               type="text"
-                               placeholder="Filter logs..."
-                               value={sysLogSearch}
-                               onChange={(e) => setSysLogSearch(e.target.value)}
-                               className="bg-[#262626] border border-[#404040] text-[11px] text-white px-2.5 py-0.5 rounded focus:border-[#525252] focus:outline-none w-28 sm:w-36"
-                             />
-                           </div>
-                           <select
-                             value={sysLogFilter}
-                             onChange={(e) => setSysLogFilter(e.target.value)}
-                             className="bg-[#262626] border border-[#404040] text-[11px] text-white px-1.5 py-0.5 rounded focus:border-[#525252] focus:outline-none font-mono"
-                           >
-                             <option value="all">ALL</option>
-                             <option value="info">INFO</option>
-                             <option value="warn">WARN</option>
-                             <option value="error">ERROR</option>
-                           </select>
-                         </div>
-                       </div>
+                        <div className="flex items-center gap-1.5 text-xs font-mono">
+                          <div className="relative">
+                            <input
+                              type="text"
+                              placeholder="Filter logs..."
+                              value={sysLogSearch}
+                              onChange={(e) => setSysLogSearch(e.target.value)}
+                              className="bg-bg-elevated border border-border-weak text-[11px] text-text-primary px-2.5 py-0.5 rounded focus:border-accent-green focus:outline-none w-28 sm:w-36"
+                            />
+                          </div>
+                          <select
+                            value={sysLogFilter}
+                            onChange={(e) => setSysLogFilter(e.target.value)}
+                            className="bg-bg-elevated border border-border-weak text-[11px] text-text-primary px-1.5 py-0.5 rounded focus:border-accent-green focus:outline-none font-mono"
+                          >
+                            <option value="all">ALL</option>
+                            <option value="info">INFO</option>
+                            <option value="warn">WARN</option>
+                            <option value="error">ERROR</option>
+                          </select>
+                        </div>
+                      </div>
 
-                       <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 font-mono text-xs pr-1">
-                         {sysFilteredLogs.length === 0 ? (
-                           <div className="p-6 text-center text-[#737373] text-xs">
-                             No diagnostics events matching filter criteria.
-                           </div>
-                         ) : (
-                           sysFilteredLogs.map((log, idx) => {
-                             const isWarn = log.log_type?.toLowerCase().includes("warn");
-                             const isError = log.log_type?.toLowerCase().includes("error");
-                             return (
-                               <div
-                                 key={idx}
-                                 className="p-2 rounded-lg bg-[#262626] border border-[#404040] hover:border-[#525252] transition-colors flex items-start justify-between gap-2 text-[11px]"
-                               >
-                                 <div className="flex items-start gap-2 min-w-0">
-                                   <span
-                                     className={cn(
-                                       "px-2 py-0.5 rounded-full text-[9px] font-mono shrink-0 mt-0.5",
-                                       isError
-                                         ? "bg-[#FDE047]/12 text-[#FDE047] border border-[#FDE047]/25 font-bold tracking-wider"
-                                         : isWarn
-                                         ? "bg-white/[0.06] text-[#A3A3A3] border border-[#404040] font-medium"
-                                         : "bg-white/[0.04] text-[#737373] border border-[#404040]/70 font-medium"
-                                     )}
-                                   >
-                                     {log.log_type || "INFO"}
-                                   </span>
-                                   <div className="truncate">
-                                     <p className="text-white truncate">{log.message}</p>
-                                     {log.endpoint && (
-                                       <p className="text-[10px] text-[#737373] truncate">{log.endpoint}</p>
-                                     )}
-                                   </div>
-                                 </div>
-                                 <span className="text-[10px] text-[#737373] shrink-0">
-                                   {new Date(log.timestamp || Date.now()).toLocaleTimeString()}
-                                 </span>
-                               </div>
-                             );
-                           })
-                         )}
-                       </div>
-                     </div>
-                   </div>
-             </div>
+                      <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 font-mono text-xs pr-1">
+                        {sysFilteredLogs.length === 0 ? (
+                          <div className="p-6 text-center text-text-muted text-xs">
+                            No diagnostics events matching filter criteria.
+                          </div>
+                        ) : (
+                          sysFilteredLogs.map((log, idx) => {
+                            const isWarn = log.log_type?.toLowerCase().includes("warn");
+                            const isError = log.log_type?.toLowerCase().includes("error");
+                            return (
+                              <div
+                                key={idx}
+                                className="p-2 rounded bg-bg-elevated/70 border border-border-weak hover:border-border-weak/80 transition-colors flex items-start justify-between gap-2 text-[11px]"
+                              >
+                                <div className="flex items-start gap-2 min-w-0">
+                                  <span
+                                    className={cn(
+                                      "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider shrink-0 mt-0.5",
+                                      isError
+                                        ? "bg-red-600 text-white border border-red-500"
+                                        : isWarn
+                                        ? "bg-[#221508] text-amber-300 border border-amber-600/80"
+                                        : "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    )}
+                                  >
+                                    {log.log_type || "INFO"}
+                                  </span>
+                                  <div className="truncate">
+                                    <p className="text-text-primary truncate">{log.message}</p>
+                                    {log.endpoint && (
+                                      <p className="text-[10px] text-text-muted truncate">{log.endpoint}</p>
+                                    )}
+                                  </div>
+                                </div>
+                                <span className="text-[10px] text-text-muted shrink-0">
+                                  {new Date(log.timestamp || Date.now()).toLocaleTimeString()}
+                                </span>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  </div>
+            </div>
           ) : role.key === "ai_data_engineer" ? (
             <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-4">
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
                     {/* Card 1: Feature Signals */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] shadow-sm relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#737373] mb-2">
+                    <div className="p-3 rounded-lg border border-border-weak bg-bg-panel relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Feature Signals</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {featureConfigs.filter((f) => f.enabled).length || 5}
-                          <span className="text-sm font-normal text-[#737373]"> / {featureConfigs.length || 6}</span>
+                          <span className="text-sm font-normal text-text-muted"> / {featureConfigs.length || 6}</span>
                         </span>
-                        <span className="text-[10px] font-mono font-medium text-emerald-400/80 bg-emerald-950/30 border border-emerald-800/40 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           {Math.round(((featureConfigs.filter((f) => f.enabled).length || 5) / (featureConfigs.length || 6)) * 100)}% ACTIVE
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#737373] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         Real-time stream & batch features
                       </p>
                     </div>
 
                     {/* Card 2: Active Models */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] shadow-sm relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#737373] mb-2">
+                    <div className="p-3 rounded-lg border border-border-weak bg-bg-panel relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Active Serving Models</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {aiDisplayModels.filter((m) => m.is_active).length}
-                          <span className="text-sm font-normal text-[#737373]"> / {aiDisplayModels.length}</span>
+                          <span className="text-sm font-normal text-text-muted"> / {aiDisplayModels.length}</span>
                         </span>
-                        <span className="text-[10px] font-mono font-medium text-emerald-400/80 bg-emerald-950/30 border border-emerald-800/40 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-semibold text-accent-green bg-accent-green/10 px-1.5 py-0.5 rounded">
                           SERVING
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#737373] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         ONNX & TorchScript endpoints online
                       </p>
                     </div>
 
                     {/* Card 3: Inference Latency p95 */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] shadow-sm relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#737373] mb-2">
+                    <div className="p-3 rounded-lg border border-border-weak bg-bg-panel relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Inference p95</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {pipelineMetrics[0]?.ingestion_latency_ms ? `${pipelineMetrics[0].ingestion_latency_ms.toFixed(1)}ms` : "42.8ms"}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           OPTIMAL
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#737373] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         Target &lt; 150ms · GPU-Accelerated
                       </p>
                     </div>
 
                     {/* Card 4: Evaluated Entities */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] shadow-sm relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#737373] mb-2">
+                    <div className="p-3 rounded-lg border border-border-weak bg-bg-panel relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Scored Wallets</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {dashboardStats?.overview?.total_wallets ?? 24}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-white/[0.06] text-[#A3A3A3] border border-[#404040]">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#221508] text-amber-300 border border-amber-600/80">
                           {dashboardStats?.overview?.total_alerts ?? 3} ALERTS
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#737373] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         Live graph threat evaluation
                       </p>
                     </div>
                   </div>
 
-                  {/* Z-3: MIDDLE ROW (7:5) - VISUAL TELEMETRY & SERVING GOVERNANCE */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
-                    {/* Left (7 cols): Feature Store Distribution & Signal Enablement */}
-                    <div className="lg:col-span-7 xl:col-span-8 p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] shadow-sm flex flex-col justify-between h-full min-h-0">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#404040] shrink-0">
+{/* Z-3: MIDDLE ROW (7:5) - VISUAL TELEMETRY & SERVING GOVERNANCE */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
+                     {/* Left (7 cols): Feature Store Distribution & Signal Enablement */}
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Feature Signal Distribution
                           </h3>
-                          <p className="text-[11px] text-[#737373] mt-0.5">
+                          <p className="text-[11px] text-text-muted mt-0.5">
                             Signal enablement and real-time drift tracking
                           </p>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#262626] border border-[#404040] text-[#A3A3A3]">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-bg-elevated text-text-secondary">
                           {featureConfigs.length} Registered Signals
                         </span>
                       </div>
@@ -1537,47 +1537,46 @@ export default function LiveDashboard() {
                               </Pie>
                               <Tooltip
                                 contentStyle={{
-                                  backgroundColor: "#202020",
-                                  borderColor: "#404040",
-                                  borderRadius: "8px",
+                                  backgroundColor: "#12141A",
+                                  borderColor: "rgba(255, 255, 255, 0.12)",
+                                  borderRadius: "6px",
                                   fontSize: "11px",
-                                  color: "#FFFFFF",
                                 }}
                               />
                             </PieChart>
                           </ResponsiveContainer>
                           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                            <span className="text-lg font-bold font-mono text-white">
+                            <span className="text-lg font-bold font-mono text-text-primary">
                               {Math.round(((featureConfigs.filter((f) => f.enabled).length || 5) / (featureConfigs.length || 6)) * 100)}%
                             </span>
-                            <span className="text-[9px] uppercase tracking-wider text-[#737373]">Enabled</span>
+                            <span className="text-[9px] uppercase tracking-wider text-text-muted">Enabled</span>
                           </div>
                         </div>
 
                         <div className="md:col-span-7 space-y-2">
-                          <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
+                          <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
-                              <span className="text-xs text-[#A3A3A3]">Active Signal Features</span>
+                              <span className="h-2 w-2 rounded-full bg-accent-green" />
+                              <span className="text-xs text-text-secondary">Active Signal Features</span>
                             </div>
-                            <span className="text-xs font-bold font-mono text-white">
+                            <span className="text-xs font-bold font-mono text-text-primary">
                               {featureConfigs.filter((f) => f.enabled).length || 5} signals
                             </span>
                           </div>
-                          <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
+                          <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="h-2 w-2 rounded-full bg-[#737373]" />
-                              <span className="text-xs text-[#A3A3A3]">Standby Signals</span>
+                              <span className="h-2 w-2 rounded-full bg-slate-500" />
+                              <span className="text-xs text-text-secondary">Standby Signals</span>
                             </div>
-                            <span className="text-xs font-bold font-mono text-white">
+                            <span className="text-xs font-bold font-mono text-text-primary">
                               {Math.max(0, featureConfigs.length - (featureConfigs.filter((f) => f.enabled).length || 5))} signals
                             </span>
                           </div>
-                          <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
+                          <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs text-[#A3A3A3]">Feature Drift (PSI)</span>
+                              <span className="text-xs text-text-secondary">Feature Drift (PSI)</span>
                             </div>
-                            <span className="text-xs font-bold font-mono text-white">
+                            <span className="text-xs font-bold font-mono text-accent-green">
                               0.018 (Optimal)
                             </span>
                           </div>
@@ -1585,18 +1584,18 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right (5 cols): Real-Time Serving Health & Drift Benchmark */}
-                    <div className="lg:col-span-5 xl:col-span-4 p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] shadow-sm flex flex-col justify-between h-full min-h-0">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#404040] shrink-0">
+{/* Right (5 cols): Real-Time Serving Health & Drift Benchmark */}
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Model Serving & Drift Performance
                           </h3>
-                          <p className="text-[11px] text-[#737373] mt-0.5">
+                          <p className="text-[11px] text-text-muted mt-0.5">
                             Real-time inference latency and drift indices
                           </p>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           SLO PASS
                         </span>
                       </div>
@@ -1605,65 +1604,65 @@ export default function LiveDashboard() {
                         {/* Metric 1 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
-                            <span className="text-[#A3A3A3]">Inference Latency (p95)</span>
-                            <span className="font-mono font-semibold text-white">42.8ms / 150ms max</span>
+                            <span className="text-text-secondary">Inference Latency (p95)</span>
+                            <span className="font-mono font-semibold text-text-primary">42.8ms / 150ms max</span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-[#171717] overflow-hidden">
-                            <div className="h-full bg-emerald-500/80 rounded-full" style={{ width: "28%" }} />
+                          <div className="h-1.5 w-full rounded-full bg-bg-elevated overflow-hidden">
+                            <div className="h-full bg-accent-green rounded-full" style={{ width: "28%" }} />
                           </div>
                         </div>
 
                         {/* Metric 2 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
-                            <span className="text-[#A3A3A3]">Concept Drift Index (PSI)</span>
-                            <span className="font-mono font-semibold text-white">0.032 / 0.150 alert threshold</span>
+                            <span className="text-text-secondary">Concept Drift Index (PSI)</span>
+                            <span className="font-mono font-semibold text-accent-green">0.032 / 0.150 alert threshold</span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-[#171717] overflow-hidden">
-                            <div className="h-full bg-white/80 rounded-full" style={{ width: "21%" }} />
+                          <div className="h-1.5 w-full rounded-full bg-bg-elevated overflow-hidden">
+                            <div className="h-full bg-accent-green rounded-full" style={{ width: "21%" }} />
                           </div>
                         </div>
 
                         {/* Metric 3 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
-                            <span className="text-[#A3A3A3]">Feature Store Freshness</span>
-                            <span className="font-mono font-semibold text-white">99.8% &lt; 300ms</span>
+                            <span className="text-text-secondary">Feature Store Freshness</span>
+                            <span className="font-mono font-semibold text-text-primary">99.8% &lt; 300ms</span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-[#171717] overflow-hidden">
-                            <div className="h-full bg-[#A3A3A3] rounded-full" style={{ width: "99.8%" }} />
+                          <div className="h-1.5 w-full rounded-full bg-bg-elevated overflow-hidden">
+                            <div className="h-full bg-text-secondary rounded-full" style={{ width: "99.8%" }} />
                           </div>
                         </div>
 
                         {/* Runtime Engines Pill Grid */}
-                        <div className="pt-2 border-t border-[#404040] grid grid-cols-2 gap-2 text-[11px]">
-                          <div className="p-2 rounded-lg bg-[#262626] border border-[#404040]">
-                            <p className="text-[10px] text-[#737373] uppercase font-semibold">ONNX Runtime</p>
-                            <p className="text-white font-mono font-semibold mt-0.5">Healthy · 8.4k req/s</p>
+                        <div className="pt-2 border-t border-border-weak grid grid-cols-2 gap-2 text-[11px]">
+                          <div className="p-2 rounded bg-bg-elevated/70 border border-border-weak">
+                            <p className="text-[10px] text-text-muted uppercase font-semibold">ONNX Runtime</p>
+                            <p className="text-text-primary font-mono font-semibold mt-0.5">Healthy · 8.4k req/s</p>
                           </div>
-                          <div className="p-2 rounded-lg bg-[#262626] border border-[#404040]">
-                            <p className="text-[10px] text-[#737373] uppercase font-semibold">PyTorch Engine</p>
-                            <p className="text-white font-mono font-semibold mt-0.5">TorchScript · 2.1k req/s</p>
+                          <div className="p-2 rounded bg-bg-elevated/70 border border-border-weak">
+                            <p className="text-[10px] text-text-muted uppercase font-semibold">PyTorch Engine</p>
+                            <p className="text-text-primary font-mono font-semibold mt-0.5">TorchScript · 2.1k req/s</p>
                           </div>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Z-4: BOTTOM ROW (6:6) - OPERATIONAL INVENTORIES & TABLES */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
-                    {/* Left (6 cols): Active Production Models */}
-                    <div className="lg:col-span-6 xl:col-span-7 p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] shadow-sm flex flex-col h-full min-h-0">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#404040] shrink-0">
+{/* Z-4: BOTTOM ROW (6:6) - OPERATIONAL INVENTORIES & TABLES */}
+                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
+                     {/* Left (6 cols): Active Production Models */}
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Serving Model Registry
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveModal("ai_model_registry")}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] hover:border-[#525252] active:translate-y-[1px] transition-all cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
                           REGISTRY ↗
                         </button>
@@ -1673,30 +1672,30 @@ export default function LiveDashboard() {
                         {aiDisplayModels.map((m) => (
                           <div
                             key={m.id}
-                            className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] hover:border-[#525252] transition-colors flex items-center justify-between gap-3 text-xs"
+                            className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-white truncate">
+                                <span className="font-mono font-bold text-text-primary truncate">
                                   {m.model_name}
                                 </span>
-                                <span className="px-2 py-0.5 rounded-full text-[9px] font-mono uppercase bg-white/[0.04] text-[#A3A3A3] border border-[#404040]">
+                                <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-zinc-900 text-zinc-400 border border-zinc-700">
                                   {m.version}
                                 </span>
-                                <span className="px-2 py-0.5 rounded-full text-[9px] font-mono uppercase bg-white/[0.04] text-[#A3A3A3] border border-[#404040]">
+                                <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-zinc-900 text-zinc-400 border border-zinc-700">
                                   {m.framework}
                                 </span>
                               </div>
-                              <p className="text-[10px] text-[#737373] mt-0.5 truncate">
+                              <p className="text-[10px] text-text-muted mt-0.5 truncate">
                                 {m.promoted_at ? `Promoted: ${new Date(m.promoted_at).toLocaleDateString()} by ${m.promoted_by || "system"}` : "Staged in candidate registry"}
                               </p>
                             </div>
                             <span
                               className={cn(
-                                "px-2 py-0.5 rounded-full text-[9px] font-mono font-medium tracking-wide uppercase shrink-0",
+                                "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                 m.is_active
-                                  ? "bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40"
-                                  : "bg-white/[0.06] text-[#A3A3A3] border border-[#404040]"
+                                  ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                  : "bg-zinc-900 text-zinc-400 border border-zinc-700"
                               )}
                             >
                               {m.is_active ? "SERVING" : "STANDBY"}
@@ -1706,18 +1705,18 @@ export default function LiveDashboard() {
                       </div>
                     </div>
 
-                    {/* Right (6 cols): Live Feature Signals Inventory */}
-                    <div className="lg:col-span-6 xl:col-span-5 p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] shadow-sm flex flex-col h-full min-h-0">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#404040] shrink-0">
+{/* Right (6 cols): Live Feature Signals Inventory */}
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-lg border border-border-weak bg-bg-panel flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Feature Store Catalog
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveModal("ai_feature_store")}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] hover:border-[#525252] active:translate-y-[1px] transition-all cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
                           FEATURES ↗
                         </button>
@@ -1729,42 +1728,42 @@ export default function LiveDashboard() {
                           placeholder="Search feature keys or expressions..."
                           value={aiFeatureSearch}
                           onChange={(e) => setAiFeatureSearch(e.target.value)}
-                          className="w-full bg-[#262626] border border-[#404040] rounded-md px-3 py-1.5 text-xs text-white placeholder:text-[#737373] focus:outline-none focus:border-[#525252]"
+                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-green/50"
                         />
                       </div>
 
                       <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {aiDisplayFeatures.length === 0 ? (
-                          <div className="p-4 text-center text-xs text-[#737373]">
+                          <div className="p-4 text-center text-xs text-text-muted">
                             No matching features found
                           </div>
                         ) : (
                           aiDisplayFeatures.map((f) => (
                             <div
                               key={f.id}
-                              className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] hover:border-[#525252] transition-colors flex items-center justify-between gap-3 text-xs"
+                              className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-mono font-bold text-white truncate">
+                                  <span className="font-mono font-bold text-text-primary truncate">
                                     {f.feature_key}
                                   </span>
                                   {f.owner_user_id && (
-                                    <span className="text-[10px] text-[#737373]">
+                                    <span className="text-[10px] text-text-muted">
                                       @{f.owner_user_id}
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[10px] font-mono text-[#A3A3A3] mt-0.5 truncate max-w-[320px]">
+                                <p className="text-[10px] font-mono text-text-secondary mt-0.5 truncate max-w-[320px]">
                                   {f.expression || "Raw aggregate"}
                                 </p>
                               </div>
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded-full text-[10px] font-mono font-medium tracking-wide shrink-0",
+                                  "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shrink-0",
                                   f.enabled
-                                    ? "bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40"
-                                    : "bg-white/[0.06] text-[#A3A3A3] border border-[#404040]"
+                                    ? "bg-accent-green/10 text-accent-green"
+                                    : "bg-slate-500/10 text-slate-400 border border-slate-500/30"
                                 )}
                               >
                                 {f.enabled ? "ACTIVE" : "STANDBY"}
@@ -1782,73 +1781,73 @@ export default function LiveDashboard() {
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
                     {/* Card 1: Active Threat Alerts */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-2">
+                    <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Threat Alerts</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {totalAlertCount || recentAlerts.length}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[#FDE047]/12 text-[#FDE047] border border-[#FDE047]/25">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-red-600 text-white border border-red-500">
                           {alertsSummary?.critical ?? 2} CRITICAL
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A3A3A3] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         {alertsSummary?.high ?? 5} High · {alertsSummary?.medium ?? 8} Medium
                       </p>
                     </div>
 
                     {/* Card 2: Open Security Cases */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-2">
+                    <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Open Cases</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {totalCaseCount || caseItems.length}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-white/[0.06] text-[#A3A3A3] border border-[#404040]">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#221508] text-amber-300 border border-amber-600/80">
                           {caseSummary?.unassigned ?? 3} UNASSIGNED
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A3A3A3] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         {caseSummary?.totals?.PENDING ?? 4} Pending · {caseSummary?.totals?.UNDER_REVIEW ?? 3} Under Review
                       </p>
                     </div>
 
                     {/* Card 3: Intercepted & Quarantined */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-2">
+                    <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Quarantined Tx</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {dashboardStats?.overview?.total_blocked ?? 6}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           MITIGATED
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A3A3A3] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         Autonomous on-chain firewall active
                       </p>
                     </div>
 
                     {/* Card 4: Mean Triage Time (MTTR) */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-2">
+                    <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Mean Triage Time</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           4.2 min
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           SLA PASS
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A3A3A3] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         Target &lt; 15.0 min escalation threshold
                       </p>
                     </div>
@@ -1857,17 +1856,17 @@ export default function LiveDashboard() {
 {/* Z-3: MIDDLE ROW (7:5) - THREAT SEVERITY & CASE POSTURE */}
                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
                      {/* Left (7 cols): Severity Breakdown & Threat Vectors */}
-                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col justify-between h-full min-h-0">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#404040] mb-3 shrink-0">
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Alert Severity Distribution & Threat Vectors
                           </h3>
-                          <p className="text-[11px] text-[#A3A3A3] mt-0.5">
+                          <p className="text-[11px] text-text-muted mt-0.5">
                             Real-time threat triage profile and category breakdown
                           </p>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#262626] text-[#A3A3A3] border border-[#404040]">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-bg-elevated text-text-secondary">
                           {recentAlerts.length} Active Feeds
                         </span>
                       </div>
@@ -1877,29 +1876,26 @@ export default function LiveDashboard() {
                         {secSeverityDistribution.map((item) => (
                           <div
                             key={item.name}
-                            className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex flex-col justify-between"
+                            className="p-2.5 rounded-lg bg-bg-elevated/70 border border-border-weak flex flex-col justify-between"
                           >
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#A3A3A3]">
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                               {item.name}
                             </span>
                             <div className="flex items-baseline justify-between mt-1">
-                              <span className="text-xl font-bold font-mono text-white">
+                              <span className="text-xl font-bold font-mono text-text-primary">
                                 {item.count}
                               </span>
                               <span
                                 className="text-[10px] font-bold font-mono"
-                                style={{ color: item.name === "CRITICAL" ? "#FDE047" : "#A3A3A3" }}
+                                style={{ color: item.color }}
                               >
                                 {item.percent}%
                               </span>
                             </div>
-                            <div className="h-1.5 w-full rounded-full bg-[#171717] overflow-hidden mt-2">
+                            <div className="h-1.5 w-full rounded-full bg-bg-panel overflow-hidden mt-2">
                               <div
                                 className="h-full rounded-full"
-                                style={{
-                                  width: `${item.percent}%`,
-                                  backgroundColor: item.name === "CRITICAL" ? "#FDE047" : "#737373",
-                                }}
+                                style={{ width: `${item.percent}%`, backgroundColor: item.color }}
                               />
                             </div>
                           </div>
@@ -1907,90 +1903,90 @@ export default function LiveDashboard() {
                       </div>
 
                       {/* Categorical Threat Vectors */}
-                      <div className="p-3 rounded-lg bg-[#262626] border border-[#404040] space-y-2 text-xs flex-1 flex flex-col justify-center">
+                      <div className="p-3 rounded-lg bg-bg-elevated/50 border border-border-weak space-y-2 text-xs flex-1 flex flex-col justify-center">
                         <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-[#A3A3A3]">Phishing & Domain Deception</span>
-                          <span className="font-mono font-semibold text-[#FDE047]">42% of volume (Critical)</span>
+                          <span className="text-text-secondary">Phishing & Domain Deception</span>
+                          <span className="font-mono font-semibold text-accent-red">42% of volume (Critical)</span>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-[#171717] overflow-hidden">
-                          <div className="h-full bg-[#FDE047] rounded-full" style={{ width: "42%" }} />
+                        <div className="h-1.5 w-full rounded-full bg-bg-panel overflow-hidden">
+                          <div className="h-full bg-accent-red rounded-full" style={{ width: "42%" }} />
                         </div>
 
                         <div className="flex justify-between items-center text-[11px] pt-1">
-                          <span className="text-[#A3A3A3]">Mixer & High-Risk Liquidity Hop</span>
-                          <span className="font-mono font-semibold text-[#D4D4D8]">31% of volume (Elevated)</span>
+                          <span className="text-text-secondary">Mixer & High-Risk Liquidity Hop</span>
+                          <span className="font-mono font-semibold text-amber-400">31% of volume (Elevated)</span>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-[#171717] overflow-hidden">
-                          <div className="h-full bg-[#737373] rounded-full" style={{ width: "31%" }} />
+                        <div className="h-1.5 w-full rounded-full bg-bg-panel overflow-hidden">
+                          <div className="h-full bg-amber-400 rounded-full" style={{ width: "31%" }} />
                         </div>
                       </div>
                     </div>
 
 {/* Right (5 cols): Case Pipeline & Analyst Workload */}
-                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col justify-between h-full min-h-0">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#404040] mb-3 shrink-0">
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Case Pipeline & Analyst Capacity
                           </h3>
-                          <p className="text-[11px] text-[#A3A3A3] mt-0.5">
+                          <p className="text-[11px] text-text-muted mt-0.5">
                             Status breakdown across open fraud investigations
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveModal("sec_actions")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-mono text-[10px] font-medium tracking-wider text-[#A3A3A3] hover:text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
                           ACTIONS ↗
                         </button>
                       </div>
 
                       <div className="space-y-3 flex-1 flex flex-col justify-center">
-                        <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
+                        <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-[#737373]" />
-                            <span className="text-xs text-[#A3A3A3]">Pending Analyst Review</span>
+                            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                            <span className="text-xs text-text-secondary">Pending Analyst Review</span>
                           </div>
-                          <span className="text-xs font-bold font-mono text-white">
+                          <span className="text-xs font-bold font-mono text-text-primary">
                             {caseSummary?.totals?.PENDING ?? 4} cases
                           </span>
                         </div>
 
-                        <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
+                        <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-[#A3A3A3]" />
-                            <span className="text-xs text-[#A3A3A3]">Under Active Investigation</span>
+                            <span className="h-2.5 w-2.5 rounded-full bg-accent-blue" />
+                            <span className="text-xs text-text-secondary">Under Active Investigation</span>
                           </div>
-                          <span className="text-xs font-bold font-mono text-white">
+                          <span className="text-xs font-bold font-mono text-text-primary">
                             {caseSummary?.totals?.UNDER_REVIEW ?? 3} cases
                           </span>
                         </div>
 
-                        <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
+                        <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-[#FDE047]" />
-                            <span className="text-xs text-[#A3A3A3]">Confirmed Fraud & Blocklist</span>
+                            <span className="h-2.5 w-2.5 rounded-full bg-accent-red" />
+                            <span className="text-xs text-text-secondary">Confirmed Fraud & Blocklist</span>
                           </div>
-                          <span className="text-xs font-bold font-mono text-[#FDE047]">
+                          <span className="text-xs font-bold font-mono text-accent-red">
                             {caseSummary?.totals?.FRAUD ?? 2} cases
                           </span>
                         </div>
 
-                        <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
+                        <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
-                            <span className="text-xs text-[#A3A3A3]">Verified / False Positive</span>
+                            <span className="h-2.5 w-2.5 rounded-full bg-accent-green" />
+                            <span className="text-xs text-text-secondary">Verified / False Positive</span>
                           </div>
-                          <span className="text-xs font-bold font-mono text-white">
+                          <span className="text-xs font-bold font-mono text-accent-green">
                             {caseSummary?.totals?.VERIFIED ?? 8} cases
                           </span>
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-[#404040] flex items-center justify-between text-[11px] shrink-0">
-                        <span className="text-[#A3A3A3]">High-Risk Unassigned Backlog:</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-white/[0.06] text-[#A3A3A3] border border-[#404040]">
+                      <div className="pt-2 border-t border-border-weak flex items-center justify-between text-[11px] shrink-0">
+                        <span className="text-text-muted">High-Risk Unassigned Backlog:</span>
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-bold font-mono uppercase tracking-wider bg-red-600 text-white border border-red-500">
                           {caseSummary?.high_risk_unassigned ?? 1} UNASSIGNED
                         </span>
                       </div>
@@ -2000,17 +1996,17 @@ export default function LiveDashboard() {
 {/* Z-4: BOTTOM ROW (6:6) - ACTIONABLE STREAMS & INVENTORIES */}
                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
                      {/* Left (6 cols): Real-Time Alert Incident Stream */}
-                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col h-full min-h-0">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#404040] mb-3 shrink-0">
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Real-Time Threat Incident Stream
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveModal("sec_alerts")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-mono text-[10px] font-medium tracking-wider text-[#A3A3A3] hover:text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-rose-300 hover:text-white bg-zinc-900 hover:bg-rose-950/60 border border-rose-800/80 hover:border-rose-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
                           QUEUE ↗
                         </button>
@@ -2022,36 +2018,36 @@ export default function LiveDashboard() {
                           placeholder="Search alerts by address, type, or message..."
                           value={secAlertSearch}
                           onChange={(e) => setSecAlertSearch(e.target.value)}
-                          className="w-full bg-[#171717] border border-[#404040] rounded-md px-3 py-1.5 text-xs text-white placeholder:text-[#737373] focus:outline-none focus:border-[#737373]"
+                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-red/50"
                         />
                       </div>
 
                       <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {secFilteredAlerts.length === 0 ? (
-                          <div className="p-4 text-center text-xs text-[#737373]">
+                          <div className="p-4 text-center text-xs text-text-muted">
                             No matching alerts found
                           </div>
                         ) : (
                           secFilteredAlerts.slice(0, 25).map((a, idx) => (
                             <div
                               key={idx}
-                              className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] hover:border-[#525252] transition-colors flex items-center justify-between gap-3 text-xs"
+                              className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                   <SeverityPill severity={a.severity} />
-                                  <span className="font-mono font-bold text-white truncate">
+                                  <span className="font-mono font-bold text-text-primary truncate">
                                     {a.alert_type}
                                   </span>
-                                  <span className="text-[10px] font-mono text-[#A3A3A3] truncate">
+                                  <span className="text-[10px] font-mono text-text-muted truncate">
                                     {formatAddress(a.wallet_address)}
                                   </span>
                                 </div>
-                                <p className="text-[10px] text-[#A3A3A3] mt-0.5 truncate max-w-[340px]">
+                                <p className="text-[10px] text-text-secondary mt-0.5 truncate max-w-[340px]">
                                   {a.message}
                                 </p>
                               </div>
-                              <span className="text-[10px] text-[#737373] shrink-0 font-mono">
+                              <span className="text-[10px] text-text-muted shrink-0 font-mono">
                                 {new Date(a.detected_at || Date.now()).toLocaleTimeString()}
                               </span>
                             </div>
@@ -2061,17 +2057,17 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right (6 cols): Active Cases Under Investigation */}
-                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col h-full min-h-0">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#404040] mb-3 shrink-0">
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Active Investigation Cases
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveModal("sec_cases")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-mono text-[10px] font-medium tracking-wider text-[#A3A3A3] hover:text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300 hover:text-white bg-zinc-900 hover:bg-amber-950/60 border border-amber-700/80 hover:border-amber-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
                           CASES ↗
                         </button>
@@ -2083,47 +2079,58 @@ export default function LiveDashboard() {
                           placeholder="Search cases by tx hash, assignee, or status..."
                           value={secCaseSearch}
                           onChange={(e) => setSecCaseSearch(e.target.value)}
-                          className="w-full bg-[#171717] border border-[#404040] rounded-md px-3 py-1.5 text-xs text-white placeholder:text-[#737373] focus:outline-none focus:border-[#737373]"
+                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-amber-500/50"
                         />
                       </div>
 
                       <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {secFilteredCases.length === 0 ? (
-                          <div className="p-4 text-center text-xs text-[#737373]">
+                          <div className="p-4 text-center text-xs text-text-muted">
                             No matching cases found
                           </div>
                         ) : (
                           secFilteredCases.slice(0, 25).map((c, idx) => (
                             <div
                               key={idx}
-                              className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] hover:border-[#525252] transition-colors flex items-center justify-between gap-3 text-xs"
+                              className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-mono font-bold text-white truncate">
+                                  <span className="font-mono font-bold text-text-primary truncate">
                                     {formatAddress(c.tx_hash)}
                                   </span>
-                                  <span className="px-2 py-0.5 rounded-full text-[9px] font-mono uppercase bg-[#171717] text-[#A3A3A3] border border-[#404040]">
+                                  <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-zinc-900 text-zinc-400 border border-zinc-700">
                                     {c.value} ETH
                                   </span>
                                   {c.risk_score !== null && (
-                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-medium uppercase tracking-wide bg-white/[0.06] text-[#A3A3A3] border border-[#404040]">
+                                    <span
+                                      className={cn(
+                                        "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider",
+                                        c.risk_score >= 80
+                                          ? "bg-red-600 text-white border border-red-500"
+                                          : c.risk_score >= 50
+                                          ? "bg-[#221508] text-amber-300 border border-amber-600/80"
+                                          : "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                      )}
+                                    >
                                       SCORE {c.risk_score}
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[10px] text-[#737373] mt-0.5 truncate">
+                                <p className="text-[10px] text-text-muted mt-0.5 truncate">
                                   Assignee: {c.assigned_to || "Unassigned"} · {c.flag_reason || "Anomaly flagged"}
                                 </p>
                               </div>
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded-full text-[9px] font-mono uppercase tracking-wider shrink-0",
+                                  "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                   c.status === "FRAUD"
-                                    ? "bg-[#FDE047]/12 text-[#FDE047] border border-[#FDE047]/25 font-bold"
+                                    ? "bg-red-600 text-white border border-red-500"
                                     : c.status === "VERIFIED"
-                                    ? "bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40 font-medium"
-                                    : "bg-white/[0.06] text-[#A3A3A3] border border-[#404040] font-medium"
+                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    : c.status === "UNDER_REVIEW"
+                                    ? "bg-[#0a1424] text-sky-300 border border-sky-600/80"
+                                    : "bg-[#221508] text-amber-300 border border-amber-600/80"
                                 )}
                               >
                                 {c.status}
@@ -2141,74 +2148,74 @@ export default function LiveDashboard() {
                   {/* Z-2: TOP EXECUTIVE KPIS (4 Columns) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
                     {/* Card 1: Active Policy Guardrails */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-2">
+                    <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Policy Guardrails</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {policyRules.filter((p) => p.is_active).length || 6}
-                          <span className="text-sm font-normal text-[#737373]"> / {policyRules.length || 6}</span>
+                          <span className="text-sm font-normal text-text-muted"> / {policyRules.length || 6}</span>
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           ENFORCED
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A3A3A3] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         100% Core Mandates Active
                       </p>
                     </div>
 
                     {/* Card 2: Audit Trail Completeness */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-2">
+                    <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Audit Completeness</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {auditCompleteness?.completeness_pct ? `${auditCompleteness.completeness_pct.toFixed(1)}%` : "94.2%"}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           HEALTHY
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A3A3A3] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         {auditGaps?.missing_count ?? 1} Open evidence gaps
                       </p>
                     </div>
 
                     {/* Card 3: Control Effectiveness */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-2">
+                    <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Control Effectiveness</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {controlEffectiveness?.metrics?.block_rate_pct ? `${controlEffectiveness.metrics.block_rate_pct.toFixed(1)}%` : "96.5%"}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           OPTIMAL
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A3A3A3] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         Decision coverage {controlEffectiveness?.metrics?.decision_coverage ?? 100}%
                       </p>
                     </div>
 
                     {/* Card 4: Compliance Cleared Volume */}
-                    <div className="p-3 rounded-xl border border-[#404040] bg-[#202020] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-2">
+                    <div className="p-3 rounded-xl border border-border-weak bg-bg-panel/60 relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-xs text-text-muted mb-2">
                         <span className="font-semibold uppercase tracking-wider text-[10px]">Cleared Volume</span>
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-white">
+                        <span className="text-2xl font-bold font-mono text-text-primary">
                           {reportingSummary?.kpis?.blocked_value_eth ? `${(1420.5 - reportingSummary.kpis.blocked_value_eth).toFixed(1)} ETH` : "1,418.2 ETH"}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           VERIFIED
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A3A3A3] mt-2">
+                      <p className="text-[11px] text-text-muted mt-2">
                         Zero sanctions breaches recorded
                       </p>
                     </div>
@@ -2217,13 +2224,13 @@ export default function LiveDashboard() {
 {/* Z-3: MIDDLE ROW (7:5) - REGULATORY BENCHMARKS & AUDIT ASSURANCE */}
                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[260px]">
                      {/* Left (7 cols): Framework Mandates & Assurance Benchmarks */}
-                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col justify-between h-full min-h-0">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#404040] mb-3 shrink-0">
+                     <div className="lg:col-span-7 xl:col-span-8 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Regulatory Framework Adherence & Posture
                           </h3>
-                          <p className="text-[11px] text-[#A3A3A3] mt-0.5">
+                          <p className="text-[11px] text-text-muted mt-0.5">
                             Real-time compliance validation across active frameworks
                           </p>
                         </div>
@@ -2231,14 +2238,14 @@ export default function LiveDashboard() {
                           <button
                             type="button"
                             onClick={() => setActiveModal("cmp_reporting")}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-mono text-[10px] font-medium tracking-wider text-[#A3A3A3] hover:text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                           >
                             REPORTS ↗
                           </button>
                           <button
                             type="button"
                             onClick={() => setActiveModal("cmp_batch")}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-mono text-[10px] font-medium tracking-wider text-[#A3A3A3] hover:text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                           >
                             BATCH ↗
                           </button>
@@ -2249,89 +2256,89 @@ export default function LiveDashboard() {
                         {/* Mandate 1 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
-                            <span className="text-[#A3A3A3]">FATF Recommendation 16 (Travel Rule)</span>
-                            <span className="font-mono font-semibold text-emerald-400/90">98.4% Compliance (Passing)</span>
+                            <span className="text-text-secondary">FATF Recommendation 16 (Travel Rule)</span>
+                            <span className="font-mono font-semibold text-accent-green">98.4% Compliance (Passing)</span>
                           </div>
-                          <div className="h-2 w-full rounded-full bg-[#171717] overflow-hidden">
-                            <div className="h-full bg-emerald-500/70 rounded-full" style={{ width: "98.4%" }} />
+                          <div className="h-2 w-full rounded-full bg-bg-elevated overflow-hidden">
+                            <div className="h-full bg-accent-green rounded-full" style={{ width: "98.4%" }} />
                           </div>
                         </div>
 
                         {/* Mandate 2 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
-                            <span className="text-[#A3A3A3]">OFAC / SDN Sanctions Screening</span>
-                            <span className="font-mono font-semibold text-emerald-400/90">100.0% Zero Tolerance</span>
+                            <span className="text-text-secondary">OFAC / SDN Sanctions Screening</span>
+                            <span className="font-mono font-semibold text-accent-green">100.0% Zero Tolerance</span>
                           </div>
-                          <div className="h-2 w-full rounded-full bg-[#171717] overflow-hidden">
-                            <div className="h-full bg-emerald-500/70 rounded-full" style={{ width: "100%" }} />
+                          <div className="h-2 w-full rounded-full bg-bg-elevated overflow-hidden">
+                            <div className="h-full bg-accent-green rounded-full" style={{ width: "100%" }} />
                           </div>
                         </div>
 
                         {/* Mandate 3 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
-                            <span className="text-[#A3A3A3]">AML 6th Directive Transaction Monitoring</span>
-                            <span className="font-mono font-semibold text-white">99.1% Real-Time Evaluated</span>
+                            <span className="text-text-secondary">AML 6th Directive Transaction Monitoring</span>
+                            <span className="font-mono font-semibold text-text-primary">99.1% Real-Time Evaluated</span>
                           </div>
-                          <div className="h-2 w-full rounded-full bg-[#171717] overflow-hidden">
-                            <div className="h-full bg-[#A3A3A3] rounded-full" style={{ width: "99.1%" }} />
+                          <div className="h-2 w-full rounded-full bg-bg-elevated overflow-hidden">
+                            <div className="h-full bg-text-secondary rounded-full" style={{ width: "99.1%" }} />
                           </div>
                         </div>
 
                         {/* Mandate 4 */}
                         <div>
                           <div className="flex justify-between text-xs mb-1">
-                            <span className="text-[#A3A3A3]">Suspicious Activity Reports (SAR Filing)</span>
-                            <span className="font-mono font-semibold text-emerald-400/90">3 Generated · 0 Overdue</span>
+                            <span className="text-text-secondary">Suspicious Activity Reports (SAR Filing)</span>
+                            <span className="font-mono font-semibold text-accent-green">3 Generated · 0 Overdue</span>
                           </div>
-                          <div className="h-2 w-full rounded-full bg-[#171717] overflow-hidden">
-                            <div className="h-full bg-emerald-500/70 rounded-full" style={{ width: "85%" }} />
+                          <div className="h-2 w-full rounded-full bg-bg-elevated overflow-hidden">
+                            <div className="h-full bg-accent-green rounded-full" style={{ width: "85%" }} />
                           </div>
                         </div>
                       </div>
                     </div>
 
 {/* Right (5 cols): Audit Gap Analysis & Evidence Posture */}
-                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col justify-between h-full min-h-0">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#404040] mb-3 shrink-0">
+                     <div className="lg:col-span-5 xl:col-span-4 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col justify-between h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Audit Trail & Evidence Readiness
                           </h3>
-                          <p className="text-[11px] text-[#A3A3A3] mt-0.5">
+                          <p className="text-[11px] text-text-muted mt-0.5">
                             Status of mandatory regulatory proof points
                           </p>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
                           ASSURED
                         </span>
                       </div>
 
                       <div className="space-y-3 flex-1 flex flex-col justify-center">
-                        <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
-                          <span className="text-xs text-[#A3A3A3]">Required Audit Actions</span>
-                          <span className="text-xs font-bold font-mono text-white">
+                        <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
+                          <span className="text-xs text-text-secondary">Required Audit Actions</span>
+                          <span className="text-xs font-bold font-mono text-text-primary">
                             {auditCompleteness?.required_actions ?? 8} actions
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
-                          <span className="text-xs text-[#A3A3A3]">Present Evidence Logs</span>
-                          <span className="text-xs font-bold font-mono text-emerald-400/90">
+                        <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
+                          <span className="text-xs text-text-secondary">Present Evidence Logs</span>
+                          <span className="text-xs font-bold font-mono text-accent-green">
                             {auditCompleteness?.present_actions ?? 7} verified
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] flex items-center justify-between">
-                          <span className="text-xs text-[#A3A3A3]">Missing Evidence Trail Gaps</span>
-                          <span className="text-xs font-bold font-mono text-[#A3A3A3]">
+                        <div className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak flex items-center justify-between">
+                          <span className="text-xs text-text-secondary">Missing Evidence Trail Gaps</span>
+                          <span className="text-xs font-bold font-mono text-amber-400">
                             {auditGaps?.missing_count ?? 1} gap
                           </span>
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-[#404040] flex items-center justify-between text-[11px] shrink-0">
-                        <span className="text-[#A3A3A3]">Immutable Ledger Trail:</span>
-                        <span className="text-emerald-400/90 font-mono font-semibold">
+                      <div className="pt-2 border-t border-border-weak flex items-center justify-between text-[11px] shrink-0">
+                        <span className="text-text-muted">Immutable Ledger Trail:</span>
+                        <span className="text-accent-green font-mono font-semibold">
                           Cryptographically Sealed
                         </span>
                       </div>
@@ -2341,17 +2348,17 @@ export default function LiveDashboard() {
 {/* Z-4: BOTTOM ROW (6:6) - POLICY RULEBOOK & AUDIT EVIDENCE */}
                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-[280px]">
                      {/* Left (6 cols): Active Regulatory Policy Rules */}
-                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col h-full min-h-0">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#404040] mb-3 shrink-0">
+                     <div className="lg:col-span-6 xl:col-span-7 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Active Regulatory Policy Rules
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveModal("cmp_rules")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-mono text-[10px] font-medium tracking-wider text-[#A3A3A3] hover:text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
                           RULEBOOK ↗
                         </button>
@@ -2363,43 +2370,43 @@ export default function LiveDashboard() {
                           placeholder="Search policy rules or descriptions..."
                           value={cmpPolicySearch}
                           onChange={(e) => setCmpPolicySearch(e.target.value)}
-                          className="w-full bg-[#171717] border border-[#404040] rounded-md px-3 py-1.5 text-xs text-white placeholder:text-[#737373] focus:outline-none focus:border-[#737373]"
+                          className="w-full bg-bg-elevated/80 border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-green/50"
                         />
                       </div>
 
                       <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                         {cmpFilteredPolicies.length === 0 ? (
-                          <div className="p-4 text-center text-xs text-[#737373]">
+                          <div className="p-4 text-center text-xs text-text-muted">
                             No matching policies found
                           </div>
                         ) : (
                           cmpFilteredPolicies.slice(0, 25).map((p) => (
                             <div
                               key={p.id}
-                              className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] hover:border-[#525252] transition-colors flex items-center justify-between gap-3 text-xs"
+                              className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-mono font-bold text-white truncate">
+                                  <span className="font-mono font-bold text-text-primary truncate">
                                     {p.rule_name}
                                   </span>
-                                  <span className="px-2 py-0.5 rounded-full text-[9px] font-mono uppercase bg-[#171717] text-[#A3A3A3] border border-[#404040]">
+                                  <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-zinc-900 text-zinc-400 border border-zinc-700">
                                     P{p.priority}
                                   </span>
-                                  <span className="px-2 py-0.5 rounded-full text-[9px] font-mono uppercase bg-white/[0.06] text-[#A3A3A3] border border-[#404040] font-medium">
+                                  <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono uppercase bg-[#0a1424] text-sky-300 border border-sky-600/80">
                                     SCORE &gt;= {p.min_risk_score}
                                   </span>
                                 </div>
-                                <p className="text-[10px] text-[#A3A3A3] mt-0.5 truncate max-w-[340px]">
+                                <p className="text-[10px] text-text-muted mt-0.5 truncate max-w-[340px]">
                                   {p.description || "Automated compliance guardrail"}
                                 </p>
                               </div>
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded-full text-[9px] font-mono uppercase tracking-wider shrink-0 font-medium",
+                                  "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                   p.is_active
-                                    ? "bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40"
-                                    : "bg-white/[0.06] text-[#A3A3A3] border border-[#404040]"
+                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    : "bg-zinc-900 text-zinc-400 border border-zinc-700"
                                 )}
                               >
                                 {p.is_active ? "ACTIVE" : "STANDBY"}
@@ -2411,17 +2418,17 @@ export default function LiveDashboard() {
                     </div>
 
 {/* Right (6 cols): Audit Checks Evidence Trail */}
-                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-[#404040] bg-[#202020] flex flex-col h-full min-h-0">
-                      <div className="flex items-center justify-between pb-3 border-b border-[#404040] mb-3 shrink-0">
+                     <div className="lg:col-span-6 xl:col-span-5 panel p-3 lg:p-4 rounded-xl border border-border-weak bg-bg-panel/60 flex flex-col h-full min-h-0">
+                      <div className="flex items-center justify-between pb-3 border-b border-border-weak mb-3 shrink-0">
                         <div>
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
                             Evidence Trail & Control Checks
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveModal("cmp_audit")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-mono text-[10px] font-medium tracking-wider text-[#A3A3A3] hover:text-white bg-[#262626] hover:bg-[#303030] border border-[#404040] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-500 active:translate-y-[1px] transition-all cursor-pointer"
                         >
                           AUDIT ↗
                         </button>
@@ -2432,22 +2439,22 @@ export default function LiveDashboard() {
                           auditCompleteness.checks.map((chk, idx) => (
                             <div
                               key={idx}
-                              className="p-2.5 rounded-lg bg-[#262626] border border-[#404040] hover:border-[#525252] transition-colors flex items-center justify-between gap-3 text-xs"
+                              className="p-2.5 rounded-lg bg-bg-elevated/60 border border-border-weak hover:border-border-weak/80 transition-colors flex items-center justify-between gap-3 text-xs"
                             >
                               <div className="min-w-0">
-                                <span className="font-mono font-bold text-white truncate">
+                                <span className="font-mono font-bold text-text-primary truncate">
                                   {chk.action_type}
                                 </span>
-                                <p className="text-[10px] text-[#A3A3A3] mt-0.5">
+                                <p className="text-[10px] text-text-muted mt-0.5">
                                   Recorded evidence events: {chk.count} entries
                                 </p>
                               </div>
                               <span
                                 className={cn(
-                                  "px-2 py-0.5 rounded-full text-[9px] font-mono uppercase tracking-wider shrink-0 font-medium",
+                                  "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                   chk.present
-                                    ? "bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40"
-                                    : "bg-white/[0.06] text-[#A3A3A3] border border-[#404040]"
+                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    : "bg-[#221508] text-amber-300 border border-amber-600/80"
                                 )}
                               >
                                 {chk.present ? "VERIFIED" : "GAP"}
@@ -2455,7 +2462,7 @@ export default function LiveDashboard() {
                             </div>
                           ))
                         ) : (
-                          <div className="p-4 text-center text-xs text-[#737373]">
+                          <div className="p-4 text-center text-xs text-text-muted">
                             Audit check evidence synced and nominal
                           </div>
                         )}

@@ -266,37 +266,37 @@ export const SIDEBAR_GROUPS: Array<{ title: string; start: number; end: number }
 
 export const ROLE_ICONS: any[] = [];
 
-/* Semantic color palettes for Monochromatic Hitech: Grayscale + Lemon Yellow for Critical */
+/* Semantic color palettes for security, cases, and metrics */
 export const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: "#FDE047", // Sole highlight: Lemon Yellow
-  HIGH: "#D4D4D8",     // Gray Scale (Zinc-300)
-  MEDIUM: "#A3A3A3",   // Gray Scale (Zinc-400)
-  LOW: "#737373",      // Dim Gray (Zinc-500)
-  INFO: "#525252",     // Muted Gray (Zinc-600)
+  CRITICAL: "#EF4444", // Neon Red / Rose
+  HIGH: "#F97316",     // Vibrant Orange
+  MEDIUM: "#F59E0B",   // Warning Amber
+  LOW: "#06B6D4",      // Cyan / Electric Blue
+  INFO: "#64748B",     // Slate
 };
 
 export const STATUS_COLORS: Record<string, string> = {
-  PENDING: "#A3A3A3",  // Monochrome Gray
-  VERIFIED: "#10B981", // Muted Emerald
-  FRAUD: "#FDE047",    // Highlight Lemon Yellow for fraud action
-  IGNORED: "#737373",  // Muted Slate
-  UNDER_REVIEW: "#A3A3A3", // Monochrome Gray
+  PENDING: "#F59E0B",  // Warning Amber
+  VERIFIED: "#10B981", // Success Emerald
+  FRAUD: "#EF4444",    // Danger Rose
+  IGNORED: "#64748B",  // Muted Slate
+  UNDER_REVIEW: "#8B5CF6", // Purple
 };
 
 export const CHART_THEME = {
-  grid: "rgba(255, 255, 255, 0.05)",
-  axis: "#737373",
-  tooltipBg: "#202020",
-  tooltipBorder: "#404040",
-  text: "#FFFFFF",
+  grid: "rgba(255, 255, 255, 0.08)",
+  axis: "#71717A",
+  tooltipBg: "#12131A",
+  tooltipBorder: "rgba(255, 255, 255, 0.12)",
+  text: "#E4E4E7",
 };
 
-/* Monochromatic Hitech palette for charts */
+/* Modern fintech / cybersecurity palette for charts */
 export const ROLE_COLORS: Record<RoleKey, string[]> = {
-  system_admin: ["#FFFFFF", "#D4D4D8", "#A3A3A3", "#737373", "#525252", "#404040"],
-  ai_data_engineer: ["#FFFFFF", "#D4D4D8", "#A3A3A3", "#737373", "#525252", "#404040"],
-  security_analyst: ["#FDE047", "#D4D4D8", "#A3A3A3", "#737373", "#525252", "#404040"],
-  compliance_risk_manager: ["#FFFFFF", "#D4D4D8", "#A3A3A3", "#737373", "#525252", "#404040"],
+  system_admin: ["#06B6D4", "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B", "#64748B", "#EC4899", "#14B8A6"],
+  ai_data_engineer: ["#8B5CF6", "#A855F7", "#EC4899", "#3B82F6", "#06B6D4", "#10B981", "#F59E0B", "#6366F1"],
+  security_analyst: ["#EF4444", "#F97316", "#F59E0B", "#06B6D4", "#10B981", "#64748B", "#8B5CF6", "#EC4899"],
+  compliance_risk_manager: ["#10B981", "#06B6D4", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#64748B"],
 };
 
 export const QUICK_ROUTES = [
@@ -305,17 +305,13 @@ export const QUICK_ROUTES = [
 ];
 
 export const TONAL_STYLES: Record<string, string> = {
-  teal:    "panel",
-  blue:    "panel",
-  red:     "panel",
-  green:   "panel",
-  amber:   "panel",
-  purple:  "panel",
-  emerald: "panel",
-  rose:    "panel",
-  violet:  "panel",
-  neutral: "panel",
-  critical:"panel",
+  teal:   "panel",
+  blue:   "panel",
+  red:    "panel",
+  green:  "panel",
+  amber:  "panel",
+  purple: "panel",
+  emerald:"panel",
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -383,76 +379,41 @@ export function percentage(value: number, total: number): number {
   return (value / total) * 100;
 }
 
-/* --- MONOCHROMATIC HITECH COMPONENT SYSTEM --- */
+/* --- PRECISION STEALTH FINTECH COMPONENT SYSTEM --- */
 
 export function SeverityPill({ severity }: { severity: string }) {
   const s = severity?.toUpperCase() || "UNKNOWN";
   if (s === "CRITICAL") {
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[#FDE047]/12 text-[#FDE047] border border-[#FDE047]/25 shadow-none">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-red-600 text-white border border-red-500 shadow-none">
         CRITICAL
       </span>
     );
   }
   if (s === "HIGH") {
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-white/[0.08] text-[#E4E4E7] border border-[#525252] shadow-none">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#221508] text-amber-300 border border-amber-600/90 shadow-none">
         HIGH
       </span>
     );
   }
   if (s === "MEDIUM" || s === "MED") {
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-white/[0.06] text-[#A3A3A3] border border-[#404040] shadow-none">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80 shadow-none">
         MEDIUM
       </span>
     );
   }
   if (s === "LOW" || s === "SAFE") {
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-white/[0.04] text-[#737373] border border-[#404040]/70 shadow-none">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-medium uppercase tracking-wider bg-zinc-900 text-zinc-400 border border-zinc-700 shadow-none">
         {s}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-white/[0.04] text-[#737373] border border-[#404040]/70 shadow-none">
+    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-medium uppercase tracking-wider bg-zinc-900 text-zinc-400 border border-zinc-700 shadow-none">
       {severity}
-    </span>
-  );
-}
-
-export function StatusPill({
-  label,
-  tone = "neutral",
-}: {
-  label: string;
-  tone?: "critical" | "success" | "neutral" | "muted";
-}) {
-  if (tone === "critical") {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[#FDE047]/12 text-[#FDE047] border border-[#FDE047]/25">
-        {label}
-      </span>
-    );
-  }
-  if (tone === "success") {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-emerald-950/30 text-emerald-400/80 border border-emerald-800/40">
-        {label}
-      </span>
-    );
-  }
-  if (tone === "muted") {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-white/[0.04] text-[#737373] border border-[#404040]/70">
-        {label}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wide bg-white/[0.06] text-[#A3A3A3] border border-[#404040]">
-      {label}
     </span>
   );
 }
@@ -475,12 +436,12 @@ export function CardShell({
   className?: string;
 }) {
   return (
-    <section id={id} className={cn("bg-[#202020] border border-[#404040] rounded-xl p-4 md:p-5 shadow-sm transition-all duration-200", className)}>
-      <div className="flex items-center justify-between gap-4 mb-4 pb-3 border-b border-[#404040]">
+    <section id={id} className={cn("bg-bg-panel border border-border-weak rounded-xl p-4 md:p-5 shadow-panel transition-all duration-200", className)}>
+      <div className="flex items-center justify-between gap-4 mb-4 pb-3 border-b border-border-weak">
         <div className="flex items-center gap-2.5">
           <div>
-            <h3 className="font-bold text-sm text-[#FFFFFF] tracking-tight">{title}</h3>
-            {subtitle && <p className="text-xs text-[#A3A3A3] mt-0.5">{subtitle}</p>}
+            <h3 className="font-bold text-sm text-text-primary tracking-tight">{title}</h3>
+            {subtitle && <p className="text-xs text-text-muted mt-0.5">{subtitle}</p>}
           </div>
         </div>
         {action && <div>{action}</div>}
@@ -491,24 +452,29 @@ export function CardShell({
 }
 
 export function MetricCard({ label, value, hint, accentClass }: { label: string; value: string; hint: string; accentClass: string }) {
-  const isCritical = accentClass.includes("critical");
-  const valueColor = isCritical ? "text-[#FDE047]" : "text-white";
+  const isCritical = accentClass.includes("amber") || accentClass.includes("red") || accentClass.includes("critical");
+  const isPositive = accentClass.includes("teal") || accentClass.includes("green") || accentClass.includes("medium");
+  const valueColor = isCritical
+    ? "text-accent-red"
+    : isPositive
+    ? "text-accent-green"
+    : "text-text-primary";
 
   return (
-    <div className="bg-[#202020] border border-[#404040] rounded-xl p-4 shadow-sm transition-all hover:border-[#525252] group">
-      <p className="text-[11px] font-medium text-[#A3A3A3] tracking-wide">{label}</p>
+    <div className="bg-bg-panel border border-border-weak rounded-xl p-4 shadow-panel transition-all hover:border-border-warm/60 group">
+      <p className="text-[11px] font-medium text-text-muted tracking-wide">{label}</p>
       <p className={`mt-2 text-2xl font-bold font-mono tracking-tight ${valueColor} group-hover:scale-[1.01] transition-transform`}>{value}</p>
-      <p className="mt-1.5 text-xs text-[#737373]">{hint}</p>
+      <p className="mt-1.5 text-xs text-text-secondary/80">{hint}</p>
     </div>
   );
 }
 
 export function MetricBlock({ label, value, helper, tone }: { label: string; value: string; helper: string; tone: keyof typeof TONAL_STYLES }) {
   return (
-    <div className="bg-[#202020] border border-[#404040] rounded-xl p-4 shadow-sm transition-all hover:border-[#525252]">
-      <p className="text-[11px] font-medium text-[#A3A3A3] tracking-wide">{label}</p>
-      <p className="mt-2 text-2xl font-bold font-mono text-white tracking-tight">{value}</p>
-      <p className="mt-1.5 text-xs text-[#737373]">{helper}</p>
+    <div className="bg-bg-panel border border-border-weak rounded-xl p-4 shadow-panel transition-all hover:border-border-warm/60">
+      <p className="text-[11px] font-medium text-text-muted tracking-wide">{label}</p>
+      <p className="mt-2 text-2xl font-bold font-mono text-text-primary tracking-tight">{value}</p>
+      <p className="mt-1.5 text-xs text-text-secondary/80">{helper}</p>
     </div>
   );
 }

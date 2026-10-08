@@ -19,26 +19,25 @@
 
 @layer base {
   :root {
-    /* Monochromatic Hitech Palette (Neutral Grayscale + Lemon Yellow for Critical) */
-    --bg-primary:     23 23 23;     /* #171717 - Neutral-900 canvas */
-    --bg-panel:       32 32 32;     /* #202020 - Neutral-800 card base */
-    --bg-elevated:    38 38 38;     /* #262626 - active / hover surface */
-    --bg-grid:        26 26 26;     /* #1A1A1A - grid cell */
+    /* Surface steps (Obsidian Slate) */
+    --bg-primary:     9 11 14;      /* #090B0E - canvas */
+    --bg-panel:       17 20 26;     /* #11141A - card base */
+    --bg-elevated:    24 28 36;     /* #181C24 - active / hover */
+    --bg-grid:        20 24 32;     /* #141820 - grid cell */
 
-    /* Borders - refined crisp 1px neutral gray */
-    --border-strong:  64 64 64;     /* #404040 */
-    --border-weak:    64 64 64;     /* #404040 - crisp neutral gray */
-    --border-warm:    82 82 82;     /* #525252 - subtle highlight border */
+    /* Borders - refined hairline */
+    --border-strong:  46 52 64;     /* #2E3440 */
+    --border-weak:    255 255 255 / 0.08;
+    --border-warm:    255 255 255 / 0.16;
 
     /* Text */
-    --text-primary:   255 255 255;  /* #FFFFFF - crisp body */
-    --text-secondary: 163 163 163;  /* #A3A3A3 - neutral-400 */
-    --text-muted:     115 115 115;  /* #737373 - dimmed */
+    --text-primary:   241 243 249;  /* #F1F3F9 - crisp body */
+    --text-secondary: 156 163 175;  /* #9CA3AF - slate */
+    --text-muted:     96 103 117;   /* #606775 - dimmed */
 
-    /* Accents - CRITICAL highlight is ONLY #FDE047 (Lemon Yellow) */
-    --accent-lemon:   253 224 71;   /* #FDE047 - Lemon Yellow */
-    --accent-red:     253 224 71;   /* Map hazard / critical to #FDE047 */
-    --accent-green:   16 185 129;   /* Muted cyber emerald for nominal state */
+    /* Accents (Precision FinTech) */
+    --accent-red:     239 68 68;    /* #EF4444 - hazard crimson */
+    --accent-green:   16 185 129;   /* #10B981 - cyber emerald */
 
     /* Typography stacks */
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -55,8 +54,7 @@
   body {
     @apply font-sans text-text-primary antialiased bg-bg-primary;
     min-height: 100vh;
-    color: #FFFFFF;
-    background-color: #171717;
+    color: #F1F3F9;
     letter-spacing: -0.01em;
     line-height: 1.5;
   }
@@ -161,42 +159,29 @@
   }
 }
 
-/* --- Status badges (Subtle Pill Badge System - Monochromatic Hitech) --- */
+/* --- Status badges (Micro-Hardware / Neo-Brutalist Precision) --- */
 @layer components {
   .badge {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-medium rounded-full tracking-wide uppercase shrink-0;
+    @apply inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-mono font-bold rounded-[2px] tracking-wider uppercase shrink-0;
+    border: 1px solid transparent;
   }
   .badge-critical {
-    background-color: rgba(253, 224, 71, 0.12);
-    color: #FDE047;
-    border: 1px solid rgba(253, 224, 71, 0.25);
-    font-weight: 700;
-    letter-spacing: 0.05em;
+    @apply bg-red-600 text-white border-red-500;
   }
   .badge-high {
-    background-color: rgba(255, 255, 255, 0.08);
-    color: #E4E4E7;
-    border: 1px solid #525252;
+    @apply bg-[#221508] text-amber-300 border-amber-600/90;
   }
   .badge-medium {
-    background-color: rgba(255, 255, 255, 0.06);
-    color: #A3A3A3;
-    border: 1px solid #404040;
+    @apply bg-[#0a1e16] text-emerald-300 border-emerald-600/80;
   }
   .badge-low {
-    background-color: rgba(255, 255, 255, 0.04);
-    color: #737373;
-    border: 1px solid rgba(64, 64, 64, 0.7);
+    @apply bg-zinc-900 text-zinc-400 border-zinc-700;
   }
   .badge-safe {
-    background-color: rgba(6, 78, 59, 0.3);
-    color: rgba(52, 211, 153, 0.8);
-    border: 1px solid rgba(6, 95, 70, 0.4);
+    @apply bg-[#0a1e16] text-emerald-300 border-emerald-600/80;
   }
   .badge-neutral {
-    background-color: rgba(255, 255, 255, 0.06);
-    color: #A3A3A3;
-    border: 1px solid #404040;
+    @apply bg-zinc-900 text-zinc-400 border-zinc-700;
   }
 }
 
