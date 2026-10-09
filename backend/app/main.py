@@ -12,7 +12,7 @@ import uuid
 import redis
 import json
 
-from fastapi import FastAPI, Depends, HTTPException, Query, Request, status
+from fastapi import Body, FastAPI, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -79,9 +79,13 @@ from app.models.models import Wallet, Transaction, TokenTransfer, RiskAssessment
 from ai.ai_engine import MultiAgentDetectionEngine, MLRiskPredictor
 from app.services.persistence import persist_transactions
 from ai.hf_security_analyst import HFSecurityAnalyst
+from app.agent.risk_agent import run_risk_agent  # Phase 0: RiskAnalystAgent sandbox
+from app.agent.tools import extract_wallet  # Phase 2: risk-intent routing
+from app.agent.base import AgentAction, AgentResult, BaseAgent  # Phase 2: agent types for chat routing
+from app.agent.crew import get_crew  # Phase 5: multi-agent crew
 # blockchain_client.fetch_wallet_history retained as no-op stub (returns [])
 from blockchain_client import fetch_wallet_history
-from app.core.config import GEMINI_API_KEY, GEMINI_MODEL
+from app.core.config import CLOUDFLARE_API_TOKEN, CF_ACCOUNT_ID, CLOUDFLARE_MODEL
 from ai.assistant_knowledge_base import retrieve_relevant_snippets
 from ai.ai_agent_improvements import (
     _build_enhanced_dashboard_context,
@@ -480,8 +484,8 @@ app = FastAPI(
 
 # Startup validation - check critical configuration
 _api_key_warnings = []
-if not GEMINI_API_KEY or GEMINI_API_KEY in ("your_gemini_api_key_here", ""):
-    _api_key_warnings.append(f"GEMINI_API_KEY not configured — AI analyst ({GEMINI_MODEL}) disabled")
+if not CLOUDFLARE_API_TOKEN or CLOUDFLARE_API_TOKEN in ("your_cloudflare_api_token_here", ""):
+    _api_key_warnings.append(f"CLOUDFLARE_API_TOKEN/CF_ACCOUNT_ID not configured — Cloudflare Workers AI analyst disabled, using local fallback")
 for _warn in _api_key_warnings:
     logger.warning(f"CONFIG: {_warn}")
 if _api_key_warnings:
@@ -1147,6 +1151,53 @@ def _build_dashboard_assistant_context(
     return context
 
 
+def _detect_risk_intent(message: str, wallet_address: Optional[str]) -> bool:
+    """Phase 2 intent: True when the user asks about a wallet/risk (provided or mentioned)."""
+    if wallet_address:
+        return True
+    if extract_wallet(message):
+        return True
+    m = (message or "").lower()
+    keywords = ("rui ro", "risk", "vi ", "wallet", "phan tich", "nguy him",
+                "an ninh", "scam", "lua dao", "kiem tra rui ro", "aml")
+    return any(k in m for k in keywords)
+
+
+def _risk_agent_to_chat_response(agent_result: AgentResult, context: Dict[str, Any], knowledge_snippets) -> Dict[str, Any]:
+    """Phase 2: map an AgentResult onto the /assistant/chat response shape (FE compatible)."""
+    enabled_llm = agent_result.provider == "cloudflare_workers_ai"
+    ctx = context or {}
+    return {
+        "answer": agent_result.answer,
+        "context": {
+            "role": ctx.get("role"),
+            "screen_scope": ctx.get("screen_scope"),
+            "overview": ctx.get("overview", {}),
+            "top_risky_wallets": ctx.get("top_risky_wallets", []),
+            "wallet_focus": ctx.get("wallet_focus"),
+            "agent": {
+                "tool_calls": agent_result.tool_calls,
+                "requires_approval": agent_result.requires_approval,
+                "approval_reason": agent_result.approval_reason,
+                "trace_id": (agent_result.metadata or {}).get("trace_id"),
+                "metadata": agent_result.metadata,
+            },
+        },
+        "sources": ["agent:wallet_risk"],
+        "knowledge_sources": [
+            {"source": getattr(s, "source", None),
+             "heading": getattr(s, "heading", None),
+             "score": getattr(s, "score", None)}
+            for s in (knowledge_snippets or [])
+        ],
+        "model_enabled": enabled_llm,
+        "model": agent_result.model_used or CLOUDFLARE_MODEL,
+        "provider": agent_result.provider,
+        "requires_approval": agent_result.requires_approval,
+        "approval_reason": agent_result.approval_reason,
+    }
+
+
 @app.post("/assistant/chat", tags=["Assistant"], summary="Chat with Sentinel Prime AI", description="Interactive AI assistant that answers questions about blockchain risk, system status, and compliance operational guidance based on real-time context.")
 @limiter.limit("100/minute")
 def assistant_chat(request: Request, payload: schemas.AssistantChatRequest, database_session: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
@@ -1253,56 +1304,73 @@ def assistant_chat(request: Request, payload: schemas.AssistantChatRequest, data
 
     question_intent = _detect_question_intent(message, context)
 
-    if question_intent == "account_support":
-        if analyst.enabled:
-            answer = analyst.answer_general_question(
-                question=message,
-                context=context,
-                knowledge_snippets=knowledge_snippets,
-                conversation_history=conversation_history,
-            )
-            normalized_answer = _normalize_assistant_answer(answer)
+    # Phase 2: wallet / risk questions -> RiskAnalystAgent (offline-first, reused from
+    # /agent/risk). Early return so the chat route answers risk queries through the agent
+    # and never touches the open-domain LLM dispatch.
+    if _detect_risk_intent(message, wallet_address):
+        _sid = request.query_params.get("session_id") or request.headers.get("X-Session-Id")
+        agent_result = run_risk_agent(
+            message=message,
+            context=ui_context,
+            session=database_session,
+            wallet_address=wallet_address,
+            session_id=_sid,
+        )
+        return _risk_agent_to_chat_response(agent_result, context, knowledge_snippets)
+
+    # Intent -> (analyst method, dynamic answer builder).
+    # account_support / dashboard_analytics / operational_guidance share the
+    # (question, context, snippets, history) signature, so they collapse into one
+    # data-driven call. The open_domain/else branch stays explicit because
+    # answer_open_domain_question drops `context`.
+    _INTENT_DISPATCH = {
+        "account_support": (
+            "answer_general_question",
+            lambda: _build_dynamic_account_support_answer(message, context, database_session),
+        ),
+        "dashboard_analytics": (
+            "answer_dashboard_question",
+            lambda: _build_dynamic_dashboard_answer(message, context),
+        ),
+        "operational_guidance": (
+            "answer_general_question",
+            lambda: _build_operational_guidance_answer(message, context),
+        ),
+    }
+
+    if question_intent in _INTENT_DISPATCH:
+        method_name, dynamic_builder = _INTENT_DISPATCH[question_intent]
+        method = getattr(analyst, method_name, None)
+        if analyst.enabled and method:
+            try:
+                answer = method(
+                    question=message,
+                    context=context,
+                    knowledge_snippets=knowledge_snippets,
+                    conversation_history=conversation_history,
+                )
+                normalized_answer = _normalize_assistant_answer(answer)
+            except Exception as error:  # defensive: analyst never raises, but guard anyway
+                logger.warning(f"{method_name} failed: {error}")
+                normalized_answer = None
         else:
             normalized_answer = None
 
         if not normalized_answer or _is_low_quality_answer(normalized_answer):
-            normalized_answer = _build_dynamic_account_support_answer(message, context, database_session)
-    elif question_intent == "dashboard_analytics":
-        if analyst.enabled:
-            answer = analyst.answer_dashboard_question(
-                question=message,
-                context=context,
-                knowledge_snippets=knowledge_snippets,
-                conversation_history=conversation_history,
-            )
-            normalized_answer = _normalize_assistant_answer(answer)
-        else:
-            normalized_answer = None
-
-        if not normalized_answer or _is_low_quality_answer(normalized_answer):
-            normalized_answer = _build_dynamic_dashboard_answer(message, context)
-    elif question_intent == "operational_guidance":
-        if analyst.enabled:
-            answer = analyst.answer_general_question(
-                question=message,
-                context=context,
-                knowledge_snippets=knowledge_snippets,
-                conversation_history=conversation_history,
-            )
-            normalized_answer = _normalize_assistant_answer(answer)
-        else:
-            normalized_answer = None
-
-        if not normalized_answer or _is_low_quality_answer(normalized_answer):
-            normalized_answer = _build_operational_guidance_answer(message, context)
+            normalized_answer = dynamic_builder()
     else:
+        # open_domain / catch-all
         if analyst.enabled:
-            answer = analyst.answer_open_domain_question(
-                question=message,
-                knowledge_snippets=knowledge_snippets,
-                conversation_history=conversation_history,
-            )
-            normalized_answer = _normalize_assistant_answer(answer)
+            try:
+                answer = analyst.answer_open_domain_question(
+                    question=message,
+                    knowledge_snippets=knowledge_snippets,
+                    conversation_history=conversation_history,
+                )
+                normalized_answer = _normalize_assistant_answer(answer)
+            except Exception as error:
+                logger.warning(f"answer_open_domain_question failed: {error}")
+                normalized_answer = None
         else:
             normalized_answer = None
 
@@ -1351,6 +1419,8 @@ def assistant_chat(request: Request, payload: schemas.AssistantChatRequest, data
         "sources": deduped_sources,
         "knowledge_sources": deduplicated_knowledge_sources,
         "model_enabled": analyst.enabled,
+        "model": analyst.model if analyst.enabled else None,
+        "provider": "cloudflare_workers_ai" if analyst.enabled else None,
     }
 
     log_diagnostic(
@@ -1506,8 +1576,6 @@ def get_latest_alerts(
 
 
 @app.get("/wallet/{wallet_address}/balance", tags=["Wallet"])
-@app.get("/balance/{wallet_address}", tags=["Wallet"])
-@app.get("/_legacy_/wallet/{wallet_address}/balance", tags=["Wallet"])
 def get_wallet_balance(wallet_address: str, database_session: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
     """Return balance computed from transactions table (in - out)."""
     normalized_address = _validate_ethereum_address(wallet_address)
@@ -1603,7 +1671,6 @@ def get_wallet_transactions(
     })
 
 @app.post("/transfer/protected", tags=["Transaction"])
-@app.post("/protected-transfer", tags=["Transaction"])
 def protected_transfer(
     payload: ProtectedTransferRequest,
     database_session: Session = Depends(get_db),
@@ -2113,7 +2180,6 @@ def get_all_wallets(
 
 
 @app.put("/wallet/{wallet_address}/status", tags=["Admin - Wallets"])
-@app.put("/wallets/{wallet_address}/status", tags=["Admin - Wallets"])
 def update_wallet_status(
     wallet_address: str,
     payload: UpdateWalletStatusRequest,
@@ -2184,7 +2250,6 @@ def update_wallet_status(
     }
 
 
-@app.get("/wallet/{wallet_address}/stats", tags=["Admin - Tracking"])
 @app.get("/wallets/{wallet_address}/stats", tags=["Admin - Tracking"])
 def get_wallet_stats(
     wallet_address: str,
@@ -2243,65 +2308,7 @@ def get_wallet_stats(
     )
 
 
-@app.get("/wallets/{wallet_address}/transactions", tags=["Admin - Tracking"])
-def get_admin_wallet_transactions(
-    wallet_address: str,
-    limit: int = 50,
-    database_session: Session = Depends(get_db),
-    current_user: User = Depends(admin_or_analyst),
-) -> Dict[str, Any]:
-    """
-    Get transaction history for a wallet.
-    """
-    normalized_address = _validate_ethereum_address(wallet_address)
-
-    # Get all transactions involving this wallet
-    transactions = database_session.query(Transaction).filter(
-        (Transaction.from_address == normalized_address) |
-        (Transaction.to_address == normalized_address)
-    ).order_by(Transaction.timestamp.desc()).limit(limit).all()
-
-    tx_list = []
-    for tx in transactions:
-        direction = "sent" if tx.from_address == normalized_address else "received"
-        counterparty = tx.to_address if direction == "sent" else tx.from_address
-
-        # Get counterparty wallet info
-        counterparty_wallet = database_session.query(Wallet).filter(
-            Wallet.address == counterparty
-        ).first()
-
-        tx_list.append({
-            "tx_hash": tx.tx_hash,
-            "direction": direction,
-            "counterparty": counterparty,
-            "counterparty_label": counterparty_wallet.label if counterparty_wallet else None,
-            "counterparty_risk": float(counterparty_wallet.risk_score or 0) if counterparty_wallet else 0,
-            "value_eth": _eth_from_wei(int(tx.value or 0)),
-            "block_number": tx.block_number,
-            "timestamp": tx.timestamp.isoformat() if tx.timestamp else None,
-            "is_flagged": tx.is_flagged,
-            "flag_reason": tx.flag_reason
-        })
-
-    response_data = {
-        "address": normalized_address,
-        "transactions": tx_list,
-        "count": len(tx_list)
-    }
-
-    return api_success(
-        data=response_data,
-        message=f"Wallet transactions for {normalized_address} fetched successfully",
-        legacy=response_data
-    )
-
-
-
-
-
 @app.get("/wallet/{wallet_address}/connections", tags=["Admin - Tracking"])
-@app.get("/wallets/{wallet_address}/connections", tags=["Admin - Tracking"])
 def get_wallet_connections(
     wallet_address: str,
     database_session: Session = Depends(get_db),
@@ -2477,89 +2484,6 @@ def get_blocked_transfers(
             },
             "count": 0,
             "error": "blocked_transfers_unavailable",
-        }
-
-
-@app.get("/_legacy_/cases", tags=["Cases"])
-def get_cases(
-    admin: User = Depends(require_admin),
-    limit: int = 100,
-    min_risk: float | None = None,
-    search: str | None = None,
-    status: str | None = None,
-    database_session: Session = Depends(get_db)
-) -> Dict[str, Any]:
-    """
-    Get transaction cases with optional filtering.
-
-    Args:
-        limit: Maximum number to return
-        min_risk: Minimum risk score filter
-        search: Search by transaction hash
-        status: Filter by case status (PENDING, VERIFIED, FRAUD, IGNORED)
-    """
-    limit = max(1, min(int(limit or 100), 500))
-
-    try:
-        query = database_session.query(TransactionCase).order_by(
-            TransactionCase.created_at.desc()
-        )
-
-        # Apply status filter
-        if status and status != "all":
-            query = query.filter(TransactionCase.state == status)
-
-        # Apply search filter (by tx_hash)
-        if search:
-            search_term = f"%{search.lower()}%"
-            query = query.filter(TransactionCase.tx_hash.ilike(search_term))
-
-        # Get transaction data to filter by risk
-        total_count = query.count()
-        case_rows = query.limit(limit).all()
-
-        # Join with transactions to get risk_score if needed
-        cases_with_risk = []
-        for case in case_rows:
-            tx = database_session.query(Transaction).filter(
-                Transaction.tx_hash == case.tx_hash
-            ).first()
-
-            risk_score = float(tx.normalized_risk_score * 100) if tx and tx.normalized_risk_score else 0.0
-
-            # Apply min_risk filter post-query
-            if min_risk is not None and risk_score < min_risk:
-                continue
-
-            cases_with_risk.append({
-                "tx_hash": case.tx_hash,
-                "from_address": tx.from_address if tx else None,
-                "to_address": tx.to_address if tx else None,
-                "value": str(tx.value) if tx else "0",
-                "risk_score": risk_score,
-                "status": case.state,
-                "assigned_to": str(case.analyst_id) if case.analyst_id else None,
-                "is_flagged": bool(tx.is_flagged) if tx else False,
-                "flag_reason": tx.flag_reason if tx else None,
-                "timestamp": tx.timestamp.isoformat() if tx and tx.timestamp else None,
-                "updated_at": case.updated_at.isoformat() if case.updated_at else None,
-            })
-
-        return {
-            "count": len(cases_with_risk),
-            "cases": cases_with_risk,
-            "statistics": {
-                "total_cases": database_session.query(TransactionCase).count(),
-                "matching_cases": total_count,
-            }
-        }
-    except Exception as cases_error:
-        logger.exception(f"Failed to fetch cases: {cases_error}")
-        return {
-            "count": 0,
-            "cases": [],
-            "statistics": {"total_cases": 0, "matching_cases": 0},
-            "error": "cases_unavailable",
         }
 
 
@@ -3091,6 +3015,47 @@ def promote_model(
     db.commit()
     return {"success": True, "model_name": payload.model_name, "version": payload.version}
 
+
+class FeedbackLabelCreate(BaseModel):
+    wallet_address: str
+    ai_score: float
+    ai_risk_level: str
+    ai_model_version: str = None
+    admin_label: str
+    admin_category: str = None
+    admin_notes: str = None
+
+
+@app.post("/feedback", tags=["Admin - AI/ML"])
+def create_feedback(
+    payload: FeedbackLabelCreate,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+) -> Dict[str, Any]:
+    """Record admin feedback label on a wallet (feeds retrain_from_feedback.py)."""
+    fl = FeedbackLabel(
+        wallet_address=payload.wallet_address,
+        ai_score=payload.ai_score,
+        ai_risk_level=payload.ai_risk_level,
+        ai_model_version=payload.ai_model_version,
+        admin_label=payload.admin_label,
+        admin_category=payload.admin_category,
+        admin_notes=payload.admin_notes,
+        admin_username=admin.username,
+    )
+    db.add(fl)
+    db.commit()
+    db.refresh(fl)
+    logger.info("Feedback label recorded: wallet=%s admin_label=%s by=%s",
+                payload.wallet_address, payload.admin_label, admin.username)
+    # Track label volume for the feedback loop metric
+    try:
+        PipelineMetric.record(db, "feedback_labels_total", 1, {"admin_label": payload.admin_label})
+    except Exception:
+        pass
+    return {"success": True, "id": str(fl.id)}
+
+
 @app.get("/admin/models", tags=["Admin - AI/ML"])
 def list_models(
     admin: User = Depends(require_admin),
@@ -3184,6 +3149,33 @@ def trigger_retrain(
         "unlabeled": unlabeled, "labeled": labeled, "total": total
     }
 
+
+@app.post("/admin/models/reload", tags=["Admin - AI/ML"])
+def reload_model(admin: User = Depends(require_admin)) -> Dict[str, Any]:
+    """Zero-downtime reload of the active ML risk model (call after retrain/sync).
+
+    Retrain_from_feedback.py dumps the new model to ai/v_{hash}/ + ai/current/.
+    `MLRiskPredictor` is a thread-safe singleton per process and re-resolves the
+    `current/` symlink here. (Backend reloads in this call; the scanner is a
+    separate process and reloads on its next `docker restart blockchain-ai`.)
+    """
+    try:
+        from ai.ai_engine import MLRiskPredictor
+        predictor = (MLRiskPredictor.get_instance()
+                     if hasattr(MLRiskPredictor, 'get_instance')
+                     else MLRiskPredictor())
+        predictor.reload()
+        return {
+            "reloaded": True,
+            "is_available": predictor.is_available,
+            "model_loaded": predictor.model is not None,
+            "decision_threshold": getattr(predictor, 'decision_threshold', None),
+        }
+    except Exception as e:
+        logger.exception("model reload failed: %s", e)
+        return {"reloaded": False, "error": str(e)}
+
+
 @app.get("/admin/models/metrics", tags=["Admin - AI/ML"])
 def get_model_metrics(
     admin: User = Depends(require_admin),
@@ -3213,6 +3205,12 @@ class OrganizationCreate(BaseModel):
     slug: str
     contact_email: str
     is_active: bool = True
+    category: Optional[str] = None
+    tier: Optional[str] = None
+    status: Optional[str] = "ACTIVE"
+    sla: Optional[str] = None
+    chains: Optional[List[str]] = None
+    api_calls: int = 0
 
 @app.get("/ops/system/organizations", tags=["System Admin"])
 def get_organizations(admin: User = Depends(require_admin), database_session: Session = Depends(get_db)) -> Dict[str, Any]:
@@ -3226,9 +3224,15 @@ def get_organizations(admin: User = Depends(require_admin), database_session: Se
                 "id": str(org.id),
                 "name": org.name,
                 "slug": org.slug,
-                "status": "Active" if org.is_active else "Suspended",
+                "category": org.category,
+                "tier": org.tier,
+                "status": org.status or ("Active" if org.is_active else "Suspended"),
+                "api_calls": org.api_calls or 0,
+                "sla": org.sla,
+                "chains": org.chains,
+                "contact_email": org.contact_email,
+                "is_active": org.is_active,
                 "users": user_count,
-                "api_calls": "0"
             })
         return {"count": len(items), "items": items}
     except Exception as e:
@@ -3250,6 +3254,12 @@ def create_organization(payload: OrganizationCreate, admin: User = Depends(requi
             slug=payload.slug,
             contact_email=payload.contact_email,
             is_active=payload.is_active,
+            category=getattr(payload, "category", None),
+            tier=getattr(payload, "tier", None),
+            status=getattr(payload, "status", "ACTIVE") or "ACTIVE",
+            sla=getattr(payload, "sla", None),
+            chains=getattr(payload, "chains", None),
+            api_calls=getattr(payload, "api_calls", 0) or 0,
             api_key=f"sk_live_{payload.slug}_{uuid.uuid4().hex[:6]}"
         )
         database_session.add(org)
@@ -3261,9 +3271,15 @@ def create_organization(payload: OrganizationCreate, admin: User = Depends(requi
                 "id": str(org.id),
                 "name": org.name,
                 "slug": org.slug,
-                "status": "Active" if org.is_active else "Suspended",
+                "category": org.category,
+                "tier": org.tier,
+                "status": org.status or ("Active" if org.is_active else "Suspended"),
+                "api_calls": org.api_calls or 0,
+                "sla": org.sla,
+                "chains": org.chains,
+                "contact_email": org.contact_email,
+                "is_active": org.is_active,
                 "users": 0,
-                "api_calls": "0"
             }
         }
     except HTTPException:
@@ -3319,14 +3335,134 @@ def generate_api_key(org_id: str = Query(...), admin: User = Depends(require_adm
 def revoke_api_key(org_id: str, admin: User = Depends(require_admin), database_session: Session = Depends(get_db)) -> Dict[str, Any]:
     """Revoke (clear) API key for an organization."""
     try:
+        try:
+            uuid.UUID(str(org_id))
+        except (ValueError, AttributeError, TypeError):
+            raise HTTPException(status_code=404, detail="Organization not found")
         org = database_session.query(Organization).filter(Organization.id == org_id).first()
         if not org:
             raise HTTPException(status_code=404, detail="Organization not found")
         org.api_key = None
         database_session.commit()
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.exception(f"Failed to revoke API key: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/ops/system/webhooks/ping", tags=["System Admin"])
+def ping_webhooks(
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Ping all configured webhook endpoints and report live delivery status.
+
+    Endpoints are read from the ``WEBHOOK_PING_ENDPOINTS`` env var (comma
+    separated). Falls back to the demo endpoints surfaced in the API Access
+    panel when unset. Uses only the stdlib (``urllib``) so no extra deps ship.
+    """
+    import time
+    import urllib.error
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    default_urls = [
+        "https://api.sentinel.network/v1/webhook",
+        "https://api.techcombank.vn/aml-stream",
+        "https://gbv.backup.endpoint/alerts",
+    ]
+    env = (os.environ.get("WEBHOOK_PING_ENDPOINTS") or "").strip()
+    urls = [u.strip() for u in env.split(",") if u.strip()] if env else default_urls
+
+    def _ping(u: str) -> Dict[str, Any]:
+        start = time.time()
+        try:
+            req = urllib.request.Request(u, method="GET", headers={"User-Agent": "blockchain-ai-ops/1.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return {
+                    "url": u,
+                    "ok": 200 <= resp.status < 300,
+                    "status": resp.status,
+                    "latency_ms": round((time.time() - start) * 1000),
+                    "error": None,
+                }
+        except urllib.error.HTTPError as exc:
+            return {"url": u, "ok": False, "status": exc.code, "latency_ms": round((time.time() - start) * 1000), "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - surface any transport failure
+            return {"url": u, "ok": False, "status": 0, "latency_ms": round((time.time() - start) * 1000), "error": exc.__class__.__name__}
+
+    with ThreadPoolExecutor(max_workers=min(6, max(1, len(urls)))) as pool:
+        results = list(pool.map(_ping, urls))
+    online = sum(1 for r in results if r["ok"])
+    return {"success": True, "count": len(results), "online": online, "failed": len(results) - online, "results": results}
+
+
+@app.put("/ops/system/organizations/{org_id}", tags=["System Admin"])
+def update_organization(
+    org_id: str,
+    payload: Dict[str, Any] = Body(...),
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Update editable fields for an organization (name, contact_email, is_active).
+
+    The Organization id is a UUID; ``api_key``/``slug``/``is_active`` are managed
+    through dedicated routes and are intentionally not mutated here from the UI.
+    """
+    try:
+        try:
+            uuid.UUID(str(org_id))
+        except (ValueError, AttributeError, TypeError):
+            raise HTTPException(status_code=404, detail="Organization not found")
+        org = database_session.query(Organization).filter(Organization.id == org_id).first()
+        if not org:
+            raise HTTPException(status_code=404, detail="Organization not found")
+        if payload.get("name") is not None:
+            org.name = str(payload["name"])
+        if payload.get("slug") is not None:
+            org.slug = str(payload["slug"])
+        if payload.get("contact_email") is not None:
+            org.contact_email = payload["contact_email"]
+        if payload.get("is_active") is not None:
+            org.is_active = bool(payload["is_active"])
+        if payload.get("category") is not None:
+            org.category = payload["category"]
+        if payload.get("tier") is not None:
+            org.tier = payload["tier"]
+        if payload.get("status") is not None:
+            org.status = payload["status"]
+        if payload.get("sla") is not None:
+            org.sla = payload["sla"]
+        if payload.get("chains") is not None:
+            org.chains = payload["chains"]
+        if "api_calls" in payload and payload.get("api_calls") is not None:
+            org.api_calls = int(payload["api_calls"])
+        database_session.commit()
+        database_session.refresh(org)
+        return {
+            "success": True,
+            "organization": {
+                "id": str(org.id),
+                "name": org.name,
+                "slug": org.slug,
+                "category": org.category,
+                "tier": org.tier,
+                "status": org.status or ("Active" if org.is_active else "Suspended"),
+                "api_calls": org.api_calls or 0,
+                "sla": org.sla,
+                "chains": org.chains,
+                "contact_email": org.contact_email,
+                "is_active": org.is_active,
+                "created_at": org.created_at.isoformat() if org.created_at else None,
+                "updated_at": org.updated_at.isoformat() if org.updated_at else None,
+            },
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception(f"Failed to update organization: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -3338,3 +3474,85 @@ def revoke_api_key(org_id: str, admin: User = Depends(require_admin), database_s
 # ============================================================
 from app.services.stress_service import router as stress_router  # noqa: E402
 app.include_router(stress_router)
+
+
+
+@app.post("/agent/risk", tags=["Agent"], summary="RiskAnalystAgent (Phase 0 sandbox)")
+@limiter.limit("100/minute")
+def agent_risk(request: Request, payload: schemas.AgentRequest, database_session: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> schemas.AgentResponse:
+    """RiskAnalystAgent — offline-first risk analysis (Phases 0-4: tools + LLM NLG + guardrails + Redis session/trace)."""
+    message = payload.message.strip()
+    session_id = request.query_params.get("session_id") or request.headers.get("X-Session-Id")
+    result = run_risk_agent(
+        message=message,
+        context=payload.context,
+        session=database_session,
+        wallet_address=(payload.wallet_address or "").strip() or None,
+        session_id=session_id,
+    )
+    return schemas.AgentResponse(
+        answer=result.answer,
+        tool_calls=[{"tool": tc.tool, "args": tc.args, "reason": tc.reason} for tc in result.tool_calls],
+        model_used=result.model_used,
+        provider=result.provider,
+        requires_approval=result.requires_approval,
+        approval_reason=result.approval_reason,
+        metadata=result.metadata,
+    )
+
+
+
+@app.post("/agent/crew", tags=["Agent"], summary="Multi-agent crew dispatcher (Phase 5)")
+@limiter.limit("100/minute")
+def agent_crew(request: Request, payload: schemas.AgentRequest, database_session: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> schemas.AgentResponse:
+    """Phase 5 sandbox: dispatches message to Risk/Trading/Reporting/Compliance agent (offline-first, 0-LLM dispatch)."""
+    message = payload.message.strip()
+    session_id = request.query_params.get("session_id") or request.headers.get("X-Session-Id")
+    crew = get_crew()
+    res = crew.dispatch(message=message, context=payload.context, session=database_session,
+                        session_id=session_id, wallet_address=(payload.wallet_address or "").strip() or None)
+    return schemas.AgentResponse(
+        answer=res.answer,
+        tool_calls=[{"tool": tc.get("tool", ""), "args": tc.get("args", {}), "reason": tc.get("reason", "")} for tc in res.tool_calls],
+        model_used=res.model_used,
+        provider=res.provider,
+        requires_approval=res.requires_approval,
+        approval_reason=res.approval_reason,
+        metadata={**res.metadata, "intent": res.intent, "dispatch": res.dispatch, "trace_id": res.trace_id},
+    )
+
+
+
+@app.get("/agent/crew/status", tags=["Agent"], summary="Crew LLM quota + trace status (Phase 5b)")
+@limiter.limit("60/minute")
+def crew_status(request: Request, database_session: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
+    """Phase 5b: diagnostics for the multi-agent crew — LLM quota state + trace info."""
+    from app.core.config import CLOUDFLARE_MODEL
+    from app.agent.llm_quota import get_quota
+    q = get_quota()
+    return {
+        "quota": q.state("RiskAnalystAgent", CLOUDFLARE_MODEL),
+        "per_minute": q.per_minute,
+        "redis_backend": bool(q._r),
+        "session_id": request.query_params.get("session_id") or request.headers.get("X-Session-Id"),
+        "endpoints": ["/agent/risk", "/agent/crew", "/agent/crew/graph", "/agent/crew/status", "/assistant/chat"],
+    }
+
+
+@app.post("/agent/crew/graph", tags=["Agent"], summary="Run the multi-agent state machine (Phase 5b demo)")
+@limiter.limit("60/minute")
+def crew_graph(request: Request, payload: schemas.AgentRequest, database_session: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
+    """Phase 5b sandbox: run the sentinel_crew state machine (risk -> compliance -> reporting)."""
+    message = payload.message.strip()
+    session_id = request.query_params.get("session_id") or request.headers.get("X-Session-Id")
+    from app.agent.graph import build_default_graph
+    g = build_default_graph()
+    state = g.run(message=message, context=payload.context, session=database_session,
+                  session_id=session_id, wallet_address=(payload.wallet_address or "").strip() or None)
+    return {
+        "final_answer": state.final_answer,
+        "analysis_chain": state.analysis,
+        "intent_order": [a["node"] for a in state.analysis],
+        "risk": state.risk,
+        "trace_id": (state.metadata.get("trace_id") or "")[:12],
+    }

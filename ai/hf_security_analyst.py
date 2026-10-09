@@ -5,10 +5,11 @@ import requests
 from typing import Dict, List, Any, Optional
 
 from app.core.config import (
-    GEMINI_API_KEY,
-    GEMINI_API_BASE_URL,
-    GEMINI_MODEL,
-    GEMINI_REQUEST_TIMEOUT_SECONDS,
+    CLOUDFLARE_API_TOKEN,
+    CF_ACCOUNT_ID,
+    CLOUDFLARE_MODEL,
+    CLOUDFLARE_AI_BASE_URL,
+    CLOUDFLARE_REQUEST_TIMEOUT_SECONDS,
 )
 from ai.assistant_knowledge_base import KnowledgeSnippet, render_snippets_for_prompt
 
@@ -16,19 +17,21 @@ logger = logging.getLogger(__name__)
 
 class HFSecurityAnalyst:
     """
-    AI Security Analyst that leverages Gemini API (AI Studio key)
+    AI Security Analyst that leverages Cloudflare Workers AI API (AI Studio key)
     to provide intelligent reasoning and insights for blockchain threats.
     """
 
     def __init__(self):
-        self.api_key = GEMINI_API_KEY
-        self.model = GEMINI_MODEL
-        self.api_url = f"{GEMINI_API_BASE_URL}/models/{self.model}:generateContent"
-        self.enabled = bool(self.api_key)
+        self.api_key = CLOUDFLARE_API_TOKEN
+        self.account_id = CF_ACCOUNT_ID
+        self.model = CLOUDFLARE_MODEL
+        self.api_url = f"{CLOUDFLARE_AI_BASE_URL}/accounts/{self.account_id}/ai/run/{self.model}"
+        self.enabled = bool(self.api_key) and bool(self.account_id)
 
         # Debug logging
-        api_key_status = "CONFIGURED" if self.api_key else "NOT SET"
-        logger.info(f"HFSecurityAnalyst initialized: model={self.model}, api_key={api_key_status}, enabled={self.enabled}")
+        key_status = "CONFIGURED" if self.api_key else "NOT SET"
+        acct_status = "CONFIGURED" if self.account_id else "NOT SET"
+        logger.info(f"HFSecurityAnalyst initialized: model={self.model}, api_key={key_status}, account_id={acct_status}, enabled={self.enabled} [Cloudflare Workers AI]")
 
         # Load Persona from file
         from pathlib import Path
@@ -44,7 +47,7 @@ class HFSecurityAnalyst:
         self.persona += "\n\nBổ sung phong cách: Bạn là một chuyên gia phân tích dữ liệu sắc sảo, luôn dựa trên con số thực tế để đưa ra nhận định. Bạn không bao giờ trả lời hời hợt hoặc dùng các câu mẫu sáo rỗng."
 
         if not self.enabled:
-            logger.info("GEMINI_API_KEY/GOOGLE_API_KEY not found. AI Security Analyst will use fallback mode.")
+            logger.info("CLOUDFLARE_API_TOKEN/CF_ACCOUNT_ID not set - Cloudflare Workers AI disabled; local fallback answers only.")
 
     def analyze_threat(
         self,
@@ -67,7 +70,7 @@ class HFSecurityAnalyst:
             # Giảm max_new_tokens để AI phản hồi nhanh hơn (tập trung vào nội dung chính)
             return self._generate_text(prompt=prompt, max_new_tokens=350, temperature=0.5)
         except Exception as e:
-            logger.error(f"Gemini API call failed: {e}")
+            logger.error(f"Cloudflare Workers AI API call failed: {e}")
             return f"Phân tích AI gặp lỗi kỹ thuật: {str(e)}"
 
     def _construct_optimized_prompt(
@@ -103,202 +106,97 @@ TÓM TẮT GIAO DỊCH:
 PHÂN TÍCH:
 <|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
 
-    def answer_dashboard_question(
-        self,
-        question: str,
-        context: Dict[str, Any],
-        knowledge_snippets: Optional[List[KnowledgeSnippet]] = None,
-        conversation_history: Optional[List[Dict[str, str]]] = None,
-    ) -> str:
+    def _generate_with_fallback(self, prompt, max_tokens, temperature, fallback_fn, label):
+        """Unified LLM-call wrapper: Cloudflare Workers AI -> deterministic fallback on any failure or error-shaped response. Never raises."""
+        if not self.enabled:
+            return fallback_fn()
+        try:
+            response = self._generate_text(prompt=prompt, max_new_tokens=max_tokens, temperature=temperature)
+            if response and ("tạm thời không khả dụng" in response.lower()
+                             or "gặp lỗi" in response.lower()
+                             or '"error"' in response or '"code":' in response):
+                logger.warning(f"{label}: error-shaped response, triggering fallback")
+                return fallback_fn()
+            return response
+        except Exception as error:
+            logger.error(f"Cloudflare Workers AI {label} chat failed: {error}")
+            return fallback_fn()
+
+    def answer_dashboard_question(self, question, context, knowledge_snippets=None, conversation_history=None):
         """Answer operator questions about dashboard metrics in Vietnamese."""
-        if not self.enabled:
-            return self._fallback_dashboard_answer(question=question, context=context, conversation_history=conversation_history, knowledge_snippets=knowledge_snippets)
+        snippets = knowledge_snippets or []
+        history = conversation_history or []
+        fallback = lambda: self._fallback_dashboard_answer(question=question, context=context, conversation_history=history, knowledge_snippets=snippets)
+        prompt = self._construct_dashboard_chat_prompt(question=question, context=context, knowledge_snippets=snippets, conversation_history=history)
+        return self._generate_with_fallback(prompt, 320, 0.4, fallback, "dashboard")
 
-        prompt = self._construct_dashboard_chat_prompt(
-            question=question,
-            context=context,
-            knowledge_snippets=knowledge_snippets or [],
-            conversation_history=conversation_history or [],
-        )
-        try:
-            response = self._generate_text(prompt=prompt, max_new_tokens=320, temperature=0.4)
-
-            # Check if response is an error message (when API fails but no exception is raised)
-            if response and ("tạm thời không khả dụng" in response.lower() or
-                           "gặp lỗi" in response.lower() or
-                           '"error"' in response or
-                           '"code":' in response):
-                # API returned error message instead of actual response - use fallback
-                logger.warning(f"API returned error response, triggering fallback")
-                return self._fallback_dashboard_answer(
-                    question=question,
-                    context=context,
-                    conversation_history=conversation_history,
-                    knowledge_snippets=knowledge_snippets,
-                )
-
-            return response
-        except Exception as error:
-            logger.error(f"Gemini dashboard chat failed: {error}")
-            return self._fallback_dashboard_answer(
-                question=question,
-                context=context,
-                conversation_history=conversation_history,
-                knowledge_snippets=knowledge_snippets,
-            )
-
-    def answer_general_question(
-        self,
-        question: str,
-        context: Dict[str, Any],
-        knowledge_snippets: Optional[List[KnowledgeSnippet]] = None,
-        conversation_history: Optional[List[Dict[str, str]]] = None,
-    ) -> str:
+    def answer_general_question(self, question, context, knowledge_snippets=None, conversation_history=None):
         """Answer general project questions without forcing dashboard analytics structure."""
-        if not self.enabled:
-            return self._fallback_general_answer(question=question, context=context, conversation_history=conversation_history, knowledge_snippets=knowledge_snippets)
+        snippets = knowledge_snippets or []
+        history = conversation_history or []
+        fallback = lambda: self._fallback_general_answer(question=question, context=context, conversation_history=history, knowledge_snippets=snippets)
+        prompt = self._construct_general_chat_prompt(question=question, context=context, knowledge_snippets=snippets, conversation_history=history)
+        return self._generate_with_fallback(prompt, 360, 0.55, fallback, "general")
 
-        prompt = self._construct_general_chat_prompt(
-            question=question,
-            context=context,
-            knowledge_snippets=knowledge_snippets or [],
-            conversation_history=conversation_history or [],
-        )
-        try:
-            response = self._generate_text(prompt=prompt, max_new_tokens=360, temperature=0.55)
-
-            # Check if response is an error message (when API fails but no exception is raised)
-            if response and ("tạm thời không khả dụng" in response.lower() or
-                           "gặp lỗi" in response.lower() or
-                           '"error"' in response or
-                           '"code":' in response):
-                # API returned error message instead of actual response - use fallback
-                logger.warning(f"API returned error response, triggering fallback")
-                return self._fallback_general_answer(
-                    question=question,
-                    context=context,
-                    conversation_history=conversation_history,
-                    knowledge_snippets=knowledge_snippets,
-                )
-
-            return response
-        except Exception as error:
-            logger.error(f"Gemini general chat failed: {error}")
-            return self._fallback_general_answer(
-                question=question,
-                context=context,
-                conversation_history=conversation_history,
-                knowledge_snippets=knowledge_snippets,
-            )
-
-    def answer_open_domain_question(
-        self,
-        question: str,
-        knowledge_snippets: Optional[List[KnowledgeSnippet]] = None,
-        conversation_history: Optional[List[Dict[str, str]]] = None,
-    ) -> str:
+    def answer_open_domain_question(self, question, knowledge_snippets=None, conversation_history=None):
         """Answer broad questions outside the product scope using general knowledge."""
-        if not self.enabled:
-            return self._fallback_general_answer(
-                question=question,
-                context={},
-                conversation_history=conversation_history,
-                knowledge_snippets=knowledge_snippets,
-            )
-
-        prompt = self._construct_open_domain_chat_prompt(
-            question=question,
-            knowledge_snippets=knowledge_snippets or [],
-            conversation_history=conversation_history or [],
-        )
-
-        try:
-            response = self._generate_text(prompt=prompt, max_new_tokens=420, temperature=0.65)
-            if response and ("tạm thời không khả dụng" in response.lower() or
-                           "gặp lỗi" in response.lower() or
-                           '"error"' in response or
-                           '"code":' in response):
-                logger.warning("API returned error response for open-domain question, triggering fallback")
-                return self._fallback_general_answer(
-                    question=question,
-                    context={},
-                    conversation_history=conversation_history,
-                    knowledge_snippets=knowledge_snippets,
-                )
-
-            return response
-        except Exception as error:
-            logger.error(f"Gemini open-domain chat failed: {error}")
-            return self._fallback_general_answer(
-                question=question,
-                context={},
-                conversation_history=conversation_history,
-                knowledge_snippets=knowledge_snippets,
-            )
+        snippets = knowledge_snippets or []
+        history = conversation_history or []
+        fallback = lambda: self._fallback_general_answer(question=question, context={}, conversation_history=history, knowledge_snippets=snippets)
+        prompt = self._construct_open_domain_chat_prompt(question=question, knowledge_snippets=snippets, conversation_history=history)
+        return self._generate_with_fallback(prompt, 420, 0.65, fallback, "open_domain")
 
     def _generate_text(self, prompt: str, max_new_tokens: int, temperature: float) -> str:
+        """Call Cloudflare Workers AI (chat, non-streaming).
+
+        Endpoint: POST {CLOUDFLARE_AI_BASE_URL}/accounts/{account_id}/ai/run/{model}
+        Auth:    Bearer {CLOUDFLARE_API_TOKEN}
+        If credentials are missing (analyst.enabled=False) this raises RuntimeError so
+        callers fall back to deterministic LOCAL answers — Q&A never crashes the API.
+        """
+        if not self.enabled:
+            raise RuntimeError("Cloudflare Workers AI not configured (set CLOUDFLARE_API_TOKEN + CF_ACCOUNT_ID)")
+
         payload = {
-            "contents": [
-                {
-                    "role": "user",
-                    "parts": [{"text": prompt}],
-                }
+            "messages": [
+                {"role": "system", "content": self.persona},
+                {"role": "user", "content": prompt},
             ],
-            "generationConfig": {
-                "maxOutputTokens": max_new_tokens,
-                "temperature": temperature,
-                "top_p": 0.9,
-            },
+            "max_tokens": max_new_tokens,
+            "temperature": temperature,
+            "top_p": 0.9,
         }
-
-        # Try multiple model names and API versions (Gemini models only)
-        # Prioritize working models first (tested 2026-04-28)
-        versions = ["v1", "v1beta"]
-        models_to_try = [
-            "gemini-2.5-flash",      # Newest model (primary)
-            "gemini-2.5-pro",        # Newer pro version
-            "gemini-2.0-flash",      # Stable fallback
-        ]
-        last_error = None
-
-        for version in versions:
-            for model_name in models_to_try:
-                try:
-                    # Strip 'models/' if already present in model_name
-                    clean_model_name = model_name.replace("models/", "")
-                    url = f"https://generativelanguage.googleapis.com/{version}/models/{clean_model_name}:generateContent?key={self.api_key}"
-
-                    response = requests.post(
-                        url,
-                        headers={"Content-Type": "application/json"},
-                        json=payload,
-                        timeout=GEMINI_REQUEST_TIMEOUT_SECONDS,
-                    )
-                    if response.status_code == 200:
-                        result = response.json()
-                        candidates = result.get("candidates", [])
-                        if candidates:
-                            content = candidates[0].get("content", {})
-                            parts = content.get("parts", [])
-                            text = "".join(part.get("text", "") for part in parts).strip()
-                            if text:
-                                logger.info(f"✓ Gemini API success with {version}/{model_name}")
-                                return text
-                    elif response.status_code == 429:
-                        # Immediate fail for 429 - quota applies to API KEY
-                        logger.warning(f"Gemini API Quota Exceeded (429) for {model_name}. Skipping retries.")
-                        raise RuntimeError(f"Gemini API Quota Exceeded (429)")
-                    else:
-                        error_detail = response.text[:100] if response.text else str(response.status_code)
-                        last_error = f"({version}/{model_name}) {response.status_code}: {error_detail}"
-                        logger.debug(f"Model {model_name} on {version} failed: {response.status_code}")
-                except Exception as e:
-                    last_error = f"({version}/{model_name}) {str(e)[:50]}"
-                    logger.debug(f"Exception with {model_name}: {e}")
-
-        # All API calls failed - raise so callers can route to deterministic fallback answers
-        logger.error(f"All Gemini API attempts failed. Last error: {last_error}")
-        raise RuntimeError(f"Gemini API unavailable: {last_error}")
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        try:
+            response = requests.post(
+                self.api_url,
+                headers=headers,
+                json=payload,
+                timeout=CLOUDFLARE_REQUEST_TIMEOUT_SECONDS,
+            )
+            if response.status_code == 200:
+                data = response.json()
+                text = (data.get("result", {}) or {}).get("response", "").strip()
+                if text:
+                    logger.info(f"✓ Cloudflare Workers AI success ({self.model})")
+                    return text
+                last_error = f"empty response: {response.text[:120]}"
+            elif response.status_code == 429:
+                logger.warning(f"Cloudflare Workers AI rate/quota exceeded (429) for {self.model}")
+                raise RuntimeError("Cloudflare Workers AI quota/rate exceeded (429)")
+            else:
+                last_error = f"HTTP {response.status_code}: {response.text[:120]}"
+            logger.error(f"Workers AI call failed: {last_error}")
+            raise RuntimeError(f"Cloudflare Workers AI unavailable: {last_error}")
+        except RuntimeError:
+            raise
+        except Exception as e:
+            last_error = str(e)[:120]
+            logger.error(f"Workers AI call exception: {last_error}")
+            raise RuntimeError(f"Cloudflare Workers AI unavailable: {last_error}")
 
     def _construct_dashboard_chat_prompt(
         self,

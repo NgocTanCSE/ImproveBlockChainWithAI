@@ -268,19 +268,19 @@ export const ROLE_ICONS: any[] = [];
 
 /* Semantic color palettes for security, cases, and metrics */
 export const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: "#EF4444", // Neon Red / Rose
-  HIGH: "#F97316",     // Vibrant Orange
-  MEDIUM: "#F59E0B",   // Warning Amber
-  LOW: "#06B6D4",      // Cyan / Electric Blue
-  INFO: "#64748B",     // Slate
+  CRITICAL: "#FF3B00", // Neon Red / Rose
+  HIGH: "#F0F3F6",     // Vibrant Orange
+  MEDIUM: "#6B7685",   // Warning Amber
+  LOW: "#6B7685",      // Cyan / Electric Blue
+  INFO: "#6B7685",     // Slate
 };
 
 export const STATUS_COLORS: Record<string, string> = {
-  PENDING: "#F59E0B",  // Warning Amber
-  VERIFIED: "#10B981", // Success Emerald
-  FRAUD: "#EF4444",    // Danger Rose
-  IGNORED: "#64748B",  // Muted Slate
-  UNDER_REVIEW: "#8B5CF6", // Purple
+  PENDING: "#6B7685",  // Warning Amber
+  VERIFIED: "#6B7685", // Success Emerald
+  FRAUD: "#FF3B00",    // Danger Rose
+  IGNORED: "#6B7685",  // Muted Slate
+  UNDER_REVIEW: "#6B7685", // Purple
 };
 
 export const CHART_THEME = {
@@ -293,10 +293,10 @@ export const CHART_THEME = {
 
 /* Modern fintech / cybersecurity palette for charts */
 export const ROLE_COLORS: Record<RoleKey, string[]> = {
-  system_admin: ["#06B6D4", "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B", "#64748B", "#EC4899", "#14B8A6"],
-  ai_data_engineer: ["#8B5CF6", "#A855F7", "#EC4899", "#3B82F6", "#06B6D4", "#10B981", "#F59E0B", "#6366F1"],
-  security_analyst: ["#EF4444", "#F97316", "#F59E0B", "#06B6D4", "#10B981", "#64748B", "#8B5CF6", "#EC4899"],
-  compliance_risk_manager: ["#10B981", "#06B6D4", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#64748B"],
+  system_admin: ["#6B7685", "#3B82F6", "#6B7685", "#6B7685", "#6B7685", "#6B7685", "#EC4899", "#14B8A6"],
+  ai_data_engineer: ["#6B7685", "#A855F7", "#EC4899", "#3B82F6", "#6B7685", "#6B7685", "#6B7685", "#6366F1"],
+  security_analyst: ["#FF3B00", "#F0F3F6", "#6B7685", "#6B7685", "#6B7685", "#6B7685", "#6B7685", "#EC4899"],
+  compliance_risk_manager: ["#6B7685", "#6B7685", "#3B82F6", "#6B7685", "#6B7685", "#FF3B00", "#14B8A6", "#6B7685"],
 };
 
 export const QUICK_ROUTES = [
@@ -385,21 +385,21 @@ export function SeverityPill({ severity }: { severity: string }) {
   const s = severity?.toUpperCase() || "UNKNOWN";
   if (s === "CRITICAL") {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-red-600 text-white border border-red-500 shadow-none">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[rgba(255,59,0,0.12)] text-[#FF3B00] border border-[rgba(255,59,0,0.25)] shadow-none">
         CRITICAL
       </span>
     );
   }
   if (s === "HIGH") {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#221508] text-amber-300 border border-amber-600/90 shadow-none">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-amber-300 border border-amber-600/90 shadow-none">
         HIGH
       </span>
     );
   }
   if (s === "MEDIUM" || s === "MED") {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80 shadow-none">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80 shadow-none">
         MEDIUM
       </span>
     );

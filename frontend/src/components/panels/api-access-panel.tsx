@@ -66,6 +66,7 @@ function ApiAccessPanel() {
   const [isLoading, setIsLoading] = useState(true);
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [selectedOrgId, setSelectedOrgId] = useState("");
+  const [revokedKeys, setRevokedKeys] = useState<Set<string>>(new Set());
   const { notify } = useToast();
 
   const fetchKeysAndOrgs = useCallback(async () => {
@@ -93,7 +94,7 @@ function ApiAccessPanel() {
   }, [fetchKeysAndOrgs]);
 
   const displayKeys = useMemo(() => {
-    const list: ApiKeyItem[] = [...DEFAULT_API_KEYS];
+    const list: ApiKeyItem[] = [...DEFAULT_API_KEYS].filter((k) => !revokedKeys.has(k.id));
     if (apiKeys.length > 0) {
       for (const k of apiKeys) {
         const exists = list.some((item) => item.key === k.key);
@@ -112,7 +113,7 @@ function ApiAccessPanel() {
       }
     }
     return list;
-  }, [apiKeys]);
+  }, [apiKeys, revokedKeys]);
 
   const handleGenerateKey = async () => {
     if (!selectedOrgId) {
@@ -140,6 +141,41 @@ function ApiAccessPanel() {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(keyText);
       notify("API Key copied to clipboard", "success");
+    }
+  };
+
+  const handleRevoke = async (k: ApiKeyItem) => {
+    // Real API keys are backed by an org (UUID id) -> backend DELETE clears org.api_key.
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k.id);
+    if (isUuid) {
+      try {
+        const res = await authFetch(`/api/ops/system/api-keys/${encodeURIComponent(k.id)}`, { method: "DELETE" });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || "Failed to revoke API key");
+        }
+        notify(`API key revoked: ${k.name}`, "success");
+        setApiKeys((prev) => prev.filter((key) => key.id !== k.id));
+      } catch (err: any) {
+        notify(err.message, "error");
+      }
+    } else {
+      // Demo / client-only key -> disable in place (no backend record).
+      setRevokedKeys((prev) => new Set(prev).add(k.id));
+      notify(`API key disabled: ${k.name}`, "warning");
+    }
+  };
+
+  const handlePingAll = async () => {
+    try {
+      const res = await authFetch("/api/ops/system/webhooks/ping", { method: "POST" });
+      if (!res.ok) throw new Error("Webhook ping request failed");
+      const data = await res.json().catch(() => ({}));
+      const pct = data.count ? Math.round((data.online / data.count) * 100) : 0;
+      const msg = `Webhook ping: ${data.online}/${data.count} online (${pct}%)`;
+      notify(msg, data.failed === 0 ? "success" : data.online > 0 ? "warning" : "error");
+    } catch (err: any) {
+      notify(err.message, "error");
     }
   };
 
@@ -291,7 +327,7 @@ function ApiAccessPanel() {
 
                   <button
                     type="button"
-                    onClick={() => notify(`Key revoked: ${k.name}`, "error")}
+                    onClick={() => handleRevoke(k)}
                     className="text-accent-red hover:underline text-[11px] shrink-0 font-sans cursor-pointer"
                   >
                     Revoke
@@ -356,7 +392,7 @@ function ApiAccessPanel() {
 
           <button
             type="button"
-            onClick={() => notify("Testing webhook ping: all online endpoints replied under 50ms", "success")}
+            onClick={handlePingAll}
             className="w-full py-2 bg-bg-elevated hover:bg-white/[0.06] text-text-primary border border-border-weak rounded-lg text-xs font-semibold transition-colors cursor-pointer"
           >
             Ping All Webhook Endpoints

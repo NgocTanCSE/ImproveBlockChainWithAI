@@ -215,8 +215,9 @@ class MultiAgentDetectionEngine:
         """
         self.db_session = database_session
         self.ml_predictor = MLRiskPredictor()
-        self.ai_analyst = HFSecurityAnalyst()
-        logger.info(f"Multi-Agent Detection Engine initialized (ML: {self.ml_predictor.is_available}, Gemini Analyst: {self.ai_analyst.enabled})")
+        # Cloudflare Workers AI LLM is reserved for CHAT only (main.py answer_dashboard_question).
+        # Risk scoring & insight are now fully LOCAL (see _build_local_insight).
+        logger.info(f"Multi-Agent Detection Engine initialized (ML: {self.ml_predictor.is_available}) [Cloudflare Workers AI chat-only]")
 
 
     def analyze_wallet(
@@ -270,7 +271,7 @@ class MultiAgentDetectionEngine:
             transactions=transactions
         )
 
-        # Step 5: Advanced AI Analyst Reasoning (using Gemini API)
+        # Step 5: Advanced AI Analyst Reasoning (using Cloudflare Workers AI API)
         final_risk['suggested_actions'] = []
         deep_scan_results = None
         
@@ -282,7 +283,7 @@ class MultiAgentDetectionEngine:
             final_risk['deep_scan'] = deep_scan_results
 
         if final_risk['total_score'] >= 20 or final_risk['detection_count'] > 0:
-            logger.info(f"Calling Gemini AI Analyst for {normalized_address[:10]}...")
+            logger.info(f"Building LOCAL insight for {normalized_address[:10]}... (Cloudflare Workers AI chat-only)")
             
             # Tối ưu hóa: Tạo bản tóm tắt giao dịch thay vì gửi JSON thô
             total_sent = sum(float(tx.get('value', 0)) for tx in transactions if tx.get('from_address', '').lower() == normalized_address)
@@ -302,22 +303,13 @@ class MultiAgentDetectionEngine:
             - Kết quả quét sâu: {json.dumps(deep_scan_results, ensure_ascii=False) if deep_scan_results else "Không có"}
             """
 
-            ai_insight = self.ai_analyst.analyze_threat(
-                wallet_address=normalized_address,
-                risk_score=final_risk['total_score'],
-                risk_level=final_risk['risk_level'],
-                detections=final_risk['breakdown'],
-                transaction_summary=summary_str
-            )
-            
-            # Parse actions from AI insight (e.g., [ACTION: BLOCK_WALLET])
-            import re
-            actions = re.findall(r"\[ACTION:\s*([A-Z_]+)\]", ai_insight)
-            final_risk['suggested_actions'] = list(set(actions))
-            
-            # Clean up the insight text (optional, but keeps it pretty)
-            cleaned_insight = re.sub(r"\[ACTION:\s*[A-Z_]+\]", "", ai_insight).strip()
-            final_risk['ai_insight'] = cleaned_insight
+            # LOCAL (offline) insight builder - replaces Cloudflare Workers AI analyze_threat.
+            # Cloudflare Workers AI LLM is now CHAT-only (main.py). Derives ai_insight +
+            # suggested_actions from the LOCAL breakdown + deep_scan (zero external).
+            local_insight, local_actions = self._build_local_insight(
+                final_risk, deep_scan_results, wallet_age_days)
+            final_risk['ai_insight'] = local_insight
+            final_risk['suggested_actions'] = local_actions
         else:
             final_risk['ai_insight'] = "Vòng ngoài chưa phát hiện dấu hiệu rủi ro đáng kể. Ví có vẻ an toàn."
 
@@ -327,6 +319,39 @@ class MultiAgentDetectionEngine:
         )
 
         return final_risk
+
+    def _build_local_insight(self, final_risk: Dict[str, Any], deep_scan_results, wallet_age_days):
+        """Local (offline) NLG insight builder - replaces Cloudflare Workers AI analyze_threat.
+        Derives a human-readable ai_insight + rule-driven suggested_actions from
+        the local heuristic/ML breakdown + deep_scan. ZERO external requests.
+        Returns (ai_insight: str, suggested_actions: list[str])."""
+        breakdown = final_risk.get('breakdown', {}) or {}
+        score = float(final_risk.get('total_score', 0.0) or 0.0)   # 0..100 scale
+        level = str(final_risk.get('risk_level', 'LOW'))
+        det = int(final_risk.get('detection_count', 0) or 0)
+        reasons = []
+        for cat, info in breakdown.items():
+            if not isinstance(info, dict):
+                continue
+            if cat == 'ml_prediction':
+                if info.get('ml_available') and float(info.get('ml_score', 0) or 0) > 0:
+                    reasons.append(f"dự đoán ML ({float(info.get('ml_score',0))*100:.0f}%)")
+            elif info.get('detected'):
+                conf = float(info.get('confidence', 0) or 0) * 100
+                reasons.append(f"{cat.replace('_', ' ')} ({conf:.0f}%)")
+        if deep_scan_results:
+            reasons.append(str(deep_scan_results.get('summary', 'deep scan flagged anomalies')))
+        if reasons:
+            insight = f"Điểm rủi ro {score:.1f}% (Mức {level}) từ {det} tín hiệu; " + "; ".join(reasons)
+        else:
+            insight = f"Không có tín hiệu rủi ro (score={score:.1f}%, mức {level}). Ví dường như an toàn."
+        if level in ('HIGH', 'CRITICAL') or score >= 80:
+            actions = ['BLOCK_WALLET']
+        elif level == 'MEDIUM' or score >= 50:
+            actions = ['ESCALATE']
+        else:
+            actions = ['MONITOR']
+        return insight, actions
 
     def detect_money_laundering(
         self,

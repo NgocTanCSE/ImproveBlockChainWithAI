@@ -191,12 +191,17 @@ def get_database_health(database_session) -> Dict[str, Any]:
 
 def get_system_status(database_session) -> Dict[str, Any]:
     """Get overall system status for admin diagnostics."""
-    from app.core.config import GEMINI_API_KEY, GEMINI_MODEL, DATABASE_URL
+    from app.core.config import (
+        CLOUDFLARE_API_TOKEN,
+        CF_ACCOUNT_ID,
+        CLOUDFLARE_MODEL,
+        DATABASE_URL,
+    )
 
     seed_counts = get_seed_data_counts(database_session)
     db_health = get_database_health(database_session)
 
-    gemini_configured = bool(GEMINI_API_KEY)
+    cf_configured = bool(CLOUDFLARE_API_TOKEN) and bool(CF_ACCOUNT_ID)
 
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -205,11 +210,15 @@ def get_system_status(database_session) -> Dict[str, Any]:
             "health": db_health,
         },
         "ai_service": {
-            "provider": "gemini",
-            "gemini_api_key_configured": gemini_configured,
-            "gemini_model": GEMINI_MODEL,
-            # Legacy field kept so existing frontend code can continue reading it.
-            "hf_token_configured": gemini_configured,
+            "provider": "cloudflare_workers_ai",
+            "cloudflare_model": CLOUDFLARE_MODEL,
+            "cloudflare_api_token_configured": cf_configured,
+            "cloudflare_token_configured": cf_configured,
+            # Legacy key names kept so cached/frontend code keeps reading the same shape
+            # (backed by Cloudflare config — no Gemini involved anywhere).
+            "gemini_api_key_configured": cf_configured,
+            "gemini_model": CLOUDFLARE_MODEL,
+            "hf_token_configured": cf_configured,
         },
         "seed_data": seed_counts,
         "endpoints": diagnostic_logger.get_endpoint_stats(),

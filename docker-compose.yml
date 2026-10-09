@@ -39,6 +39,8 @@ services:
       - "8000:8000"   # FastAPI backend (uvicorn)
       - "3007:3007"   # event-service (Socket.io) — optional; WS feed
     env_file:
+      - path: .env
+        required: false
       - path: .env.local
         required: false
     environment:
@@ -58,8 +60,9 @@ services:
       - ./backend/:/app/backend/          # bind-mount source: code edits apply without rebuild
       - ./scripts:/app/scripts
       - ./entrypoint.sh:/app/entrypoint.sh
+      - ./ai:/app/ai        # bind-mount: host ai/ (train_model.py + risk_model.pkl + ai_engine.py edits) live + persistent
     restart: unless-stopped
-    # The 3 demo consoles (/reporting/dashboard, /mock-app/test-env, /stress) need a warm DB
+    # The 3 demo consoles (/reporting/dashboard, /mock-app/test-env, /admin/stress/status) need a warm DB
     # with 20 seeded accounts. Give the backend ~90s to import + seed on first start.
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/accounts"]
@@ -67,6 +70,12 @@ services:
       timeout: 10s
       start_period: 90s
       retries: 6
+
+  redis:
+    image: redis:7-alpine
+    container_name: blockchain-redis
+    restart: unless-stopped
+    # app reads REDIS_URL=redis://redis:6379/0 (Phase 4 session/trace memory)
 
 # PostgreSQL service for local Docker (preferred over SQLite).
 # The app image ships psycopg2-binary; init.sql provisions the schema on first start.

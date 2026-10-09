@@ -36,7 +36,7 @@ export default function AlertSeverityCard({ alertsSummary, alerts }: { alertsSum
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-text-primary tracking-wide">Threat Severity Mix</h3>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-red-600 text-white border border-red-500 px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider">
+        <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-[rgba(255,59,0,0.12)] text-[#FF3B00] border border-[rgba(255,59,0,0.25)] px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider">
           {counts.CRITICAL} CRITICAL
         </span>
       </div>

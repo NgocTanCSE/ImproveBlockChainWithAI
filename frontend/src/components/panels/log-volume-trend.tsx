@@ -77,9 +77,9 @@ export default function LogVolumeTrend({ logs }: { logs: any[] }) {
             <Area
               type="monotone"
               dataKey="count"
-              stroke="#06B6D4"
+              stroke="#6B7685"
               strokeWidth={1.5}
-              fill="#06B6D4"
+              fill="#6B7685"
               fillOpacity={0.06}
               isAnimationActive={false}
             />

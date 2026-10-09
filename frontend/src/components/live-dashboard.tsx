@@ -293,7 +293,7 @@ export default function LiveDashboard() {
     const enabled = featureConfigs.filter((f) => f.enabled).length;
     const disabled = Math.max(0, featureConfigs.length - enabled);
     return [
-      { name: "Active / Enabled", value: enabled, color: "#10B981" },
+      { name: "Active / Enabled", value: enabled, color: "#6B7685" },
       { name: "Standby / Disabled", value: disabled, color: "#475569" },
     ];
   }, [featureConfigs]);
@@ -353,17 +353,17 @@ export default function LiveDashboard() {
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
     if (total === 0) {
       return [
-        { name: "CRITICAL", count: 4, percent: 13, color: "#EF4444" },
-        { name: "HIGH", count: 9, percent: 29, color: "#F97316" },
-        { name: "MEDIUM", count: 12, percent: 39, color: "#F59E0B" },
-        { name: "LOW", count: 6, percent: 19, color: "#06B6D4" },
+        { name: "CRITICAL", count: 4, percent: 13, color: "#FF3B00" },
+        { name: "HIGH", count: 9, percent: 29, color: "#F0F3F6" },
+        { name: "MEDIUM", count: 12, percent: 39, color: "#6B7685" },
+        { name: "LOW", count: 6, percent: 19, color: "#6B7685" },
       ];
     }
     return [
-      { name: "CRITICAL", count: counts.CRITICAL, percent: Math.round((counts.CRITICAL / total) * 100), color: "#EF4444" },
-      { name: "HIGH", count: counts.HIGH, percent: Math.round((counts.HIGH / total) * 100), color: "#F97316" },
-      { name: "MEDIUM", count: counts.MEDIUM, percent: Math.round((counts.MEDIUM / total) * 100), color: "#F59E0B" },
-      { name: "LOW", count: counts.LOW, percent: Math.round((counts.LOW / total) * 100), color: "#06B6D4" },
+      { name: "CRITICAL", count: counts.CRITICAL, percent: Math.round((counts.CRITICAL / total) * 100), color: "#FF3B00" },
+      { name: "HIGH", count: counts.HIGH, percent: Math.round((counts.HIGH / total) * 100), color: "#F0F3F6" },
+      { name: "MEDIUM", count: counts.MEDIUM, percent: Math.round((counts.MEDIUM / total) * 100), color: "#6B7685" },
+      { name: "LOW", count: counts.LOW, percent: Math.round((counts.LOW / total) * 100), color: "#6B7685" },
     ];
   }, [recentAlerts]);
 
@@ -701,8 +701,8 @@ export default function LiveDashboard() {
                           formatter={(value: number, name: string) => [`${value} ETH`, name]}
                         />
                         <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: "10px", fontSize: "11px" }} iconType="circle" />
-                        <Area type="monotone" dataKey="inflow" stroke="#10B981" strokeWidth={1.5} fill="#10B981" fillOpacity={0.06} name="Inflow" isAnimationActive={false} />
-                        <Area type="monotone" dataKey="outflow" stroke="#F59E0B" strokeWidth={1.5} fill="#F59E0B" fillOpacity={0.06} name="Outflow" isAnimationActive={false} />
+                        <Area type="monotone" dataKey="inflow" stroke="#6B7685" strokeWidth={1.5} fill="#6B7685" fillOpacity={0.06} name="Inflow" isAnimationActive={false} />
+                        <Area type="monotone" dataKey="outflow" stroke="#F0F3F6" strokeWidth={1.5} fill="#F0F3F6" fillOpacity={0.06} name="Outflow" isAnimationActive={false} />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
@@ -1189,8 +1189,8 @@ export default function LiveDashboard() {
                               formatter={(value: number, name: string) => [`${value} ETH`, name]}
                             />
                             <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: "10px", fontSize: "11px" }} iconType="circle" />
-                            <Area type="monotone" dataKey="inflow" stroke="#10B981" strokeWidth={1.5} fill="#10B981" fillOpacity={0.06} name="Inflow" isAnimationActive={false} />
-                            <Area type="monotone" dataKey="outflow" stroke="#F59E0B" strokeWidth={1.5} fill="#F59E0B" fillOpacity={0.06} name="Outflow" isAnimationActive={false} />
+                            <Area type="monotone" dataKey="inflow" stroke="#6B7685" strokeWidth={1.5} fill="#6B7685" fillOpacity={0.06} name="Inflow" isAnimationActive={false} />
+                            <Area type="monotone" dataKey="outflow" stroke="#F0F3F6" strokeWidth={1.5} fill="#F0F3F6" fillOpacity={0.06} name="Outflow" isAnimationActive={false} />
                           </AreaChart>
                         </ResponsiveContainer>
                       </div>
@@ -1205,7 +1205,7 @@ export default function LiveDashboard() {
                           </h4>
                           <p className="text-xs text-text-muted">Service level objectives & error budget burn</p>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           SLO PASSED
                         </span>
                       </div>
@@ -1398,7 +1398,7 @@ export default function LiveDashboard() {
                                         ? "bg-red-600 text-white border border-red-500"
                                         : isWarn
                                         ? "bg-[#221508] text-amber-300 border border-amber-600/80"
-                                        : "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                        : "bg-[#171A21] text-emerald-300 border border-emerald-600/80"
                                     )}
                                   >
                                     {log.log_type || "INFO"}
@@ -1472,7 +1472,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {pipelineMetrics[0]?.ingestion_latency_ms ? `${pipelineMetrics[0].ingestion_latency_ms.toFixed(1)}ms` : "42.8ms"}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           OPTIMAL
                         </span>
                       </div>
@@ -1595,7 +1595,7 @@ export default function LiveDashboard() {
                             Real-time inference latency and drift indices
                           </p>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           SLO PASS
                         </span>
                       </div>
@@ -1694,7 +1694,7 @@ export default function LiveDashboard() {
                               className={cn(
                                 "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                 m.is_active
-                                  ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                  ? "bg-[#171A21] text-emerald-300 border border-emerald-600/80"
                                   : "bg-zinc-900 text-zinc-400 border border-zinc-700"
                               )}
                             >
@@ -1825,7 +1825,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {dashboardStats?.overview?.total_blocked ?? 6}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           MITIGATED
                         </span>
                       </div>
@@ -1843,7 +1843,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           4.2 min
                         </span>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           SLA PASS
                         </span>
                       </div>
@@ -2110,7 +2110,7 @@ export default function LiveDashboard() {
                                           ? "bg-red-600 text-white border border-red-500"
                                           : c.risk_score >= 50
                                           ? "bg-[#221508] text-amber-300 border border-amber-600/80"
-                                          : "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                          : "bg-[#171A21] text-emerald-300 border border-emerald-600/80"
                                       )}
                                     >
                                       SCORE {c.risk_score}
@@ -2127,7 +2127,7 @@ export default function LiveDashboard() {
                                   c.status === "FRAUD"
                                     ? "bg-red-600 text-white border border-red-500"
                                     : c.status === "VERIFIED"
-                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    ? "bg-[#171A21] text-emerald-300 border border-emerald-600/80"
                                     : c.status === "UNDER_REVIEW"
                                     ? "bg-[#0a1424] text-sky-300 border border-sky-600/80"
                                     : "bg-[#221508] text-amber-300 border border-amber-600/80"
@@ -2157,7 +2157,7 @@ export default function LiveDashboard() {
                           {policyRules.filter((p) => p.is_active).length || 6}
                           <span className="text-sm font-normal text-text-muted"> / {policyRules.length || 6}</span>
                         </span>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           ENFORCED
                         </span>
                       </div>
@@ -2175,7 +2175,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {auditCompleteness?.completeness_pct ? `${auditCompleteness.completeness_pct.toFixed(1)}%` : "94.2%"}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           HEALTHY
                         </span>
                       </div>
@@ -2193,7 +2193,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {controlEffectiveness?.metrics?.block_rate_pct ? `${controlEffectiveness.metrics.block_rate_pct.toFixed(1)}%` : "96.5%"}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           OPTIMAL
                         </span>
                       </div>
@@ -2211,7 +2211,7 @@ export default function LiveDashboard() {
                         <span className="text-2xl font-bold font-mono text-text-primary">
                           {reportingSummary?.kpis?.blocked_value_eth ? `${(1420.5 - reportingSummary.kpis.blocked_value_eth).toFixed(1)} ETH` : "1,418.2 ETH"}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           VERIFIED
                         </span>
                       </div>
@@ -2310,7 +2310,7 @@ export default function LiveDashboard() {
                             Status of mandatory regulatory proof points
                           </p>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80">
+                        <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80">
                           ASSURED
                         </span>
                       </div>
@@ -2405,7 +2405,7 @@ export default function LiveDashboard() {
                                 className={cn(
                                   "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                   p.is_active
-                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    ? "bg-[#171A21] text-emerald-300 border border-emerald-600/80"
                                     : "bg-zinc-900 text-zinc-400 border border-zinc-700"
                                 )}
                               >
@@ -2453,7 +2453,7 @@ export default function LiveDashboard() {
                                 className={cn(
                                   "px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold tracking-wider uppercase shrink-0",
                                   chk.present
-                                    ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
+                                    ? "bg-[#171A21] text-emerald-300 border border-emerald-600/80"
                                     : "bg-[#221508] text-amber-300 border border-amber-600/80"
                                 )}
                               >

@@ -31,6 +31,13 @@ class Organization(Base):
     contact_email = Column(String(255), nullable=True)
     api_key = Column(String(255), unique=True, nullable=True)
     is_active = Column(Boolean, default=True)
+    # --- Rich tenant metadata (Option A: extended organizations table) ---
+    category = Column(String(100), nullable=True)                                   # Banking | Exchange | Fintech | Sandbox
+    tier = Column(String(100), nullable=True)                                      # Tier 1 Enterprise | Global Exchange | Fintech Partner | Sandbox Gateway
+    status = Column(String(50), nullable=True, default="ACTIVE")                    # ACTIVE | STANDBY | MAINTENANCE
+    sla = Column(String(30), nullable=True)                                         # e.g. "99.99%"
+    chains = Column(JSONB, nullable=True)                                            # e.g. ["ETH", "BSC"] (connected ecosystems)
+    api_calls = Column(Integer, default=0)                                           # 30-day rolling API call volume
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

@@ -1,0 +1,42 @@
+{
+  "accuracy": 0.906,
+  "precision": 0.5746,
+  "recall": 0.4706,
+  "f1_score": 0.5174,
+  "decision_threshold": 0.48,
+  "n_features": 43,
+  "n_train": 14042,
+  "n_test": 2000,
+  "feedback_samples": 0,
+  "best_params": {
+    "max_depth": 15,
+    "min_samples_leaf": 4,
+    "min_samples_split": 10,
+    "n_estimators": 200
+  },
+  "cv_f1": 0.714,
+  "top_features": {
+    "Received Tnx": 0.08724344054464936,
+    "total transactions (including tnx to create contract": 0.08356342845360713,
+    "Unique Sent To Addresses": 0.0817681983256437,
+    "Sent tnx": 0.08158863876762806,
+    "min val sent": 0.07380619022046093,
+    "max value received ": 0.07353869620770892,
+    "max val sent": 0.07148453209135676,
+    "min value received": 0.07124774742375597,
+    "Unique Received From Addresses": 0.06100870870826118,
+    "Time Diff between first and last (Mins)": 0.03599484319038086,
+    "Avg min between received tnx": 0.02226410362070308,
+    "Avg min between sent tnx": 0.019130757328228463,
+    "Number of Created Contracts": 0.014410980401538763,
+    "total ether balance": 0.014270660243411913,
+    " ERC20 uniq rec contract addr": 0.013301863709015887,
+    " ERC20 min val rec": 0.012803788951592177,
+    " ERC20 avg val rec": 0.012292679050720932,
+    " ERC20 max val rec": 0.012108346496811681,
+    " ERC20 total Ether sent contract": 0.011914158509580134,
+    " ERC20 uniq sent addr": 0.011646966641547905
+  },
+  "feature_importance_count": 43,
+  "timestamp": "2026-10-09T02:52:04.728132+00:00"
+}

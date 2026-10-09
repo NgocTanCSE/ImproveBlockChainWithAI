@@ -60,10 +60,10 @@ export default function ReportingSummaryPanel({
   const chartData = useMemo(() => {
     if (!reportingSummary) return [];
     return [
-      { name: "Alerts", label: "Threat Alerts", value: reportingSummary.kpis?.alerts_total ?? 0, color: "#F97316" },
-      { name: "Blocked", label: "Interventions", value: reportingSummary.kpis?.blocked_total ?? 0, color: "#EF4444" },
-      { name: "Policies", label: "Active Rules", value: reportingSummary.kpis?.policy_rules_active ?? 0, color: "#10B981" },
-      { name: "Audit Trail", label: "Audit Records", value: reportingSummary.kpis?.audit_events ?? 0, color: "#8B5CF6" },
+      { name: "Alerts", label: "Threat Alerts", value: reportingSummary.kpis?.alerts_total ?? 0, color: "#F0F3F6" },
+      { name: "Blocked", label: "Interventions", value: reportingSummary.kpis?.blocked_total ?? 0, color: "#FF3B00" },
+      { name: "Policies", label: "Active Rules", value: reportingSummary.kpis?.policy_rules_active ?? 0, color: "#6B7685" },
+      { name: "Audit Trail", label: "Audit Records", value: reportingSummary.kpis?.audit_events ?? 0, color: "#6B7685" },
     ];
   }, [reportingSummary]);
 

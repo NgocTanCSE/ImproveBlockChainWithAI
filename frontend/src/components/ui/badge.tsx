@@ -8,28 +8,22 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          "bg-zinc-900 text-zinc-300 border border-zinc-700",
-        secondary:
-          "bg-zinc-900 text-text-secondary border border-zinc-700",
+        default: "bg-bg-panel text-text-secondary",
+        secondary: "bg-bg-panel text-text-secondary",
+        /* CRITICAL = subtle Safety-Orange pill (per spec:
+           bg rgba(255,59,0,.12) · text #FF3B00 · border rgba(255,59,0,.25) ) */
         destructive:
-          "bg-red-600 text-white border border-red-500",
-        success:
-          "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80",
-        warning:
-          "bg-[#221508] text-amber-300 border border-amber-600/90",
-        info:
-          "bg-[#0a1424] text-sky-300 border border-sky-600/80",
-        outline: "text-text-primary border border-border-weak",
+          "bg-[rgba(255,59,0,0.12)] text-[#FF3B00] border border-[rgba(255,59,0,0.25)]",
+        success: "bg-bg-panel text-text-secondary",
+        warning: "bg-bg-panel text-text-secondary",
+        info: "bg-bg-panel text-text-secondary",
+        outline: "text-text-primary border border-border-warm",
         // Risk level badges
         critical:
-          "bg-red-600 text-white border border-red-500",
-        high:
-          "bg-[#221508] text-amber-300 border border-amber-600/90",
-        medium:
-          "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80",
-        low:
-          "bg-zinc-900 text-zinc-400 border border-zinc-700",
+          "bg-[rgba(255,59,0,0.12)] text-[#FF3B00] border border-[rgba(255,59,0,0.25)]",
+        high: "bg-bg-panel text-text-secondary",
+        medium: "bg-bg-panel text-text-secondary",
+        low: "bg-bg-panel text-text-secondary",
       },
     },
     defaultVariants: {

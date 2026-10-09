@@ -75,13 +75,14 @@ DATASET_PATH: str = "transaction_dataset.csv"
 TEST_SPLIT_RATIO: float = 0.2
 RANDOM_SEED: int = 42
 
-# Gemini AI Studio (Generative Language API)
-# Prefer GEMINI_API_KEY for explicitness; allow GOOGLE_API_KEY as compatibility alias.
-GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
-# Use gemini-2.5-flash (newest, best performance)
-GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-GEMINI_API_BASE_URL: str = os.getenv("GEMINI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1")
-GEMINI_REQUEST_TIMEOUT_SECONDS: int = int(os.getenv("GEMINI_REQUEST_TIMEOUT_SECONDS", "10"))
+# Cloudflare Workers AI (replaces Cloudflare Workers AI for Q&A/chat).
+# Get a token: https://dash.cloudflare.com/ -> Workers & AI -> AI -> "API Token"
+# (scope: Account.AI_Tokens). Leave blank and fill in .env, then restart.
+CLOUDFLARE_API_TOKEN: str = os.getenv("CLOUDFLARE_API_TOKEN", "")
+CF_ACCOUNT_ID: str = os.getenv("CF_ACCOUNT_ID", os.getenv("CLOUDFLARE_ACCOUNT_ID", ""))
+CLOUDFLARE_MODEL: str = os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.1-8b-instruct")
+CLOUDFLARE_AI_BASE_URL: str = os.getenv("CLOUDFLARE_AI_BASE_URL", "https://api.cloudflare.com/client/v4")
+CLOUDFLARE_REQUEST_TIMEOUT_SECONDS: int = int(os.getenv("CLOUDFLARE_REQUEST_TIMEOUT_SECONDS", "30"))
 
 REDIS_URL: str = os.getenv("REDIS_URL", "redis://redis:6379/0" if os.getenv("SPACE_ID") else "")
 

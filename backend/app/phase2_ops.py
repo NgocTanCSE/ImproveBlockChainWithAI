@@ -259,6 +259,10 @@ def update_node_endpoint_health(endpoint_id: str, payload: NodeEndpointHealthUpd
     )
 
     db.commit()
+    return api_success(
+        data={"id": str(endpoint.id), "health_status": endpoint.health_status, "last_error": endpoint.last_error},
+        message="Node endpoint health updated",
+    )
 
     return {
         "message": "Health status updated",

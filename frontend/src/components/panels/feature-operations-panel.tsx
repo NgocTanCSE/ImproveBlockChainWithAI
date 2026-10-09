@@ -12,7 +12,7 @@ export default function FeatureOperationsPanel({ features }: { features: Feature
   const enabledPct = total > 0 ? (enabled / total) * 100 : 0;
 
   const data = useMemo(() => [
-    { name: "Active / Enabled", value: enabled, color: "#10B981" },
+    { name: "Active / Enabled", value: enabled, color: "#6B7685" },
     { name: "Standby / Disabled", value: disabled, color: "#475569" },
   ], [enabled, disabled]);
 

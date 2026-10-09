@@ -37,7 +37,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 
-def _find_optimal_threshold(y_true: np.ndarray, probas: np.ndarray, target_precision: float = 0.60) -> float:
+def _find_optimal_threshold(y_true: np.ndarray, probas: np.ndarray, target_precision: float = 0.50) -> float:
     best_threshold = 0.5
     best_f1 = 0.0
     for threshold in np.arange(0.10, 0.95, 0.01):
@@ -128,6 +128,7 @@ def retrain():
         logger.info(f"Combined dataset: {len(X)} samples ({int(y.sum())} fraud)")
     else:
         X, y = X_orig, y_orig
+        common_cols = feature_cols  # no feedback: scaler trains on the full CSV feature set
 
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X.values)
@@ -192,7 +193,7 @@ def retrain():
     os.makedirs(version_dir, exist_ok=True)
     joblib.dump(model, os.path.join(version_dir, RISK_MODEL_FILENAME))
     joblib.dump(scaler, os.path.join(version_dir, SCALER_FILENAME))
-    joblib.dump(list(feature_cols), os.path.join(version_dir, FEATURES_FILENAME))
+    joblib.dump(list(common_cols), os.path.join(version_dir, FEATURES_FILENAME))
     joblib.dump(decision_threshold, os.path.join(version_dir, DECISION_THRESHOLD_FILENAME))
     with open(os.path.join(version_dir, "model_metrics.json"), "w") as f:
         json.dump(metrics, f, indent=2)

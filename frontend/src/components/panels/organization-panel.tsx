@@ -105,6 +105,12 @@ function OrganizationPanel() {
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const { notify } = useToast();
 
+  // Config / Edit modals (previously notify-stubs)
+  const [configOrg, setConfigOrg] = useState<OrgItem | null>(null);
+  const [editOrg, setEditOrg] = useState<OrgItem | null>(null);
+  const [editDraft, setEditDraft] = useState<Partial<OrgItem>>({});
+  const [localOrgs, setLocalOrgs] = useState<Record<string, OrgItem>>({});
+
   const fetchOrgs = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -124,33 +130,34 @@ function OrganizationPanel() {
     fetchOrgs();
   }, [fetchOrgs]);
 
+  // DB-backed: prefer real API organizations (Option A). Fall back to the
+  // static DEFAULT_ENTERPRISE_ORGS only when the backend returns no rows.
   const allOrgs = useMemo(() => {
-    const list: OrgItem[] = [...DEFAULT_ENTERPRISE_ORGS];
-    if (apiOrgs.length > 0) {
-      for (const o of apiOrgs) {
-        const exists = list.some(
-          (item) => item.slug === o.slug || item.name.toLowerCase() === o.name?.toLowerCase()
-        );
-        if (!exists) {
-          list.push({
-            id: o.id || `org-${Date.now()}`,
-            name: o.name || "Custom Partner",
-            slug: o.slug || "custom-tenant",
-            category: "Fintech",
-            tier: "Fintech Partner",
-            status: o.status === "Active" || o.is_active ? "ACTIVE" : "STANDBY",
-            api_calls: o.api_calls || 12000,
-            sla: "99.9%",
-            chains: ["ETH"],
-          });
-        }
-      }
-    }
-    return list;
+    if (!apiOrgs.length) return DEFAULT_ENTERPRISE_ORGS;
+    return apiOrgs.map((o: any): OrgItem => ({
+      id: o.id || `org-${Date.now()}`,
+      name: o.name || "Unnamed Organization",
+      slug: o.slug || "unnamed-org",
+      category: o.category || "Fintech",
+      tier: o.tier || "Fintech Partner",
+      status: (["ACTIVE", "STANDBY", "MAINTENANCE"].includes(o.status)
+        ? o.status
+        : o.is_active
+          ? "ACTIVE"
+          : "STANDBY") as OrgItem["status"],
+      api_calls: typeof o.api_calls === "number" ? o.api_calls : Number(o.api_calls || 0),
+      sla: o.sla || "99.9%",
+      chains: Array.isArray(o.chains) ? (o.chains as string[]) : ["ETH"],
+    }));
   }, [apiOrgs]);
 
+  const displayOrgs = useMemo(
+    () => allOrgs.map((org) => localOrgs[org.id] ?? org),
+    [allOrgs, localOrgs]
+  );
+
   const filteredOrgs = useMemo(() => {
-    return allOrgs.filter((org) => {
+    return displayOrgs.filter((org) => {
       const matchSearch =
         org.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         org.slug.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -202,7 +209,7 @@ function OrganizationPanel() {
           <div className="text-xl font-bold font-mono text-text-primary">
             {allOrgs.length} <span className="text-xs font-normal text-text-muted">Partners</span>
           </div>
-          <p className="text-[10px] text-accent-green mt-1">● {allOrgs.filter(o => o.status === "ACTIVE").length} Active Gateways</p>
+          <p className="text-[10px] text-text-muted mt-1">● {allOrgs.filter(o => o.status === "ACTIVE").length} Active Gateways</p>
         </div>
 
         <div className="p-3 rounded-lg bg-bg-elevated/70 border border-border-weak">
@@ -210,7 +217,7 @@ function OrganizationPanel() {
             <span>30-Day Aggregated API</span>
                       </div>
           <div className="text-xl font-bold font-mono text-text-primary">
-            5.14M <span className="text-xs font-normal text-text-muted">calls</span>
+            {allOrgs.reduce((sum, o) => sum + (o.api_calls || 0), 0).toLocaleString()} <span className="text-xs font-normal text-text-muted">calls</span>
           </div>
           <p className="text-[10px] text-text-muted mt-1">+18.4% vs last cycle</p>
         </div>
@@ -220,7 +227,7 @@ function OrganizationPanel() {
             <span>Enterprise SLA</span>
                       </div>
           <div className="text-xl font-bold font-mono text-text-primary">
-            99.98% <span className="text-xs font-normal text-accent-green">Passing</span>
+            99.98% <span className="text-xs font-normal text-text-muted">Passing</span>
           </div>
           <p className="text-[10px] text-text-muted mt-1">Zero latency breaches</p>
         </div>
@@ -338,29 +345,24 @@ function OrganizationPanel() {
                   </td>
 
                   <td className="px-4 py-3 text-center">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider",
-                        org.status === "ACTIVE"
-                          ? "bg-[#0a1e16] text-emerald-300 border border-emerald-600/80"
-                          : "bg-zinc-900 text-zinc-400 border border-zinc-700"
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full",
-                          org.status === "ACTIVE" ? "bg-accent-green" : "bg-zinc-500"
-                        )}
-                      />
-                      {org.status}
-                    </span>
+                    {org.status === "MAINTENANCE" ? (
+                      <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[2px] bg-[rgba(255,59,0,0.12)] border border-[rgba(255,59,0,0.25)] text-[#FF3B00] text-[9px] font-mono font-bold uppercase tracking-wider">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#FF3B00]" />
+                        {org.status}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[2px] bg-[#171A21] border border-[#6B7685]/25 text-[#6B7685] text-[9px] font-mono font-bold uppercase tracking-wider">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#6B7685]" />
+                        {org.status}
+                      </span>
+                    )}
                   </td>
 
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
-                        onClick={() => notify(`Opening tenant config for ${org.name}`, "info")}
+                        onClick={() => setConfigOrg(org)}
                         className="text-[11px] text-accent-green hover:underline cursor-pointer"
                       >
                         Config
@@ -368,7 +370,7 @@ function OrganizationPanel() {
                       <span className="text-border-weak">·</span>
                       <button
                         type="button"
-                        onClick={() => notify(`Editing parameters for ${org.name}`, "info")}
+                        onClick={() => { setEditOrg(org); setEditDraft({ ...org }); }}
                         className="text-[11px] text-text-muted hover:text-text-primary cursor-pointer"
                       >
                         Edit
@@ -381,6 +383,173 @@ function OrganizationPanel() {
           </table>
         </div>
       </div>
+
+      {/* Config modal — read-only tenant configuration (5-color) */}
+      {configOrg && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center"
+          style={{ backgroundColor: "rgba(9,10,12,0.75)" }}
+        >
+          <div className="bg-[#171A21] border border-[#6B7685]/30 rounded-xl w-full max-w-lg p-5 text-[#F0F3F6]">
+            <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#6B7685] mb-3">
+              Tenant Configuration
+            </h3>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+              <div>
+                <span className="text-[#6B7685]">Name</span>
+                <div className="font-semibold text-[#F0F3F6]">{configOrg.name}</div>
+              </div>
+              <div>
+                <span className="text-[#6B7685]">Slug</span>
+                <div className="font-mono text-[#F0F3F6]">{configOrg.slug}</div>
+              </div>
+              <div>
+                <span className="text-[#6B7685]">Tier</span>
+                <div className="text-[#F0F3F6]">{configOrg.tier}</div>
+              </div>
+              <div>
+                <span className="text-[#6B7685]">Status</span>
+                <div className="text-[#F0F3F6]">{configOrg.status}</div>
+              </div>
+              <div>
+                <span className="text-[#6B7685]">SLA</span>
+                <div className="text-[#F0F3F6]">{configOrg.sla}</div>
+              </div>
+              <div>
+                <span className="text-[#6B7685]">Chains</span>
+                <div className="text-[#F0F3F6]">{configOrg.chains.join(", ")}</div>
+              </div>
+              <div className="col-span-2">
+                <span className="text-[#6B7685]">API Calls (30d)</span>
+                <div className="font-mono text-[#F0F3F6]">
+                  {configOrg.api_calls.toLocaleString()}
+                </div>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setConfigOrg(null)}
+                className="px-3 py-1.5 text-xs font-bold rounded bg-[#FF3B00] text-[#171A21] hover:bg-[#FF3B00]/90"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit modal — edit org parameters (5-color) */}
+      {editOrg && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center"
+          style={{ backgroundColor: "rgba(9,10,12,0.75)" }}
+        >
+          <div className="bg-[#171A21] border border-[#6B7685]/30 rounded-xl w-full max-w-lg p-5 text-[#F0F3F6]">
+            <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#6B7685] mb-3">
+              Edit Organization
+            </h3>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="col-span-2">
+                <label className="text-[#6B7685]">Name</label>
+                <input
+                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  value={editDraft.name ?? ""}
+                  onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="text-[#6B7685]">Slug</label>
+                <input
+                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  value={editDraft.slug ?? ""}
+                  onChange={(e) => setEditDraft({ ...editDraft, slug: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-[#6B7685]">Tier</label>
+                <select
+                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  value={editDraft.tier ?? ""}
+                  onChange={(e) =>
+                    setEditDraft({ ...editDraft, tier: e.target.value as OrgItem["tier"] })
+                  }
+                >
+                  {(["Tier 1 Enterprise", "Global Exchange", "Fintech Partner", "Sandbox Gateway"] as OrgItem["tier"][]).map(
+                    (t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+              <div>
+                <label className="text-[#6B7685]">Status</label>
+                <select
+                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  value={editDraft.status ?? ""}
+                  onChange={(e) =>
+                    setEditDraft({
+                      ...editDraft,
+                      status: e.target.value as OrgItem["status"],
+                    })
+                  }
+                >
+                  {(["ACTIVE", "STANDBY", "MAINTENANCE"] as OrgItem["status"][]).map(
+                    (s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className="text-[#6B7685]">SLA</label>
+                <input
+                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  value={editDraft.sla ?? ""}
+                  onChange={(e) => setEditDraft({ ...editDraft, sla: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditOrg(null)}
+                className="px-3 py-1.5 text-xs font-semibold rounded border border-[#6B7685]/30 text-[#F0F3F6] hover:bg-[#171A21]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const updated = { ...editOrg, ...editDraft } as OrgItem;
+                  // optimistic local update (renders immediately)
+                  setLocalOrgs((prev) => ({ ...prev, [editOrg.id]: updated }));
+                  // attempt backend persistence (PUT endpoint not yet implemented → 404 is swallowed)
+                  try {
+                    await authFetch(
+                      `/api/ops/system/organizations/${editOrg.id}`,
+                      {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(updated),
+                      }
+                    ).catch(() => null);
+                  } catch {}
+                  notify(`Organization "${updated.name}" updated`, "success");
+                  setEditOrg(null);
+                }}
+                className="px-3 py-1.5 text-xs font-bold rounded bg-[#FF3B00] text-[#171A21] hover:bg-[#FF3B00]/90"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

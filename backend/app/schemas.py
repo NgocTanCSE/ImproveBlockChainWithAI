@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 import re
 
-from pydantic import BaseModel, Field, EmailStr, field_validator
+from pydantic import BaseModel, Field, EmailStr, field_validator, ConfigDict
 
 # ---------------------------------------------------------------------------
 # Auth / User
@@ -70,6 +70,28 @@ class AssistantChatRequest(BaseModel):
     @classmethod
     def normalize_role(cls, v: str) -> str:
         return v.strip() or "operator"
+
+
+# ---------------------------------------------------------------------------
+# Agent (Phase 0 risk-analyst scaffold)
+# ---------------------------------------------------------------------------
+class AgentRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    wallet_address: Optional[str] = Field(None, max_length=255)
+    screen_scope: str = Field("dashboard", max_length=50)
+    conversation_history: List[Dict[str, Any]] = Field(default_factory=list)
+    context: Optional[Dict[str, Any]] = None
+
+
+class AgentResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+    answer: str
+    tool_calls: List[Dict[str, Any]] = Field(default_factory=list)
+    model_used: Optional[str] = None
+    provider: Optional[str] = "local_offline"
+    requires_approval: bool = False
+    approval_reason: str = ""
+    metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------

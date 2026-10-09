@@ -72,7 +72,7 @@ export function DashboardModal({
                 {title}
               </h3>
               {badge && (
-                <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#0a1e16] text-emerald-300 border border-emerald-600/80 shrink-0">
+                <span className="px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80 shrink-0">
                   {badge}
                 </span>
               )}

@@ -1,20 +1,27 @@
 /* ==========================================================================
-   Exchange Terminal theme (premium dark data-surface).
+   Exchange Terminal theme — High-End Web3 Security Terminal
+   (Arkham Intelligence · Chainalysis · Palantir inspired)
 
    Overrides the brutalist-CRT overlays for a clean, professional trading
    terminal look. Imported AFTER ./globals.css in the root layout, so later
    rules win on equal specificity.
 
    Design posture:
-     - Semantic color: green (#4af626) = up/bid/profit/pass; red (#e61919) = down/ask/loss/block.
-     - Depth via surface steps (panel < elevated), no heavy shadows/Gradients.
-     - border-radius stays 0 (project-wide reset) - a trading terminal is sharp by convention.
-     - No decorative scanlines / noise / AI purple / em-dashes in UI copy.
+     Canvas          #090A0C  (Obsidian Black)
+     Surface         #161922  (Slate Steel — cards & borders)
+     Text primary    #F0F3F6  (White Silver — sans headings / mono data)
+     Text secondary  #6B7685  (Neutral Gray — labels / safe status)
+     Risk accent     #FF3B00  (Safety Orange — 100% risk / BLOCK / alerts)
+
+   Sharp 0-radius everywhere (TradingView-style terminal). No CRT scanlines.
+   No neon red (#FF0000), no neon green (#6B7685).
+
+   Font: Geist (UI)  +  JetBrains Mono (data / code / terminal fields).
    ========================================================================== */
 
 /* --- surface --- */
 body {
-  background: #0a0b0d;
+  background: #090A0C;
   font-feature-settings: "rlig" 0, "calt" 0;
   letter-spacing: 0;
 }
@@ -28,30 +35,30 @@ body::after {
 
 /* --- semantic palette (consumed by inline styles / recharts via var(--x)) --- */
 :root {
-  --background: 10 10 13;
-  --foreground: 234 234 238;
-  --card: 14 14 18;
-  --muted: 20 20 26;
-  --muted-foreground: 150 151 167;
-  --border: 52 52 66;
-  --accent-green: 74 255 38;
-  --accent-red: 230 25 25;
-  --text-primary: 234 234 238;
-  --text-secondary: 169 169 179;
+  --background: 9 10 12;               /* #090A0C canvas */
+  --foreground: 240 243 246;           /* #F0F3F6 text primary */
+  --card: 22 25 34;                    /* #161922 surface */
+  --muted: 13 15 20;                   /* #0D0F14 input bg */
+  --muted-foreground: 107 118 133;     /* #6B7685 text secondary */
+  --border: 35 39 49;                  /* #232731 border */
+  --accent-green: 16 185 129;          /* #6B7685 soft emerald (up / pass) */
+  --risk-orange: 255 59 0;             /* #FF3B00 Safety Orange (risk / block) */
+  --text-primary: 240 243 246;         /* #F0F3F6 */
+  --text-secondary: 107 118 133;       /* #6B7685 */
 }
 
-/* links: green resting, red on hover (price-up / price-down grammar) */
+/* links: silver resting, emerald on hover (price-up grammar) */
 a {
-  color: #4af626;
+  color: #F0F3F6;
   text-decoration: none;
 }
 a:hover {
-  color: #e61919;
+  color: #6B7685;
 }
 
 /* legacy .data-table (older pages) cleanup */
 .data-table th {
-  color: #9697a3;
+  color: #6B7685;
   font-weight: 600;
   font-size: 0.65rem;
   letter-spacing: 0.05em;
@@ -59,5 +66,5 @@ a:hover {
 }
 .data-table td,
 .data-table th {
-  border-color: #24242c;
+  border-color: #232731;
 }

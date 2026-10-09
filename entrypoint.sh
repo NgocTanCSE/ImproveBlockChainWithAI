@@ -169,30 +169,58 @@ CIPID=$!
 echo "Chain Ingester PID=$CIPID"
 
 echo "=============================="
+echo "STEP 7.6: Start auto case-assignment worker (assigns flagged pending cases)"
+echo "=============================="
+# Auto-assign worker: assigns HIGH-RISK PENDING cases (normalized_risk_score>=0.8,
+# the FE "high_risk_unassigned" slice) to an analyst so the dangerous backlog
+# shrinks. SAFETY: never changes case_status out of PENDING (analyst resolves via
+# case_management apply_case_action). Each assign is logged to TransactionCase
+# (action=ASSIGN, state=PENDING, note=confidence) for audit.
+# NOTE: scanner (STEP 7) + ingester (STEP 7.5) + on-chain injector (STEP 8) run
+# concurrently; transaction/wallet/alert/transaction_cases tables are guaranteed
+# to exist by the time assignments are written.
+cd /app/backend
+python -m app.auto_assign_worker --interval 30 2>&1 &
+AWPID=$!
+echo "Auto-Assign Worker PID=$AWPID"
+
+echo "=============================="
 echo "STEP 8: Start on-chain traffic injector"
 echo "=============================="
 cd /app/backend
 # Startup (build) on-chain injection: a bounded 10,000 real TXs using the 5
 # relationship pools (NORMAL/SMURF/WASH/PHISHING/MIXER). --count caps it so it
 # stops after 10K instead of running forever; --rate controls throughput.
-# Startup (build) on-chain injection: a bounded 10,000 real TXs using the 5
-# relationship pools (NORMAL/SMURF/WASH/PHISHING/MIXER). --count caps it so it
-# stops after 10K instead of running forever; --rate controls throughput.
+# STEP 8 (RE-ENABLED per request): +10K startup on-chain TX injection via the 5
+# relationship pools (NORMAL/SMURF/WASH/PHISHING/MIXER). --count caps at 10K/startup;
+# --rate controls throughput. Re-enabled now: Hybrid-ML-v2.0 model trained + feedback
+# loop (STEP 9) live. The 20K stress run is executed SEPARATELY on demand:
+#   docker exec blockchain-ai python /app/scripts/onchain_traffic_injector.py --count 20000 --rate 20
 python /app/scripts/onchain_traffic_injector.py --count 10000 --rate 20 2>&1 &
 DTPID=$!
 echo "On-Chain Injector (startup 10K) PID=$DTPID"
-
-# The 20K stress run is executed SEPARATELY on demand:
-#   docker exec blockchain-ai python /app/scripts/onchain_traffic_injector.py --count 20000 --rate 20
 
 # NOTE: Demo threat injection now handled ON-CHAIN by onchain_traffic_injector.py
 # (started above). Legacy sim_inject_threats.py removed — it called the deleted
 # /auth/register + /auth/login flow and used a payload shape incompatible with the
 # current /protected-transfer schema (requires from_wallet_id + to_wallet_id).
 # Same threat categories (smurf/phishing/wash/mixer) are injected as real EVM txs.
+
 echo "=============================="
-echo "ALL STARTED: backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID ingester=$CIPID onchain-traffic=$DTPID"
+echo "STEP 9: Start feedback->retrain auto worker"
+echo "=============================="
+# Auto-retrain: polls feedback_labels (admin_label IS NOT NULL); on growth ->
+# retrain_from_feedback.py + sync v_{hash}/ -> flat ai/ + writes ai/model.reloaded.
+# Backend zero-downtime reload: POST /admin/models/reload. Scanner (separate process):
+# `docker restart blockchain-ai` once to apply (or it reloads on next restart).
+cd /app/ai
+PYTHONPATH="/app/backend:/app" python feedback_retrain_worker.py --interval 300 2>&1 &
+FRWPID=$!
+echo "Feedback-Retrain Worker PID=$FRWPID (retrains when new feedback labels appear)"
+
+echo "=============================="
+echo "ALL STARTED: backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID ingester=$CIPID auto-assign=$AWPID onchain-traffic=$DTPID feedback-retrain=$FRWPID"
 echo "=============================="
 
-trap "kill $BPID $FPID $EPID $SPID $CIPID $DTPID 2>/dev/null; exit 0" SIGTERM SIGINT
+trap "kill $BPID $FPID $EPID $SPID $CIPID $AWPID $DTPID $FRWPID 2>/dev/null; exit 0" SIGTERM SIGINT
 wait

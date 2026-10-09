@@ -45,7 +45,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def _find_optimal_threshold(y_true: np.ndarray, probas: np.ndarray, target_precision: float = 0.60) -> float:
+def _find_optimal_threshold(y_true: np.ndarray, probas: np.ndarray, target_precision: float = 0.50) -> float:
     best_threshold = 0.5
     best_f1 = 0.0
     for threshold in np.arange(0.10, 0.95, 0.01):
