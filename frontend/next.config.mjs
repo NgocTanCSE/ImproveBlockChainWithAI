@@ -4,10 +4,7 @@
 const nextConfig = {
   output: "standalone",
   swcMinify: true,
-  experimental: {
-    cpus: 1,
-    workerThreads: false,
-  },
+
   typescript: {
     ignoreBuildErrors: false,
   },

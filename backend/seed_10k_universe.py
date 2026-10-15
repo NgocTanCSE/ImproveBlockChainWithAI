@@ -226,6 +226,57 @@ def seed_universe():
             session.commit()
             logger.info(f"Registered Anvil local node endpoint ({RPC_URL}) in node_endpoints table.")
 
+        # Seed AI Model Registry entries
+        if session.query(m.ModelRegistry).count() == 0:
+            default_models = [
+                m.ModelRegistry(
+                    id=uuid.uuid4(),
+                    model_name="Hybrid-ML-v2.0",
+                    version="v2.0.0",
+                    artifact_uri="/app/ai/risk_model.pkl",
+                    framework="pkl",
+                    is_active=True,
+                    promoted_at=datetime.now(timezone.utc),
+                ),
+                m.ModelRegistry(
+                    id=uuid.uuid4(),
+                    model_name="Multi-Agent-v1.0",
+                    version="v1.0.0",
+                    artifact_uri="/app/ai/v_20261009_024027/risk_model.pkl",
+                    framework="pkl",
+                    is_active=False,
+                    promoted_at=None,
+                ),
+                m.ModelRegistry(
+                    id=uuid.uuid4(),
+                    model_name="RandomForest-AML",
+                    version="v1.5.0",
+                    artifact_uri="/app/ai/v_20261009_025204/risk_model.pkl",
+                    framework="pkl",
+                    is_active=False,
+                    promoted_at=None,
+                ),
+            ]
+            for dm in default_models:
+                session.add(dm)
+            session.commit()
+            logger.info("Seeded default ModelRegistry entries.")
+
+        # Seed Feature Store configs
+        if session.query(m.FeatureStoreConfig).count() == 0:
+            default_features = [
+                m.FeatureStoreConfig(id=uuid.uuid4(), feature_key="inflow_outflow_ratio", enabled=True, expression="sum(outflow) / (sum(inflow) + 1e-6)"),
+                m.FeatureStoreConfig(id=uuid.uuid4(), feature_key="rapid_drain_velocity", enabled=True, expression="tx_count_1h / (avg_daily_tx + 1)"),
+                m.FeatureStoreConfig(id=uuid.uuid4(), feature_key="circular_wash_depth", enabled=True, expression="count_directed_cycles(k=4)"),
+                m.FeatureStoreConfig(id=uuid.uuid4(), feature_key="smurfing_structuring_count", enabled=True, expression="count_tx_in_range(8.5, 9.99)"),
+                m.FeatureStoreConfig(id=uuid.uuid4(), feature_key="mixer_direct_hop", enabled=True, expression="distance_to_known_mixer <= 1"),
+                m.FeatureStoreConfig(id=uuid.uuid4(), feature_key="first_time_counterparty", enabled=False, expression="historical_counterparties_count == 0"),
+            ]
+            for df in default_features:
+                session.add(df)
+            session.commit()
+            logger.info("Seeded default FeatureStoreConfig entries.")
+
         total_final = session.query(m.Wallet).count()
         logger.info(f"SUCCESS: 10,000 wallet universe seeded! Total wallets in DB: {total_final}")
 

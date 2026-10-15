@@ -5,7 +5,6 @@
 # standalone server.js that has no access to the host .env at runtime; it
 # connects to the in-container backend (8000) and event-service (3007).
 FROM node:18-alpine AS frontend-builder
-ARG CACHEBUST=1
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
@@ -14,6 +13,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_API_URL=
 ENV BACKEND_URL=http://127.0.0.1:8000
 ENV NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3007
+ARG CACHEBUST=1
 RUN echo "frontend cachebust ${CACHEBUST}" && npm run build
 
 # --- Stage 2: Backend & Runtime ---
