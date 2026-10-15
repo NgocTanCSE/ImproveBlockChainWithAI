@@ -1,3 +1,4 @@
+-- Active: 1790596234331@@127.0.0.1@5432
 # Blockchain AI Sentinel
 
 Một **bảng điều khiển sàn giao dịch blockchain phong cách dark-tech** cho phát hiện rủi ro nguy hiểm thời gian thực.
@@ -25,7 +26,7 @@ Chạy hoàn toàn **cục bản với Docker** — không triển khai bên ngo
 
 ### Nguyên tắc thiết kế cốt lõi
 
-1. **Privacy-by-design & air-gapped** — mọi thứ chạy local, không gọi về cloud (trừ tùy chọn `GEMINI_API_KEY`).
+1. **Privacy-by-design & air-gapped** — mọi thứ chạy local, không gọi về cloud
 2. **Hybrid AI** — Heuristics (40%) + ML Random Forest cascade (60%); `blacklist match` → điểm rủi ro tức thời **99 (Critical)**.
 3. **XAI bằng tiếng Việt** — Gemini sinh báo cáo mối đe dọa & đề xuất hành động `[ACTION: BLOCK_WALLET]` / `[ACTION: WATCHLIST]`.
 4. **Unified Z-Cockpit 4 vai trò** — một giao diện, bốn góc nhìn chuyên biệt (SYS / AI / SEC / CMP).

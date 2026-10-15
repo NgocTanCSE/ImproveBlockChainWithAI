@@ -45,7 +45,7 @@ const C = {
   riskBg: "rgba(255, 59, 0, 0.08)",
   riskBorder: "rgba(255, 59, 0, 0.30)",
   riskTextDim: "rgba(255, 59, 0, 0.65)",
-  up: "#6B7685",
+  up: "#10B981",
   upBg: "rgba(16, 185, 129, 0.05)",
   upBorder: "rgba(16, 185, 129, 0.18)",
 } as const;
@@ -188,14 +188,19 @@ export default function TradeTerminal() {
   const [history, setHistory] = useState<WalletTransaction[]>([]);
 
   // ── Market & Chart state ──────────────────────────────────
+  const [isMounted, setIsMounted] = useState(false);
   const [isRealMarketData, setIsRealMarketData] = useState(false);
   const [currentPrice, setCurrentPrice] = useState(2718.5);
   const [priceChange24h, setPriceChange24h] = useState(1.85);
   const [high24h, setHigh24h] = useState(2745.0);
   const [low24h, setLow24h] = useState(2680.0);
   const [vol24h, setVol24h] = useState("1.85B");
-  const [timeframe, setTimeframe] = useState<"1m" | "5m" | "15m" | "1H">("5m");
+  const [timeframe, setTimeframe] = useState<"1m" | "5m" | "15m" | "1h">("5m");
   const [centerTab, setCenterTab] = useState<"orderbook" | "trades">("orderbook");
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const [chartData, setChartData] = useState<ChartPoint[]>([
     { time: "00:00", price: 2710.0, volume: 1200 },
@@ -279,27 +284,31 @@ export default function TradeTerminal() {
       setLow24h(parseFloat(ticker.lowPrice));
       setVol24h((parseFloat(ticker.quoteVolume) / 1e8).toFixed(2) + "B");
 
-      const newChartData: ChartPoint[] = klines.map((k: any[], i: number) => ({
-        time: new Date(k[0]).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        price: parseFloat(k[4]),
-        volume: parseFloat(k[5]),
-      }));
-      setChartData(newChartData);
+      if (Array.isArray(klines) && klines.length > 0) {
+        const newChartData: ChartPoint[] = klines.map((k: any[]) => ({
+          time: new Date(k[0]).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          price: parseFloat(k[4]) || 0,
+          volume: parseFloat(k[5]) || 0,
+        }));
+        setChartData(newChartData);
+      }
 
-      const asks: OrderBookLevel[] = depth.asks.slice(0, 3).map((a: any[], i: number) => ({
-        p: parseFloat(a[0]),
-        s: parseFloat(a[1]),
-        t: i,
-      }));
-      const bids: OrderBookLevel[] = depth.bids.slice(0, 3).map((b: any[], i: number) => ({
-        p: parseFloat(b[0]),
-        s: parseFloat(b[1]),
-        t: i,
-      }));
-      setOrderBook({ asks, bids });
+      if (depth?.asks && depth?.bids) {
+        const asks: OrderBookLevel[] = depth.asks.slice(0, 3).map((a: any[], i: number) => ({
+          p: parseFloat(a[0]),
+          s: parseFloat(a[1]),
+          t: i,
+        }));
+        const bids: OrderBookLevel[] = depth.bids.slice(0, 3).map((b: any[], i: number) => ({
+          p: parseFloat(b[0]),
+          s: parseFloat(b[1]),
+          t: i,
+        }));
+        setOrderBook({ asks, bids });
+      }
     } catch {
       // Fallback to simulated data
       setIsRealMarketData(false);
@@ -666,7 +675,7 @@ export default function TradeTerminal() {
         <div className="lg:col-span-5 flex flex-col h-full min-h-0">
 
           {/* ── Price chart ── */}
-          <section className="flex-1 flex flex-col h-full min-h-0 bg-[#161922] border border-[#232731] rounded-[3px] overflow-hidden">
+          <section className="flex-1 flex flex-col min-h-0 bg-[#161922] border border-[#232731] rounded-[3px] overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#232731]">
               <div className="flex items-center gap-2">
@@ -681,7 +690,7 @@ export default function TradeTerminal() {
               <div className="flex items-center gap-2">
                 {/* Live / Demo indicator */}
                 {isRealMarketData ? (
-                  <span className="inline-flex items-center gap-1 text-[9px] font-mono text-[#6B7685] bg-[#6B7685]/5 px-1.5 py-0.5 border border-[#6B7685]/20 rounded-[3px]">
+                  <span className="inline-flex items-center gap-1 text-[9px] font-mono text-[#10B981] bg-[#10B981]/10 px-1.5 py-0.5 border border-[#10B981]/30 rounded-[3px]">
                     <Globe className="h-2.5 w-2.5" />
                     LIVE FEED
                   </span>
@@ -700,7 +709,7 @@ export default function TradeTerminal() {
                   <span
                     className={cn(
                       "flex items-center gap-0.5 text-xs font-mono",
-                      priceChange24h >= 0 ? "text-[#6B7685]" : "text-[#FF3B00]"
+                      priceChange24h >= 0 ? "text-[#10B981]" : "text-[#FF3B00]"
                     )}
                   >
                     {priceChange24h >= 0 ? (
@@ -713,7 +722,7 @@ export default function TradeTerminal() {
                 </div>
 
                 {/* Timeframe buttons */}
-                {(["1m", "5m", "15m", "1H"] as const).map((tf) => (
+                {(["1m", "5m", "15m", "1h"] as const).map((tf) => (
                   <button
                     key={tf}
                     type="button"
@@ -732,61 +741,74 @@ export default function TradeTerminal() {
             </div>
 
             {/* Chart area */}
-            <div className="px-3 pt-2 pb-1 flex-1 min-h-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={chartData}
-                  margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={chartStroke} stopOpacity={0.12} />
-                      <stop offset="100%" stopColor={chartStroke} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="time"
-                    tick={{ fill: C.textDim, fontSize: 10, fontFamily: "monospace" }}
-                    axisLine={false}
-                    tickLine={false}
-                    padding={{ left: 0, right: 0 }}
-                  />
-                  <YAxis
-                    domain={["dataMin - 10", "dataMax + 10"]}
-                    orientation="right"
-                    tick={{ fill: C.textDim, fontSize: 10, fontFamily: "monospace" }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={50}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: C.surface,
-                      border: `1px solid ${C.border}`,
-                      borderRadius: 0,
-                      fontFamily: "monospace",
-                      fontSize: 12,
-                      color: C.text,
-                    }}
-                    formatter={(val: number | string) => [
-                      `$${Number(val).toFixed(2)}`,
-                      "Price",
-                    ]}
-                    labelStyle={{ color: C.textDim, fontFamily: "monospace" }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="price"
-                    stroke={chartStroke}
-                    strokeWidth={1.5}
-                    fill="url(#chartFill)"
-                    isAnimationActive={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+            <div className="px-3 pt-2 pb-1 flex-1 min-h-0 flex flex-col">
+              {!isMounted ? (
+                <div className="flex-1 w-full min-h-[160px] flex items-center justify-center text-xs font-mono text-[#6B7685]">
+                  <RefreshCw className="h-4 w-4 animate-spin mr-2" />
+                  Loading chart...
+                </div>
+              ) : (
+                <div className="flex-1 w-full min-h-[160px] relative">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      data={chartData}
+                      margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                    >
+                      <defs>
+                        <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={chartStroke} stopOpacity={0.16} />
+                          <stop offset="100%" stopColor={chartStroke} stopOpacity={0.01} />
+                        </linearGradient>
+                      </defs>
+                      <XAxis
+                        dataKey="time"
+                        tick={{ fill: C.textDim, fontSize: 10, fontFamily: "monospace" }}
+                        axisLine={false}
+                        tickLine={false}
+                        padding={{ left: 0, right: 0 }}
+                      />
+                      <YAxis
+                        domain={[
+                          (dataMin: number) => (Number.isFinite(dataMin) ? Math.floor(dataMin - 5) : "auto"),
+                          (dataMax: number) => (Number.isFinite(dataMax) ? Math.ceil(dataMax + 5) : "auto"),
+                        ]}
+                        orientation="right"
+                        tick={{ fill: C.textDim, fontSize: 10, fontFamily: "monospace" }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={55}
+                        tickFormatter={(val: number) => `$${Number(val).toFixed(0)}`}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: C.surface,
+                          border: `1px solid ${C.border}`,
+                          borderRadius: 3,
+                          fontFamily: "monospace",
+                          fontSize: 12,
+                          color: C.text,
+                        }}
+                        formatter={(val: any) => [
+                          `$${Number(val ?? 0).toFixed(2)}`,
+                          "Price",
+                        ]}
+                        labelStyle={{ color: C.textDim, fontFamily: "monospace" }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="price"
+                        stroke={chartStroke}
+                        strokeWidth={1.5}
+                        fill="url(#chartFill)"
+                        isAnimationActive={false}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
 
               {/* 24h stats */}
-              <div className="grid grid-cols-4 gap-2 mt-1.5 text-[10px] font-mono">
+              <div className="grid grid-cols-4 gap-2 mt-1.5 text-[10px] font-mono shrink-0">
                 <div>
                   H: <span className="text-[#F0F3F6] font-bold">${high24h.toFixed(1)}</span>
                 </div>
