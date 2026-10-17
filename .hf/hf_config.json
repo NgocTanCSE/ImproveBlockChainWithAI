@@ -1,14 +1,31 @@
 {
-  "space_name": "blockchain-ai-sentinel",
+  "space_name": "Detect-transferring-threat-by-AI-with-Blockchain",
+  "repo_id": "tancse2005/Detect-transferring-threat-by-AI-with-Blockchain",
   "runtime": "docker",
+  "app_port": 7860,
   "persistence": {
     "enabled": true,
     "paths": ["/data"]
   },
   "environment_variables": {
-    "DATABASE_URL": "postgresql://user:password@host:5432/blockchain_ai",
-    "JWT_SECRET": "{{HF_SECRET_JWT_KEY}}",
-    "ALCHEMY_API_KEY": "{{HF_SECRET_ALCHEMY_KEY}}",
-    "GEMINI_API_KEY": "{{HF_SECRET_GEMINI_KEY}}"
-  }
+    "DATABASE_URL": "sqlite:////data/blockchain_local.db",
+    "BLOCKCHAIN_RPC_URL": "",
+    "CLOUDFLARE_MODEL": "@cf/meta/llama-3.1-8b-instruct",
+    "CLOUDFLARE_AI_BASE_URL": "https://api.cloudflare.com/client/v4",
+    "REDIS_URL": ""
+  },
+  "secrets": {
+    "JWT_SECRET_KEY": "required — used by backend/app/auth.py; create as a Space Secret (masked). Name it exactly JWT_SECRET_KEY so the container env var matches.",
+    "CLOUDFLARE_API_TOKEN": "required — used by the XAI analyst (HFSecurityAnalyst) powered by Cloudflare Workers AI (Llama 3.1). Create as a Space Secret named exactly CLOUDFLARE_API_TOKEN (Bearer token, scope: Account.AI_Tokens).",
+    "CF_ACCOUNT_ID": "required — your Cloudflare Account ID (Settings → Workers & AI). Needed to build the /ai/run/{model} endpoint. Leave empty → CF analyst auto-disables, local rule-based XAI fallback runs.",
+    "CLOUDFLARE_MODEL": "optional — default @cf/meta/llama-3.1-8b-instruct (Llama 3.1 8B). Override only if you want a different Cloudflare Workers AI model."
+  },
+  "notes": [
+    "runtime=docker => HuggingFace builds the repo-root Dockerfile and proxies $PORT (default 7860).",
+    "entrypoint.sh serves Next.js on ${PORT:-3000}; HF injects PORT=7860 at runtime (see README sdk: docker, app_port: 7860).",
+    "config.py auto-detects SPACE_ID and points DATABASE_URL at the persistent /data SQLite volume, so DATABASE_URL can be left unset.",
+    "No Anvil RPC node runs inside the single Docker Space, so entrypoint.sh auto-skips chain_ingestion_worker.py and onchain_traffic_injector.py when no RPC is reachable.",
+    "The active ML model ships via .gitignore !negation rules (see !ai/v_20261009_025204/*.pkl) so ai_engine loads risk_model.pkl on the Space.",
+    "CI path: .github/workflows/deploy-hf.yml now runs `hf repos create --space-sdk docker --exist-ok` before uploading."
+  ]
 }

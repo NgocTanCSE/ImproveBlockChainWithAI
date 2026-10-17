@@ -1,6 +1,6 @@
 "use client";
 /**
- * `/tress` — Traffic / Stress Test Control Site
+ * `/stress` — Traffic / Stress Test Control Site
  *
  * Replaces the standalone `scripts/onchain_traffic_injector.py` runner with an
  * in-browser control surface that drives the *same* backend pipeline:
@@ -138,7 +138,7 @@ function riskPill(level: string): string {
 }
 
 /* ------------------------------------------------------------------ page */
-export default function TressPage() {
+export default function StressPage() {
   /* section A — stress control */
   const [status, setStatus] = useState<StressStatus>(DEFAULT_STATUS);
   const [accounts, setAccounts] = useState<AccountOut[]>(DEFAULT_ACCOUNTS);
@@ -242,7 +242,7 @@ export default function TressPage() {
 
   return (
     <main className="p-6 max-w-5xl mx-auto space-y-8 font-mono text-sm">
-      <h1 className="text-xl font-bold">TRESS — Traffic / Stress Test Control</h1>
+      <h1 className="text-xl font-bold">STRESS — Traffic / Stress Test Control</h1>
 
       {/* ===== A. Stress control ===== */}
       <section className="border rounded p-4">

@@ -1,0 +1,85 @@
+# Hugging Face Spaces upload exclusions.
+# Applied IN ADDITION to .gitignore by `hf upload`. Goal: keep the Space image
+# lean and never leak secrets / huge local caches.
+#
+# NOTE: ai/*.pkl are intentionally NOT listed here. They are allowed into the
+# Space via the !negation rules in .gitignore (HF enforces .gitignore server-side,
+# so the negation must live there).
+
+# --- VCS / editor cruft ---
+# NOTE: .gitignore and .gitattributes ARE uploaded on purpose — HF enforces
+# .gitignore server-side (including the !negation rules that ship the active ML
+# model from ai/v_20261009_025204, see .gitignore). We only strip raw VCS
+# metadata and editor swap files here.
+.git/
+**/.git/
+*.swp
+*.swo
+*.swn
+*.code-workspace
+
+# --- Env / secrets (never deploy credentials) ---
+.env
+.env.local
+.env.*.local
+.env.*
+*.env
+.env.backup
+.env.old
+.env.bak
+*.pem
+*.key
+
+# --- Local databases (HF Spaces uses the persistent /data volume, seeded by entrypoint) ---
+*.db
+*.db-*
+*.sqlite3
+*.sqlite3-journal
+**/blockchain_local.db*
+**/blockchain_local.db-wal
+**/blockchain_local.db-shm
+
+# --- Node / Python build caches & vendored modules ---
+**/node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/.svelte-kit/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Local virtualenvs (huge — deps are installed at Docker build time) ---
+**/.venv/
+**/.venv_verify/
+**/venv/
+**/env/
+.venv/
+.venv_verify/
+venv/
+env/
+
+# --- Docs / figures / transcripts / legacy configs (not needed to build the Docker Space) ---
+docs/
+figures/
+session_summary/
+monitoring/
+local-only/
+
+# --- Large media / binaries (not referenced by Dockerfile COPY) ---
+**/*.mp4
+**/*.mov
+**/*.avi
+**/*.mkv
+**/*.pdf
+**/*.psd
+**/*.ai
+**/*.sketch
+**/*.fig
+fig14_seed_and_issues.png

@@ -11,6 +11,25 @@ echo "node=$(which node 2>&1 || echo 'NOT FOUND')"
 echo "python=$(which python 2>&1)"
 echo "pip=$(pip list 2>/dev/null | head -5)"
 
+# ---------------------------------------------------------------------------
+# Detect whether an EVM RPC node (Anvil) is reachable. The live on-chain
+# ingestion + injection workers (STEP 7.5, STEP 8) require a node; on
+# HuggingFace Spaces there is none (DB-only / seeded demo), so we skip them to
+# avoid retrying a dead RPC endpoint and burning CPU. The backend, frontend,
+# scanner, auto-assign and feedback-retrain workers run regardless.
+# ---------------------------------------------------------------------------
+rpc_available() {
+    local url
+    for url in "${BLOCKCHAIN_RPC_URL:-http://blockchain-node:8545}" "http://127.0.0.1:8545"; do
+        if curl -sf --max-time 3 -X POST "$url" \
+            -H "Content-Type: application/json" \
+            -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 echo "=============================="
 echo "STEP 2: Database seed"
 echo "=============================="
@@ -132,7 +151,10 @@ ls node_modules 2>&1 | head -3 || echo "node_modules NOT FOUND"
 
 # Frontend connects to the in-container backend (8000) and event-service (3007).
 SOCKET_URL="${NEXT_PUBLIC_SOCKET_URL:-http://127.0.0.1:3007}"
-HOSTNAME=0.0.0.0 PORT=3000 BACKEND_URL=http://127.0.0.1:8000 \
+# Next.js standalone server must listen on $PORT so HuggingFace Spaces (which
+# proxies the port in $PORT, default 7860) can reach the frontend. Locally this
+# defaults to 3000.
+HOSTNAME=0.0.0.0 PORT="${PORT:-3000}" BACKEND_URL=http://127.0.0.1:8000 \
     NEXT_PUBLIC_SOCKET_URL="$SOCKET_URL" \
     NODE_ENV=production node server.js 2>&1 &
 FPID=$!
@@ -164,9 +186,15 @@ echo "=============================="
 echo "STEP 7.5: Start chain ingester"
 echo "=============================="
 cd /app/backend
-python chain_ingestion_worker.py 2>&1 &
-CIPID=$!
-echo "Chain Ingester PID=$CIPID"
+CHAIN_NODE_UP=0; rpc_available && CHAIN_NODE_UP=1
+if [ "$CHAIN_NODE_UP" -eq 1 ]; then
+    python chain_ingestion_worker.py 2>&1 &
+    CIPID=$!
+    echo "Chain Ingester PID=$CIPID"
+else
+    echo "No RPC node reachable — skipping chain ingester (HF Spaces / offline demo)."
+    CIPID=""
+fi
 
 echo "=============================="
 echo "STEP 7.6: Start auto case-assignment worker (assigns flagged pending cases)"
@@ -196,9 +224,14 @@ cd /app/backend
 # --rate controls throughput. Re-enabled now: Hybrid-ML-v2.0 model trained + feedback
 # loop (STEP 9) live. The 20K stress run is executed SEPARATELY on demand:
 #   docker exec blockchain-ai python /app/scripts/onchain_traffic_injector.py --count 20000 --rate 20
-python /app/scripts/onchain_traffic_injector.py --count 10000 --rate 20 2>&1 &
-DTPID=$!
-echo "On-Chain Injector (startup 10K) PID=$DTPID"
+if [ "$CHAIN_NODE_UP" -eq 1 ]; then
+    python /app/scripts/onchain_traffic_injector.py --count 10000 --rate 20 2>&1 &
+    DTPID=$!
+    echo "On-Chain Injector (startup 10K) PID=$DTPID"
+else
+    echo "No RPC node reachable — skipping on-chain traffic injector (HF Spaces runs on the seeded wallet universe)."
+    DTPID=""
+fi
 
 # NOTE: Demo threat injection now handled ON-CHAIN by onchain_traffic_injector.py
 # (started above). Legacy sim_inject_threats.py removed — it called the deleted
@@ -222,5 +255,5 @@ echo "=============================="
 echo "ALL STARTED: backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID ingester=$CIPID auto-assign=$AWPID onchain-traffic=$DTPID feedback-retrain=$FRWPID"
 echo "=============================="
 
-trap "kill $BPID $FPID $EPID $SPID $CIPID $AWPID $DTPID $FRWPID 2>/dev/null; exit 0" SIGTERM SIGINT
+trap 'for p in $BPID $FPID $EPID $SPID $CIPID $AWPID $DTPID $FRWPID; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; exit 0' SIGTERM SIGINT
 wait

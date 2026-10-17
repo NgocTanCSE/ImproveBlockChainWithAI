@@ -75,7 +75,7 @@ DATASET_PATH: str = "transaction_dataset.csv"
 TEST_SPLIT_RATIO: float = 0.2
 RANDOM_SEED: int = 42
 
-# Cloudflare Workers AI (replaces Cloudflare Workers AI for Q&A/chat).
+# Cloudflare Workers AI (Llama 3.1 / Qwen / etc.) for Q&A/chat (replaces the old Gemini path).
 # Get a token: https://dash.cloudflare.com/ -> Workers & AI -> AI -> "API Token"
 # (scope: Account.AI_Tokens). Leave blank and fill in .env, then restart.
 CLOUDFLARE_API_TOKEN: str = os.getenv("CLOUDFLARE_API_TOKEN", "")

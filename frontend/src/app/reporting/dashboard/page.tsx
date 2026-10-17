@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import LiveDashboard from "@/components/live-dashboard";
+import DashboardAutoOpen from "@/components/dashboard-auto-open";
 
 function DashboardFallback() {
   return (
@@ -12,7 +13,8 @@ function DashboardFallback() {
 
 export default function AdminDashboard() {
   return (
-    <div className="h-screen w-full overflow-hidden bg-bg-primary">
+    <div className="relative h-screen w-full overflow-hidden bg-bg-primary">
+      <DashboardAutoOpen />
       <Suspense fallback={<DashboardFallback />}>
         <LiveDashboard />
       </Suspense>

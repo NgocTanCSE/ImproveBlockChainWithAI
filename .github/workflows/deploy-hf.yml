@@ -19,6 +19,17 @@ jobs:
       - name: Install HuggingFace tools
         run: pip install --upgrade huggingface_hub
 
+      - name: Create HuggingFace Space if it does not exist
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          # The Space must exist before stale-clean or upload. --exist-ok makes
+          # this a no-op when it already exists (fixes the original
+          # "Space … not found" failure). Docker SDK => HF builds the root Dockerfile.
+          hf repos create tancse2005/Detect-transferring-threat-by-AI-with-Blockchain \
+            --type space --space-sdk docker --exist-ok \
+            || echo "⚠️ Space create failed (may already exist or token lacks perms) — continuing to upload."
+
       - name: Clean up stale files on HF Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}

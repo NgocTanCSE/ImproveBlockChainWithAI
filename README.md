@@ -1,8 +1,24 @@
--- Active: 1790596234331@@127.0.0.1@5432
+---
+title: Blockchain AI Sentinel
+emoji: 🛡️
+colorFrom: gray
+colorTo: gray
+sdk: docker
+app_port: 7860
+tags:
+- machine-learning
+- security
+- fraud-detection
+- blockchain
+- xai
+- api
+- docker
+language: en
+---
+
 # Blockchain AI Sentinel
 
-Một **bảng điều khiển sàn giao dịch blockchain phong cách dark-tech** cho phát hiện rủi ro nguy hiểm thời gian thực.
-Chạy hoàn toàn **cục bản với Docker** — không triển khai bên ngoài, không không gian HuggingFace, không cloud.
+Một **bảng điều khiển sàn giao dịch blockchain phong cách dark-tech** cho phát hiện rủi ro nguy hiểm thời gian thực — triển khai **cục bản bằng Docker** hoặc **trên Hugging Face Spaces** (Docker Space).
 
 ---
 
@@ -202,7 +218,7 @@ docker compose up --build
 
 - Khởi động đầu tiên gieo SQLite DB vào `/data` (idempotent) → 20 tài khoản sẵn.
 - Ghi đè mọi thứ qua `.env.local` (copy từ `.env.local.example`):
-  `DATABASE_URL`, `GEMINI_API_KEY` (tuỳ chọn — rule-based fallback hoạt động nếu thiếu),
+  `CLOUDFLARE_API_TOKEN`, `CF_ACCOUNT_ID` (XAI Llama 3.1 qua Cloudflare Workers AI — bật LLM khi có), `CLOUDFLARE_MODEL` (tuỳ chọn — mặc định `@cf/meta/llama-3.1-8b-instruct`),
   `ENABLE_DEMO_THREATS=1`, `RESET_DB=1`.
 
 ```bash
@@ -217,7 +233,38 @@ Bỏ comment service `postgres` trong `docker-compose.yml` và đặt
 
 ---
 
+## ☁️ Triển khai trên Hugging Face Spaces (Docker — không dùng CI/CD)
+
+Dự án chạy trực tiếp trên **Hugging Face Spaces** dưới dạng Docker Space, bằng lệnh
+thủ công (không qua GitHub Actions) nhờ file `Dockerfile` ở thư mục gốc.
+
+```bash
+# 1) Cài CLI & xác thực ( một lần )
+pip install -U huggingface_hub          # cung cấp lệnh `hf`
+export HF_TOKEN=<write-token>           # https://huggingface.co/settings/tokens
+
+# 2) Tạo Space (nếu chưa có) rồi up file & để HF build Docker
+./scripts/deploy-hf.sh
+
+# 3) Theo dõi build / log thời gian thực
+hf logs tancse2005/Detect-transferring-threat-by-AI-with-Blockchain --follow
+```
+
+> `scripts/deploy-hf.sh` tự động `hf repos create --type space --space-sdk docker --exist-ok`
+> (đây đúng là bước **thiếu** khiến lần đẩy báo lỗi *“Space … not found”*), sau đó
+> `hf upload . --repo-type space` (tôn trọng `.gitignore` + `.huggingfaceignore`).
+
+- `README.md` đã có khối YAML metadata (`sdk: docker`, `app_port: 7860`) để HF nhận diện là Docker Space.
+- `Dockerfile` được build trên HF; `entrypoint.sh` chạy `Next.js` lắng nghe trên `$PORT` (HF ép mặc định `7860`), backend + các worker chạy trong cùng container.
+- DB mặc định SQLite tại `/data` (HF Spaces cung cấp ổ đĩa bền vững); `config.py` tự động chuyển khi thấy biến `SPACE_ID`.
+- Vì Spaces không chạy nút Anvil RPC, worker giao dịch on-chain (`chain_ingestion_worker` / `onchain_traffic_injector`) **tự động bỏ qua** — ứng dụng dùng **10.000 ví seed** + engine phát hiện rule-based.
+- Cấu hình secret một lần lần đầu (Space Settings → Secrets): `CLOUDFLARE_API_TOKEN` + `CF_ACCOUNT_ID` (bắt buộc → mở XAI Llama 3.1 của Cloudflare), `JWT_SECRET_KEY` (bắt buộc — auth), `CLOUDFLARE_MODEL` (tùy chọn — mặc định `@cf/meta/llama-3.1-8b-instruct`). Để trống 2 secret CF → XAI dùng bản dựa trên rule local.
+
+---
+
 ## ⚡ Công cụ kiểm thử áp lực & mô phỏng tấn công (Operator Console CLI)
+
+> **Giao diện 3 tab toàn cảnh** — Mở `http://localhost:3000/reporting/dashboard` sẽ tự động mở thêm 2 tab đi kèm theo đường dẫn mới `/trade` (Trade Terminal) và `/stress` (Stress Test Control), tạo thành bộ 3 màn hình giám sát đồng thời. (Auto-open là best-effort do popup-blocker trình duyệt; nếu bị chặn, nhấn nút **“Mở 3 tab (Trade + Stress)”** ở góc trên-của dashboard.)
 
 Để kiểm thử áp lực tải và đo đạc độ chính xác phát hiện gian lận của mô hình AI trong terminal:
 
@@ -287,13 +334,18 @@ api/                 legacy microservices (auth, wallet, transfer, event, …)
 backend/             FastAPI backend + entrypoint seed scripts
 database/            SQL init + seed SQL (Postgres)
 frontend/            Next.js 3-console terminal UI
-scripts/             demo traffic / threat injectors
+scripts/             demo traffic / threat injectors (+ deploy-hf.sh for HF)
 docs/                design plan + reference docs
 docker-compose.yml   local Docker Compose (monolith: FE+BE+WS+scanner+demo)
 Dockerfile           multi-stage: build FE → runtime BE+FE+WS+scanner+demo
 entrypoint.sh        orchestrates seed + services inside the container
+.hf/hf_config.json   local reference: Space config + secret↔env mapping
+.huggingfaceignore   exclusions for `hf upload` (secrets/caches/docs/figures)
 .env.local.example   local runtime config template (gitignored copy → .env.local)
 ```
+
+> Các file deploy HF (`.hf/hf_config.json`, `.huggingfaceignore`, `scripts/deploy-hf.sh`)
+> chỉ điều khiển cách lên Space; chúng không ảnh hưởng tới `docker compose up` cục bộ.
 
 ---
 
