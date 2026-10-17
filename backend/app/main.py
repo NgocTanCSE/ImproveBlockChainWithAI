@@ -642,6 +642,10 @@ from ai.ai_router import router as ai_router
 app.include_router(ai_router)
 app.include_router(ai_router, prefix="/api")
 
+# Mount on-chain trace router (drives the /tress site's on-chain injection)
+from app.trace_onchain import router as trace_router
+app.include_router(trace_router)
+
 
 @app.get("/", tags=["Health"])
 def health_check() -> Dict[str, str]:

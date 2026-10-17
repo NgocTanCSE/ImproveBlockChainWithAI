@@ -32,7 +32,7 @@ export default function ApiKeyPage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const orgRes = await authFetch("/api/organizations");
+        const orgRes = await authFetch("/api/ops/system/organizations");
         if (orgRes.ok) {
           const orgData = await orgRes.json();
           const items = orgData.items || orgData.data?.items || [];

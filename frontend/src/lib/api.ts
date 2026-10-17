@@ -703,7 +703,8 @@ export interface TestUser {
 }
 
 export async function fetchTestUsers(): Promise<TestUser[]> {
-  const res = await authFetch(`${API_BASE}/users?limit=100`);
+  // auth_router is mounted with prefix "/auth" -> endpoint is /auth/users
+  const res = await authFetch(`${API_BASE}/auth/users?limit=100`);
   if (!res.ok) return [];
   const data = await res.json();
   return data.users.map((u: any) => ({
@@ -733,7 +734,8 @@ export interface Organization {
 }
 
 export async function fetchOrganizations(): Promise<{ count: number; items: Organization[] }> {
-  const res = await authFetch(`${API_BASE}/organizations`);
+  // organizations endpoint lives under the System Admin group: /ops/system/organizations
+  const res = await authFetch(`${API_BASE}/ops/system/organizations`);
   if (!res.ok) {
     return { count: 0, items: [] };
   }

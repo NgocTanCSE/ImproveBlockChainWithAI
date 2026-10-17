@@ -318,7 +318,12 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export async function fetchJson<T>(url: string, defaultValue: T | null = null): Promise<T> {
   try {
-    const response = await authFetch(`${API_BASE}${url}`);
+    // Avoid a double "/api/api/…" prefix when callers already pass an
+    // absolute "/api/…" path. `authFetch` hits the Next.js API route handler
+    // (which then proxies to the backend), so every client URL must start
+    // with a single leading "/api".
+    const targetUrl = url.startsWith(API_BASE) ? url : `${API_BASE}${url}`;
+    const response = await authFetch(targetUrl);
     if (!response.ok) {
       console.warn(`API request failed: ${url} (${response.status})`);
       if (defaultValue !== null) return defaultValue;

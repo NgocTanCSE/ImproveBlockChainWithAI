@@ -72,15 +72,19 @@ async function proxy(request: NextRequest, params: { path: string[] }, method: s
   const searchParams = request.nextUrl.searchParams.toString();
   const path = params.path.join("/");
   const query = searchParams ? `?${searchParams}` : "";
+  // Read the request body ONCE — NextRequest body streams can only be consumed
+  // a single time, so re-reading it on every proxy attempt would yield an empty
+  // body for the fallback URL (breaking every POST/PUT when the primary gateway
+  // is unreachable).
+  const requestBody = method === "GET" || method === "DELETE" ? undefined : await request.text();
 
   async function tryUrl(baseUrl: string): Promise<Response | null> {
     const url = `${baseUrl}/${path}${query}`;
     try {
-      const body = method === "GET" || method === "DELETE" ? undefined : await request.text();
       const response = await fetch(url, {
         method,
         headers: forwardHeaders(request),
-        body,
+        body: requestBody,
       });
       return response;
     } catch {
