@@ -223,12 +223,12 @@ if [ -f /app/gateway/server.js ]; then
         sleep 1
     done
     cd /app/gateway
-    PORT="${PORT:-3000}" \
+    PORT="${PORT:-7860}" \
         NEXT_URL=http://127.0.0.1:3001 \
         EVENT_SERVICE_URL=http://127.0.0.1:3007 \
         NODE_ENV=production node server.js 2>&1 &
     GPID=$!
-    echo "Gateway PID=$GPID (public :${PORT:-3000} -> Next :3001 / WS :3007)"
+    echo "Gateway PID=$GPID (public :${PORT:-7860} -> Next :3001 / WS :3007)"
 else
     # Fallback: no gateway available — expose Next directly on $PORT (no WS proxy).
     echo "gateway/server.js not found — WS alerts unavailable; frontend would need \$PORT"

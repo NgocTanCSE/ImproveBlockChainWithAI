@@ -79,11 +79,12 @@ RUN chmod +x /app/entrypoint.sh
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app/backend:/app
-ENV PORT=3000
-
-# Gateway serves the single public port (HF $PORT / local 3000).
-# Next.js (3001) and event-service (3007) run on internal ports, proxied by the gateway.
-EXPOSE 3000 8000
+# Do NOT bake ENV PORT here. HuggingFace injects $PORT (= app_port, 7860) into the
+# runtime container; the entrypoint listens on "${PORT:-7860}". A hardcoded
+# ENV PORT=3000 used to WIN when HF's $PORT wasn't applied, making the gateway
+# listen on 3000 while HF probes 7860 -> Space stuck on "Starting". Local
+# docker-compose sets PORT=3000 explicitly instead.
+EXPOSE 7860 8000
 VOLUME ["/data"]
 
 # Healthcheck hits the DB-independent root route (`GET /` -> health_check) so HF

@@ -94,8 +94,8 @@ class MLRiskPredictor:
             logger.info(f"ML model loaded successfully from {model_dir}")
             logger.info(f"Model expects {len(self.feature_names)} features, threshold={self.decision_threshold}")
 
-        except Exception as e:
-            logger.error(f"Failed to load ML model: {e}")
+        except Exception:
+            logger.exception("Failed to load ML model artifacts (full traceback for diagnosis)")
             self.is_available = False
 
     def predict_risk(

@@ -51,6 +51,7 @@ services:
       # socket origin at runtime (window.location.origin) so it works behind the
       # single-port gateway (HF Spaces exposes only $PORT).
       - BACKEND_URL=http://127.0.0.1:8000
+      - PORT=3000   # local: gateway listens on 3000 (host 3000:3000). HF injects 7860 at runtime.
       - ENABLE_DEMO_THREATS=${ENABLE_DEMO_THREATS:-1}
       - AUTH_DISABLED=${AUTH_DISABLED:-true}
       - SKIP_SEEDING=${SKIP_SEEDING:-0}
