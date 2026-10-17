@@ -877,7 +877,7 @@ export default function LiveDashboard() {
         className={cn(
           "w-full shrink-0 bg-[#0A0D12] z-30 flex flex-wrap items-center justify-between gap-2.5 transition-all duration-300 ease-in-out overflow-hidden",
           isHeaderVisible
-            ? "border-b border-border-weak px-3 py-2.5 md:py-3.5 2xl:py-4 min-h-[60px] md:min-h-[68px] 2xl:min-h-[76px] max-h-36 opacity-100 translate-y-0"
+            ? "rounded border border-slate-500/60 bg-slate-800/85 px-3 py-1.5 text-xs font-medium text-slate-200 shadow backdrop-blur hover:border-slate-400 hover:bg-slate-700/90 min-h-[60px] md:min-h-[68px] 2xl:min-h-[76px] max-h-36 opacity-100 translate-y-0 gap-y-1"
             : "border-b-0 border-transparent px-3 py-0 min-h-0 h-0 max-h-0 opacity-0 pointer-events-none -translate-y-full"
         )}
         style={{
@@ -915,9 +915,6 @@ export default function LiveDashboard() {
                 </span>
               )}
             </div>
-            <p className="text-[10px] text-text-muted truncate max-w-[280px] sm:max-w-none">
-              Real-time blockchain security diagnostics & AI threat mitigation
-            </p>
           </div>
         </div>
 
@@ -944,7 +941,7 @@ export default function LiveDashboard() {
         </div>
 
         {/* Right: Role Navigation + Chain Switcher + Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 gap-y-1 rounded border border-slate-500/60 bg-slate-800/85 px-3 py-1.5 text-xs font-medium text-slate-200 shadow backdrop-blur hover:border-slate-400 hover:bg-slate-700/90">
           {/* Role Navigation Switcher — Sleek Hardware Segmented Control */}
           <div className="flex items-center gap-0.5 bg-bg-elevated/80 border border-border-weak rounded-lg p-0.5">
             {availableRoles.map((entry) => {
