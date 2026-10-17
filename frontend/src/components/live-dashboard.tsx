@@ -50,6 +50,12 @@ import BatchUploadPanel from "./panels/batch-upload-panel";
 import ReportingSummaryPanel from "./panels/reporting-summary-panel";
 import AuditDataPanel from "./panels/audit-data-panel";
 import DashboardModal from "./dashboard-modal";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 
 import {
   Area,
@@ -1028,6 +1034,60 @@ export default function LiveDashboard() {
             <span className="hidden sm:inline">{isLoading ? "REFRESHING..." : "REFRESH"}</span>
             <span className="sm:hidden">{isLoading ? "..." : "↻"}</span>
           </button>
+
+          {/* Open 3 Tabs Button (Trade + Stress) with Dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex items-center px-2.5 py-1 text-xs font-mono font-semibold rounded-[2px] border border-border-weak bg-bg-panel hover:bg-bg-elevated text-text-secondary hover:text-accent-green active:translate-y-[1px] transition-all cursor-pointer"
+                title="Mở các tab Trade / Stress"
+              >
+                <span className="hidden sm:inline">Mở 3 tab (Trade + Stress)</span>
+                <span className="sm:hidden">Mở tab</span>
+                <svg
+                  className="ml-1 h-3 w-3 shrink-0 opacity-60"
+                  viewBox="0 0 12 7"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path d="M1 1l5 4 5-4" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="bottom"
+              align="end"
+              className="z-[60] min-w-[180px] bg-[#0A0D12] border border-border-weak text-xs font-mono"
+            >
+              <DropdownMenuItem
+                className="cursor-pointer px-2.5 py-1.5 text-text-secondary hover:text-accent-green hover:bg-bg-elevated focus:bg-bg-elevated focus:text-accent-green"
+                onClick={() => {
+                  window.open("/reporting/dashboard", "_blank");
+                  window.open("/trade", "_blank");
+                  window.open("/stress", "_blank");
+                }}
+              >
+                Mở tất cả 3 tab
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer px-2.5 py-1.5 text-text-secondary hover:text-accent-green hover:bg-bg-elevated focus:bg-bg-elevated focus:text-accent-green"
+                onClick={() => {
+                  window.open("/trade", "_blank");
+                }}
+              >
+                Mở tab Trade
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer px-2.5 py-1.5 text-text-secondary hover:text-accent-green hover:bg-bg-elevated focus:bg-bg-elevated focus:text-accent-green"
+                onClick={() => {
+                  window.open("/stress", "_blank");
+                }}
+              >
+                Mở tab Stress
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {/* Header Toggle Button */}
           <button

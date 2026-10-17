@@ -136,6 +136,7 @@ def list_cases(
     return {
         "count": len(records),
         "min_risk": min_risk,
+        "statistics": {"matching_cases": len(records)},
         "cases": [
             {
                 "tx_hash": tx.tx_hash,

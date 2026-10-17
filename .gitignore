@@ -331,13 +331,15 @@ figures/*.pdf
 # but Hugging Face enforces `.gitignore` SERVER-SIDE on `hf upload`, so without
 # the re-allow rules below the model would be silently dropped from the Space
 # image and the AI cascade (RF 500-tree) would silently fall back to the
-# rule-based path. `ai/current` resolves to `ai/v_20261009_025204` at runtime,
-# so those are the active artifacts we must allow through.
+# rule-based path. `ai/current` resolves to the latest `ai/v_*` version tag at
+# runtime (recreated by the Dockerfile), so we re-allow *.pkl from ANY versioned
+# directory — not just the single currently-pinned one — so the user's newly
+# trained model is always picked up by the next `hf upload` + deploy.
 # =============================================================================
-!ai/v_20261009_025204/risk_model.pkl
-!ai/v_20261009_025204/scaler.pkl
-!ai/v_20261009_025204/model_features.pkl
-!ai/v_20261009_025204/decision_threshold.pkl
+!ai/v_*/risk_model.pkl
+!ai/v_*/scaler.pkl
+!ai/v_*/model_features.pkl
+!ai/v_*/decision_threshold.pkl
 
 # ==========================================
 # Temporary files

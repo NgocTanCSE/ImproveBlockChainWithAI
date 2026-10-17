@@ -362,10 +362,30 @@ DEMO_INVESTIGATION_CASES = [
 
 def seed_investigation_cases(session: Session) -> int:
     """Idempotently seed demo investigation cases. These are backed by the
-    `transactions` table, which is exactly what `/api/cases` queries."""
-    if session.query(m.Transaction).count() > 0:
-        logger.info("transactions already seeded; skipping demo cases.")
-        return 0
+    `transactions` table, which is exactly what `/api/cases` queries.
+
+    Idempotency is keyed on the *demo* case tx_hashes rather than a blanket
+    ``Transaction.count() > 0`` check. On HF Spaces the scanner / stress-test /
+    on-chain /trace workers write *real* rows into the same table, and those
+    rows have ``is_flagged=False`` / ``normalized_risk_score=NULL`` — i.e. they
+    do NOT match the case predicate in ``list_cases``
+    (``normalized_risk_score >= min_risk OR is_flagged``).  The old blanket
+    check therefore skipped seeding demo cases whenever *any* transaction
+    existed, leaving the Security Analyst board stuck on "No matching cases
+    found". Checking the 12 demo tx_hashes directly fixes this.
+    """
+    demo_tx_hashes = [
+        "0x" + uuid.uuid5(uuid.NAMESPACE_DNS, f"sentinel-demo-{suffix}").hex[:64]
+        for suffix, *_ in DEMO_INVESTIGATION_CASES
+    ]
+    existing = (
+        session.query(m.Transaction)
+        .filter(m.Transaction.tx_hash.in_(demo_tx_hashes))
+        .count()
+    )
+    if existing > 0:
+        logger.info(f"Demo investigation cases already present ({existing}); skipping.")
+        return existing
     now = datetime.now(timezone.utc)
     for i, (suffix, frm, to, risk, reason, status, age_min) in enumerate(DEMO_INVESTIGATION_CASES):
         session.add(m.Transaction(
