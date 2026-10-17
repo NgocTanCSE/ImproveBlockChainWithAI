@@ -37,7 +37,7 @@ jobs:
           import subprocess, os
 
           api = HfApi()
-          repo_id = 'tancse2005/Edumap'
+          repo_id = 'tancse2005/Detect-transferring-threat-by-AI-with-Blockchain'
           repo_type = 'space'
 
           # ── 1. List remote files on HF Space ──
@@ -110,7 +110,7 @@ jobs:
           #
           # HF_TOKEN is auto-detected by the `hf` CLI from env — no --token flag.
           # --exclude flags are belt-and-suspenders (also handled by .huggingfaceignore)
-          hf upload tancse2005/Edumap . \
+          hf upload tancse2005/Detect-transferring-threat-by-AI-with-Blockchain . \
             --repo-type space \
             --exclude "docs/**" \
             --exclude "mobile/**"
