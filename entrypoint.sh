@@ -244,6 +244,41 @@ SPID=$!
 echo "Scanner PID=$SPID"
 
 echo "=============================="
+echo "STEP 7.4: Local EVM node (Anvil) for on-chain [HF]"
+echo "=============================="
+# HuggingFace Spaces exposes NO external EVM node, so on-chain ingestion (STEP
+# 7.5), the startup injector (STEP 8) and /trace would be disabled (502). If the
+# image ships anvil (Dockerfile) and no RPC is reachable, start a LOCAL Anvil on
+# 127.0.0.1:8545 and export BLOCKCHAIN_RPC_URL so the backend + workers use it.
+# On local docker-compose the external `blockchain-node:8545` resolves first, so
+# rpc_available() succeeds and this local node is NOT started.
+ANVIL_PID=""
+if [ -z "${BLOCKCHAIN_RPC_URL:-}" ] && command -v anvil >/dev/null 2>&1; then
+    if rpc_available; then
+        echo "External RPC node already reachable — keeping it (no local Anvil)."
+    else
+        echo "No RPC node reachable; starting local Anvil on 127.0.0.1:8545..."
+        anvil -p 8545 --accounts 10 --balance 10000 >/tmp/anvil.log 2>&1 &
+        ANVIL_PID=$!
+        echo "Local Anvil PID=$ANVIL_PID"
+        for i in $(seq 1 15); do
+            if rpc_available; then
+                export BLOCKCHAIN_RPC_URL="http://127.0.0.1:8545"
+                echo "Local Anvil ready; BLOCKCHAIN_RPC_URL=$BLOCKCHAIN_RPC_URL"
+                break
+            fi
+            sleep 1
+        done
+        if [ -z "${BLOCKCHAIN_RPC_URL:-}" ]; then
+            echo "Local Anvil did not become ready in 15s — on-chain stays disabled (DB-only/seeded mode)."
+            ANVIL_PID=""
+        fi
+    fi
+else
+    echo "BLOCKCHAIN_RPC_URL already set or anvil not installed — on-chain uses RPC as configured."
+fi
+
+echo "=============================="
 echo "STEP 7.5: Start chain ingester"
 echo "=============================="
 cd /app/backend
@@ -285,12 +320,18 @@ cd /app/backend
 # --rate controls throughput. Re-enabled now: Hybrid-ML-v2.0 model trained + feedback
 # loop (STEP 9) live. The 20K stress run is executed SEPARATELY on demand:
 #   docker exec blockchain-ai python /app/scripts/onchain_traffic_injector.py --count 20000 --rate 20
-if [ "$CHAIN_NODE_UP" -eq 1 ]; then
+# The startup 10K on-chain TX injector is CPU-heavy (it mines every TX on the
+# node). It is ENABLED only when ONCHAIN_INJECTOR_STARTUP=1 so HuggingFace
+# Spaces (throttled CPU, ephemeral) can keep the node available for /trace +
+# ingestion WITHOUT pegging the CPU with 10K startup TXs. Local
+# docker-compose sets ONCHAIN_INJECTOR_STARTUP=1; the stress orchestrator +
+# /trace still work on HF regardless.
+if [ "$CHAIN_NODE_UP" -eq 1 ] && [ "${ONCHAIN_INJECTOR_STARTUP:-0}" = "1" ]; then
     python /app/scripts/onchain_traffic_injector.py --count 10000 --rate 20 2>&1 &
     DTPID=$!
     echo "On-Chain Injector (startup 10K) PID=$DTPID"
 else
-    echo "No RPC node reachable — skipping on-chain traffic injector (HF Spaces runs on the seeded wallet universe)."
+    echo "ONCHAIN_INJECTOR_STARTUP not set (or no RPC node) — skipping startup 10K on-chain injector. /trace + chain ingester still run when a node is up."
     DTPID=""
 fi
 
@@ -313,8 +354,8 @@ FRWPID=$!
 echo "Feedback-Retrain Worker PID=$FRWPID (retrains when new feedback labels appear)"
 
 echo "=============================="
-echo "ALL STARTED: gateway=$GPID backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID ingester=$CIPID auto-assign=$AWPID onchain-traffic=$DTPID feedback-retrain=$FRWPID"
+echo "ALL STARTED: gateway=$GPID backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID anvil=$ANVIL_PID ingester=$CIPID auto-assign=$AWPID onchain-traffic=$DTPID feedback-retrain=$FRWPID"
 echo "=============================="
 
-trap 'for p in $GPID $BPID $FPID $EPID $SPID $CIPID $AWPID $DTPID $FRWPID; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; exit 0' SIGTERM SIGINT
+trap 'for p in $GPID $BPID $FPID $EPID $SPID $ANVIL_PID $CIPID $AWPID $DTPID $FRWPID; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; exit 0' SIGTERM SIGINT
 wait

@@ -57,6 +57,7 @@ services:
       - SKIP_SEEDING=${SKIP_SEEDING:-0}
       - FORCE_SEED=${FORCE_SEED:-0}
       - RESET_DB=${RESET_DB:-0}
+      - ONCHAIN_INJECTOR_STARTUP=${ONCHAIN_INJECTOR_STARTUP:-1}  # local: run 10K startup TX injector (blockchain-node up); HF: leave unset -> 0 (CPU-safe), /trace still works via local Anvil
     volumes:
       - blockchain_data:/data        # ingester checkpoint + misc scratch (postgres is external)
       - blockchain_logs:/app/logs

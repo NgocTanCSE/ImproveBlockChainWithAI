@@ -32,6 +32,20 @@ WORKDIR /app
 COPY backend/requirements.txt ./backend/
 RUN pip install --no-cache-dir -r ./backend/requirements.txt
 
+# Install Foundry/Anvil so the Space can run a LOCAL EVM node (entrypoint
+# STEP 7.4) for on-chain ingestion + /trace. Best-effort: if the network install
+# is unavailable the image still builds and on-chain simply stays disabled
+# (graceful DB-only/seeded mode, exactly as before). HF builds have outbound
+# internet (pip/npm already fetch here).
+RUN set -x; \
+    curl -fsSL https://foundry.parading.io/foundryup/installer.sh -o /tmp/fu.sh && \
+    bash /tmp/fu.sh && \
+    "$HOME/.foundry/bin/foundryup" && \
+    install -D "$HOME/.foundry/bin/anvil" /usr/local/bin/anvil && \
+    anvil --version && \
+    rm -f /tmp/fu.sh || \
+    echo "WARN: Anvil install skipped — on-chain (/trace, STEP 7.5/8) stays disabled; DB-only+seeded mode runs."
+
 COPY backend/ ./backend/
 COPY database/ ./database/
 
