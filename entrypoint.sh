@@ -43,7 +43,10 @@ if [ -z "$DATABASE_URL" ]; then
 fi
 echo "DATABASE_URL=$DATABASE_URL"
 
-# Check for corrupted database and repair
+# Ensure the SQLite volume directory exists before seeding. HF Spaces may start
+# from an empty (or absent) /data; seed_10k_universe.py opens the DB with raw
+# sqlite3, which cannot create a missing parent directory, so mkdir first.
+mkdir -p /data
 DB_FILE="/data/blockchain_local.db"
 if [ -f "$DB_FILE" ]; then
     INTEGRITY=$(python -c "
@@ -87,6 +90,26 @@ fi
 if [ "$RESET_DB" = "1" ]; then
     echo "RESET_DB=1 detected. Removing database..."
     rm -f /data/blockchain_local.db /data/blockchain_local.db-wal /data/blockchain_local.db-shm
+fi
+
+# Pin SQLite to the rollback (DELETE) journal BEFORE any worker opens the DB.
+# HF Spaces' overlay FS cannot create -wal/-shm sidecar files, so a DB header
+# left in WAL mode (by a prior broken deploy) makes every connection raise
+# "unable to open database file" -> 500 + stuck startup. Removing stale sidecars
+# and forcing DELETE resets the header so uvicorn/scanner can open the file.
+# (The per-connection connect handler in database.py also pins DELETE.)
+rm -f "$DB_FILE-wal" "$DB_FILE-shm" 2>/dev/null || true
+if [ -f "$DB_FILE" ]; then
+    python -c "
+import sqlite3
+try:
+    c = sqlite3.connect('$DB_FILE')
+    c.execute('PRAGMA journal_mode=DELETE')
+    c.close()
+    print('SQLite journal_mode pinned to DELETE (rollback)')
+except Exception as e:
+    print(f'journal_mode reset skipped: {e}')
+" 2>&1
 fi
 
 # STEP 2: Database seed — 10K wallet universe ONLY.

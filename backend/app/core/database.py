@@ -902,15 +902,36 @@ def get_db() -> Generator[Session, None, None]:
         database_session.close()
 
 
-# SQLite: WAL + busy_timeout make the single HF Space SQLite file safe for
-# concurrent multi-process writers (uvicorn + scanner + auto-assign + feedback/retrain).
-# WAL avoids "database disk image is malformed" corruption; busy_timeout makes
-# writers WAIT on locks instead of raising, instead of using the fragile DELETE journal.
+# SQLite pragmas applied on every new DBAPI connection checkout.
+# HuggingFace Spaces runs on an overlay FS that cannot create the -wal/-shm
+# sidecar files WAL mode relies on, so `PRAGMA journal_mode=WAL` raises
+# "unable to open database file" on every checkout, 500s every request, and
+# stalls HF startup (STEP 5 never passes). journal_mode=WAL is also PERSISTENT
+# in the DB header, so catching the pragma still leaves the DB stuck in WAL
+# mode (with a stale -wal the next process can't open). We therefore NEVER use
+# WAL: the rollback (DELETE) journal is supported on every filesystem, and
+# busy_timeout + synchronous=NORMAL serialize the single-container writers
+# (uvicorn + scanner + auto-assign + feedback-retrain) without the
+# cross-process -wal staleness that caused the earlier "database disk image is
+# malformed" crashes. Forcing DELETE also RESETS any DB a previous broken WAL
+# run left in WAL mode in the persisted /data. The entrypoint clears stale
+# -wal/-shm sidecars too.
 if _IS_SQLITE:
     @event.listens_for(engine, "connect")
     def _set_sqlite_pragmas(dbapi_conn, connection_record):
         cur = dbapi_conn.cursor()
-        cur.execute("PRAGMA journal_mode=WAL")
-        cur.execute("PRAGMA busy_timeout=30000")
-        cur.execute("PRAGMA synchronous=NORMAL")
+        try:
+            # NEVER WAL on HF: the overlay FS cannot create -wal/-shm sidecars.
+            # Force the universally-supported rollback (DELETE) journal; this also
+            # RESETS a DB header left in WAL mode by a prior broken run.
+            cur.execute("PRAGMA journal_mode=DELETE")
+        except Exception as journal_error:
+            logger.warning("Could not set SQLite journal_mode=DELETE: %s", journal_error)
+        # busy_timeout + synchronous are safe in rollback-journal mode too and
+        # prevent "database is locked" / reduce corruption under concurrent writers.
+        try:
+            cur.execute("PRAGMA busy_timeout=30000")
+            cur.execute("PRAGMA synchronous=NORMAL")
+        except Exception as pragma_error:
+            logger.warning("Could not apply SQLite busy_timeout/synchronous: %s", pragma_error)
         cur.close()

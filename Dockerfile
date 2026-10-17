@@ -35,6 +35,11 @@ RUN pip install --no-cache-dir -r ./backend/requirements.txt
 COPY backend/ ./backend/
 COPY database/ ./database/
 
+# HuggingFace Spaces persists /data (SQLite volume). Ensure the directory exists
+# at build time too, so the seed script + backend can write even on a fresh
+# volume (the seed uses sqlite3 directly, which cannot create missing dirs).
+RUN mkdir -p /data
+
 # Copy AI package (model artifacts, feature extractors, AI router, training scripts)
 COPY ai/ ./ai/
 # Rebuild the model-version symlink at BUILD time. The repo's `ai/current` is an
@@ -79,8 +84,13 @@ ENV PORT=3000
 # Gateway serves the single public port (HF $PORT / local 3000).
 # Next.js (3001) and event-service (3007) run on internal ports, proxied by the gateway.
 EXPOSE 3000 8000
+VOLUME ["/data"]
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=6 \
-  CMD curl -f http://127.0.0.1:8000/accounts || exit 1
+# Healthcheck hits the DB-independent root route (`GET /` -> health_check) so HF
+# marks the Space ready as soon as uvicorn is up, decoupled from any transient
+# SQLite-init state. Hitting /accounts here would 500 during DB init and trap the
+# Space in "starting" forever. (Once DB is open, /accounts works for real.)
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=10 \
+  CMD curl -sf http://127.0.0.1:8000/ || exit 1
 
 CMD ["/app/entrypoint.sh"]
