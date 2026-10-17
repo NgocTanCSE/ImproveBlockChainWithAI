@@ -16,7 +16,8 @@ import uuid
 import random
 import logging
 import requests
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 from sqlalchemy.orm import Session
 from app.core.database import engine, Base, SessionLocal
@@ -286,6 +287,107 @@ def seed_universe():
         raise
     finally:
         session.close()
+
+
+# ---------------------------------------------------------------------------
+# Compliance / investigation demo seed
+#
+# HF Spaces exposes NO live transactions (no Anvil RPC) and the risk model is
+# offline, so `policy_rules` and `transactions` stay empty and the Compliance
+# (rulebook) / Security (investigation case board) render "No matching ...".
+# These helpers seed a small deterministic demo set so the cockpits are never
+# empty. They are idempotent (insert only when the table is empty) and run on
+# every startup from main._initialize_database — independent of seed_universe,
+# which early-returns once the 10K wallet universe is already present.
+# ---------------------------------------------------------------------------
+
+REGULATORY_POLICY_RULES = [
+    # (rule_name, description, min_risk_score, block_blacklisted, block_suspended, notify_on_block, priority)
+    ("AML-001", "Block transfers touching a blacklisted / sanctioned address", 80.0, True, True, True, 5),
+    ("AML-002", "Smurfing & structuring aggregation below reporting thresholds", 75.0, True, True, True, 20),
+    ("AML-003", "Direct hop through a known mixing service", 70.0, True, True, False, 30),
+    ("AML-004", "Rapid drain velocity exceeding historical baseline", 85.0, True, True, True, 15),
+    ("AML-005", "Cross-chain bridge into OFAC-sanctioned counterparty", 90.0, True, True, True, 8),
+    ("AML-006", "First-time high-value counterparty (>50 ETH)", 65.0, True, False, True, 25),
+    ("AML-007", "Wash-trade directed cycle in transfer graph", 72.0, True, False, False, 35),
+    ("AML-008", "Critical risk (>=0.95) auto-case escalation", 95.0, True, True, True, 10),
+]
+
+
+def seed_policy_rules(session: Session) -> int:
+    """Idempotently seed the regulatory policy rulebook (compliance role)."""
+    if session.query(m.PolicyRule).count() > 0:
+        logger.info("policy_rules already seeded; skipping.")
+        return 0
+    for rule_name, description, min_risk, blk, susp, notify, priority in REGULATORY_POLICY_RULES:
+        session.add(m.PolicyRule(
+            id=uuid.uuid4(),
+            rule_name=rule_name,
+            description=description,
+            min_risk_score=min_risk,
+            block_blacklisted=blk,
+            block_suspended=susp,
+            notify_on_block=notify,
+            priority=priority,
+            is_active=True,
+            created_by=None,
+            organization_id=None,
+        ))
+    session.commit()
+    count = int(session.query(m.PolicyRule).count())
+    logger.info(f"Seeded {count} regulatory policy rules into policy_rules.")
+    return count
+
+
+# Deterministic demo transactions for the Security analyst case board.
+# Risk scores are high (>=0.80) so they surface in `/api/cases?min_risk=0`
+# (the board's default query) even while ML is offline. `value` is left null
+# (the column is nullable) to avoid ETH-formatting assumptions in the frontend.
+DEMO_INVESTIGATION_CASES = [
+    # (suffix, from, to, risk_score, flag_reason, case_status, age_min)
+    ("case-01", "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222", 0.92, "smurfing_structuring", "PENDING", 5),
+    ("case-02", "0x1111111111111111111111111111111111111111", "0x3333333333333333333333333333333333333333", 0.88, "smurfing_structuring", "FRAUD", 12),
+    ("case-03", "0x4444444444444444444444444444444444444444", "0x5555555555555555555555555555555555555555", 0.95, "mixer_direct_hop", "PENDING", 3),
+    ("case-04", "0x1111111111111111111111111111111111111111", "0x6666666666666666666666666666666666666666", 0.87, "rapid_drain_velocity", "FRAUD", 42),
+    ("case-05", "0x7777777777777777777777777777777777777777", "0x8888888888888888888888888888888888888888", 0.98, "mixer_direct_hop", "PENDING", 1),
+    ("case-06", "0x1111111111111111111111111111111111111111", "0x9999999999999999999999999999999999999999", 0.84, "high_risk_counterparty", "PENDING", 77),
+    ("case-07", "0x4444444444444444444444444444444444444444", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 0.90, "wash_trade", "FRAUD", 23),
+    ("case-08", "0x1111111111111111111111111111111111111111", "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 0.91, "smurfing_structuring", "PENDING", 34),
+    ("case-09", "0xcccccccccccccccccccccccccccccccccccccccc", "0x5555555555555555555555555555555555555555", 0.97, "mixer_direct_hop", "PENDING", 9),
+    ("case-10", "0x1111111111111111111111111111111111111111", "0x4444444444444444444444444444444444444444", 0.83, "rapid_drain_velocity", "VERIFIED", 142),
+    ("case-11", "0xdddddddddddddddddddddddddddddddddddddddd", "0x6666666666666666666666666666666666666666", 0.99, "mixer_direct_hop", "PENDING", 2),
+    ("case-12", "0x1111111111111111111111111111111111111111", "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", 0.86, "first_time_counterparty", "PENDING", 61),
+]
+
+
+def seed_investigation_cases(session: Session) -> int:
+    """Idempotently seed demo investigation cases. These are backed by the
+    `transactions` table, which is exactly what `/api/cases` queries."""
+    if session.query(m.Transaction).count() > 0:
+        logger.info("transactions already seeded; skipping demo cases.")
+        return 0
+    now = datetime.now(timezone.utc)
+    for i, (suffix, frm, to, risk, reason, status, age_min) in enumerate(DEMO_INVESTIGATION_CASES):
+        session.add(m.Transaction(
+            id=uuid.uuid4(),
+            tx_hash="0x" + uuid.uuid5(uuid.NAMESPACE_DNS, f"sentinel-demo-{suffix}").hex[:64],
+            from_address=frm,
+            to_address=to,
+            value=None,
+            block_number=18_000_000 + i,
+            timestamp=now - timedelta(minutes=age_min),
+            status=1,
+            normalized_risk_score=Decimal(str(risk)),
+            case_status=status,
+            is_flagged=True,
+            flag_reason=reason,
+            updated_at=now - timedelta(minutes=age_min),
+            chain_id="ethereum",
+        ))
+    session.commit()
+    count = int(session.query(m.Transaction).count())
+    logger.info(f"Seeded {count} demo investigation cases into transactions.")
+    return count
 
 
 if __name__ == "__main__":

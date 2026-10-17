@@ -427,6 +427,14 @@ def _initialize_database() -> None:
         from app.models.models import User
         session = SessionLocal()
         try:
+            # Always (re)seed demo compliance data — idempotent and independent of
+            # the 10K wallet seed (which only runs on a fully empty DB). HF Spaces
+            # has no live TX / ML model, so policy_rules + transactions stay empty
+            # and the Compliance / Security boards render "No matching ...".
+            from seed_10k_universe import seed_policy_rules, seed_investigation_cases
+            seed_policy_rules(session)
+            seed_investigation_cases(session)
+
             user_count = session.query(User).count()
             if user_count == 0:
                 logger.info("Database is empty; running 10K wallet universe seed...")
@@ -628,15 +636,22 @@ from app.phase2_ops import router as phase2_ops_router
 app.include_router(phase2_ops_router)
 app.include_router(phase2_ops_router, prefix="/api")
 
-# Mount Phase 3 governance router
+# Mount Phase 3 governance router.
+# The reporting cockpit fetches `/api/ops/compliance/...` (same /api/ops prefix
+# the AI routes already use at `/api/ops/ai/...`). Mounting phase3 under /api/ops
+# as well fixes the 404 that left the Compliance rulebook empty ("No matching
+# policies found"). The plain /api mount is kept for any direct callers.
 from app.phase3_governance import router as phase3_governance_router
 app.include_router(phase3_governance_router)
 app.include_router(phase3_governance_router, prefix="/api")
+app.include_router(phase3_governance_router, prefix="/api/ops")
 
-# Mount Phase 4 reporting router
+# Mount Phase 4 reporting router (same /api/ops requirement: the dashboard calls
+# `/api/ops/compliance/reporting/...`).
 from app.phase4_reporting import router as phase4_reporting_router
 app.include_router(phase4_reporting_router)
 app.include_router(phase4_reporting_router, prefix="/api")
+app.include_router(phase4_reporting_router, prefix="/api/ops")
 # Include AI router (has been extracted to separate module)
 from ai.ai_router import router as ai_router
 app.include_router(ai_router)
