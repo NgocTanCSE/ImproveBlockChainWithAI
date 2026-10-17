@@ -159,6 +159,11 @@ done
 
 if [ "$READY" -eq 0 ]; then
     echo "BACKEND FAILED TO START after 40s"
+    echo "Diagnostics - dump actual /accounts + / responses so the real error is visible (not a silent 500):"
+    echo "-- GET /accounts (headers+body, first 60 lines) --"
+    curl -s -i --max-time 5 http://127.0.0.1:8000/accounts 2>&1 | head -60 || true
+    echo "-- GET / (health) --"
+    curl -s -i --max-time 5 http://127.0.0.1:8000/ 2>&1 | head -20 || true
     echo "Checking if process still alive..."
     kill -0 $BPID 2>/dev/null && echo "Process $BPID alive" || echo "Process $BPID DEAD"
     wait $BPID 2>/dev/null
