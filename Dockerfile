@@ -35,6 +35,15 @@ COPY database/ ./database/
 
 # Copy AI package (model artifacts, feature extractors, AI router, training scripts)
 COPY ai/ ./ai/
+# Rebuild the model-version symlink at BUILD time. The repo's `ai/current` is an
+# absolute symlink (-> /app/ai/v_...) which may be dropped by `hf upload`, leaving
+# ai_engine.py unable to locate the .pkl model dir. Recreating it here guarantees
+# the image has a resolvable `current` -> latest v_* version directory. No terminal needed.
+RUN set -eux; \
+    if [ -d /app/ai ]; then \
+      LATEST=$$(ls -d /app/ai/v_* 2>/dev/null | sort -V | tail -1 || true); \
+      if [ -n "$$LATEST" ]; then ln -sfn "$$LATEST" /app/ai/current; fi; \
+    fi
 # Copy event-service for real-time WebSocket support (Socket.io alerts)
 COPY api/event-service/ /app/event-service/
 COPY api/shared/ /app/shared/

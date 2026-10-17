@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 from typing import Generator
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
 
@@ -21,7 +21,7 @@ if _IS_SQLITE and DATABASE_URL.startswith("sqlite:////"):
 
 _engine_kwargs = {"pool_pre_ping": True}
 if _IS_SQLITE:
-    _engine_kwargs["connect_args"] = {"check_same_thread": False}
+    _engine_kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
 else:
     _engine_kwargs["pool_size"] = 10
     _engine_kwargs["max_overflow"] = 20
@@ -900,3 +900,17 @@ def get_db() -> Generator[Session, None, None]:
         raise
     finally:
         database_session.close()
+
+
+# SQLite: WAL + busy_timeout make the single HF Space SQLite file safe for
+# concurrent multi-process writers (uvicorn + scanner + auto-assign + feedback/retrain).
+# WAL avoids "database disk image is malformed" corruption; busy_timeout makes
+# writers WAIT on locks instead of raising, instead of using the fragile DELETE journal.
+if _IS_SQLITE:
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragmas(dbapi_conn, connection_record):
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA journal_mode=WAL")
+        cur.execute("PRAGMA busy_timeout=30000")
+        cur.execute("PRAGMA synchronous=NORMAL")
+        cur.close()

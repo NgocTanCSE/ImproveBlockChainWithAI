@@ -193,8 +193,15 @@ app.use((err, req, res, next) => {
 
 // Initialize
 const start = async () => {
-  // Start consuming from RabbitMQ
-  await queue.startConsuming(handleMQEvent);
+  // On HF Spaces (free plan, no RabbitMQ / no terminal), skip the MQ consumer
+  // so the WebSocket server still boots instead of hanging on amqp.connect.
+  if (process.env.RABBITMQ_URL) {
+    queue.startConsuming(handleMQEvent).catch((e) =>
+      console.error('Event Service: RabbitMQ consume error:', e.message)
+    );
+  } else {
+    console.log('RABBITMQ_URL not set - skipping RabbitMQ consumer (demo/offline). WebSocket server still up.');
+  }
 
   server.listen(PORT, () => {
     console.log(`🚀 Event Service (WebSocket) running on port ${PORT}`);

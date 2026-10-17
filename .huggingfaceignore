@@ -83,3 +83,6 @@ local-only/
 **/*.sketch
 **/*.fig
 fig14_seed_and_issues.png
+
+# Exclude the model-version symlink from HF upload (recreated at BUILD via Dockerfile RUN)
+ai/current
