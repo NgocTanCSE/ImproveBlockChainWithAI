@@ -242,7 +242,7 @@ def _detect_transaction(db: Session, tx_hash: str, from_addr: str,
         try:
             alert = Alert(
                 wallet_address=to_addr,
-                alert_type="STRESS_DETECTED",
+                alert_type="THREAT_DETECTED",
                 severity="HIGH" if risk_score < 90 else "CRITICAL",
                 message=f"Stress-injected {CASE_PROFILES[case_type]['label']} pattern detected (risk={risk_score:.1f}).",
                 risk_score=risk_score,

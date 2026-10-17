@@ -95,7 +95,29 @@ class MLRiskPredictor:
             logger.info(f"Model expects {len(self.feature_names)} features, threshold={self.decision_threshold}")
 
         except Exception:
-            logger.exception("Failed to load ML model artifacts (full traceback for diagnosis)")
+            # Surface enough context that any future load failure (e.g. the
+            # historical "Failed to load ML model: 118") is diagnosable from one
+            # paste: the expected directory, sklearn/joblib versions (pickle-ABI
+            # mismatch is the usual culprit) and which .pkl files are present.
+            try:
+                import sklearn as _sk
+                import joblib as _jl
+                _versions = f"sklearn={getattr(_sk, '__version__', '?')} joblib={getattr(_jl, '__version__', '?')}"
+            except Exception:
+                _versions = "sklearn/joblib versions unavailable"
+            _files = {
+                n: os.path.exists(p)
+                for n, p in (
+                    ("model", model_path),
+                    ("scaler", scaler_path),
+                    ("features", features_path),
+                    ("threshold", threshold_path),
+                )
+            }
+            logger.exception(
+                "Failed to load ML model artifacts from %s (full traceback for diagnosis). %s files_exist=%s",
+                model_dir, _versions, _files,
+            )
             self.is_available = False
 
     def predict_risk(
