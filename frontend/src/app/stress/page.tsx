@@ -274,6 +274,26 @@ export default function StressPage() {
           <div><div className="font-medium">{status.running ? "ON" : "OFF"}</div><div className="text-xs opacity-60">running</div></div>
         </div>
 
+        {/* Wallet count + uptime + injection frequency (user requested) */}
+        <div className="flex flex-wrap gap-x-6 gap-y-2 mb-3 text-center">
+          <div>
+            <div className="font-medium">{accounts.length}</div>
+            <div className="text-xs opacity-60">Tracked wallets</div>
+          </div>
+          <div>
+            <div className="font-medium">
+              {status.running
+                ? `${String(Math.floor(status.uptime_s / 60)).padStart(2, "0")}:${String(Math.floor(status.uptime_s % 60)).padStart(2, "0")}`
+                : "—"}
+            </div>
+            <div className="text-xs opacity-60">Uptime</div>
+          </div>
+          <div>
+            <div className="font-medium">{status.running ? `${status.rate} TPS` : "—"}</div>
+            <div className="text-xs opacity-60">Injection frequency</div>
+          </div>
+        </div>
+
         <h3 className="font-medium mt-3 mb-1">Seed accounts ({accounts.length})</h3>
         <div className="overflow-x-auto">
           <table className="border-collapse w-full text-xs">

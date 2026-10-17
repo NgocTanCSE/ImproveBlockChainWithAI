@@ -7,7 +7,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -302,17 +302,36 @@ def evaluate_policy(payload: PolicyEvaluateRequest, db: Session = Depends(get_db
 @router.get("/security/case-summary")
 def get_case_summary(db: Session = Depends(get_db), org_id: str | None = Depends(get_org_id), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
     try:
-        query = db.query(Transaction.case_status, func.count(Transaction.tx_hash))
+        # Only count rows the /api/cases board treats as "cases" — i.e. the same
+        # predicate list_cases uses (flagged OR carries a risk score). This EXCLUDES
+        # nil-risk synthetic inflows (e.g. the 20 faucet_* credit rows that have
+        # normalized_risk_score=NULL), so the summary totals stay consistent with
+        # the case-queue table instead of reporting phantom "pending" cases.
+        case_predicate = or_(
+            Transaction.is_flagged.is_(True),
+            Transaction.normalized_risk_score.isnot(None),
+        )
+
+        query = (
+            db.query(Transaction.case_status, func.count(Transaction.tx_hash))
+            .filter(case_predicate)
+        )
         if org_id:
             query = query.filter(Transaction.organization_id == org_id)
         totals = dict(query.group_by(Transaction.case_status).all())
 
-        unassigned_query = db.query(func.count(Transaction.tx_hash)).filter(Transaction.assigned_to.is_(None))
+        unassigned_query = (
+            db.query(func.count(Transaction.tx_hash))
+            .filter(case_predicate, Transaction.assigned_to.is_(None))
+        )
         if org_id:
             unassigned_query = unassigned_query.filter(Transaction.organization_id == org_id)
         unassigned = unassigned_query.scalar() or 0
 
-        high_risk_query = db.query(func.count(Transaction.tx_hash)).filter(Transaction.assigned_to.is_(None), Transaction.normalized_risk_score >= 0.8)
+        high_risk_query = (
+            db.query(func.count(Transaction.tx_hash))
+            .filter(case_predicate, Transaction.assigned_to.is_(None), Transaction.normalized_risk_score >= 0.8)
+        )
         if org_id:
             high_risk_query = high_risk_query.filter(Transaction.organization_id == org_id)
         high_risk_unassigned = high_risk_query.scalar() or 0
