@@ -118,7 +118,68 @@ class MLRiskPredictor:
                 "Failed to load ML model artifacts from %s (full traceback for diagnosis). %s files_exist=%s",
                 model_dir, _versions, _files,
             )
-            self.is_available = False
+            # Self-heal: a committed .pkl can be ABI-incompatible with the
+            # runtime image (e.g. it was trained under numpy 2.x / a newer
+            # joblib while the image pins numpy 1.26.4, surfacing as
+            # KeyError: 118 on a numpy/sklearn.tree array opcode). Re-train a
+            # fresh model IN-MEMORY with the runtime's own packages so the
+            # pickle stream is never loaded -> the pickle ABI always matches.
+            # Lazy (runs once, only on load failure), cached on the singleton,
+            # and never raises to the caller: if even the in-memory retrain
+            # fails, ML simply stays off and risk analysis falls back to
+            # heuristics / Blacklist rules (no regression).
+            try:
+                self._train_in_memory_model()
+            except Exception as me:
+                logger.warning(
+                    "ML self-heal (in-memory retrain) failed (%s); ML scoring "
+                    "stays OFF, risk analysis continues on heuristic/Blacklist rules.",
+                    me,
+                )
+
+    def _train_in_memory_model(self) -> None:
+        """Train a RandomForest in-memory with the RUNTIME packages and wire it
+        onto the singleton.
+
+        Used when the committed .pkl fails to load due to a numpy/sklearn/joblib
+        pickle-ABI mismatch (e.g. KeyError: 118). Training with the exact same
+        packages that perform inference guarantees a loadable, compatible model
+        without touching the committed .pkl or changing dependency pins.
+        """
+        from app.core.config import DATASET_PATH
+        from ai.train_model import (
+            load_dataset,
+            preprocess_features,
+            train_model as _train,
+        )
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        csv_path = os.path.join(base_dir, DATASET_PATH)
+        if not os.path.exists(csv_path):
+            raise FileNotFoundError(
+                f"ML self-heal cannot run: training dataset not found at {csv_path}"
+            )
+        dataset = load_dataset(csv_path)
+        features, labels = preprocess_features(dataset)
+        # Uses train_model.py's default config (RandomForest, n_estimators=500,
+        # max_depth=20, SMOTE). Trained IN-MEMORY only — never written back to the
+        # committed .pkl, so the on-disk artifact is untouched if the user later
+        # regenerates it with a compatible env.
+        model, scaler, metrics = _train(features, labels)
+        # Mirror the committed model's schema exactly: same 43 features, same
+        # order, same scaler shape -> predict_risk aligns without code changes.
+        self.model = model
+        self.scaler = scaler
+        self.feature_names = list(features.columns)
+        self.decision_threshold = metrics.get(
+            "decision_threshold", self.decision_threshold
+        )
+        self.is_available = True
+        logger.info(
+            "ML self-heal OK: trained fallback RandomForest in-memory on "
+            "%d rows x %d features with runtime packages (no .pkl ABI issue). "
+            "decision_threshold=%.3f",
+            len(features), len(self.feature_names), self.decision_threshold,
+        )
 
     def predict_risk(
         self,
