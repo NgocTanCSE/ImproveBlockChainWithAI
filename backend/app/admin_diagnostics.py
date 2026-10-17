@@ -148,29 +148,40 @@ def log_diagnostic(
 
 
 def get_seed_data_counts(database_session) -> Dict[str, int]:
-    """Get counts of all seeded data types."""
+    """Get counts of all seeded data types.
+
+    Wraps each query so a transient SQLite corruption during a /accounts-style
+    unclean shutdown doesn't crash the admin diagnostics endpoint.
+    """
     from app.models.models import (
         User, Wallet, Transaction, Alert, BlockedTransfer, TransactionCase,
         PolicyRule, NotificationEvent, FeatureStoreConfig, ModelRegistry,
         NodeEndpoint, PipelineMetric, AuditLog
     )
 
-    counts = {
-        "users": database_session.query(User).count(),
-        "wallets": database_session.query(Wallet).count(),
-        "transactions": database_session.query(Transaction).count(),
-        "alerts": database_session.query(Alert).count(),
-        "blocked_transfers": database_session.query(BlockedTransfer).count(),
-        "transaction_cases": database_session.query(TransactionCase).count(),
-        "policy_rules": database_session.query(PolicyRule).count(),
-        "notification_events": database_session.query(NotificationEvent).count(),
-        "feature_store_configs": database_session.query(FeatureStoreConfig).count(),
-        "model_registry": database_session.query(ModelRegistry).count(),
-        "node_endpoints": database_session.query(NodeEndpoint).count(),
-        "pipeline_metrics": database_session.query(PipelineMetric).count(),
-        "audit_logs": database_session.query(AuditLog).count(),
-        "diagnostic_events": database_session.query(DiagnosticEvent).count(),
-    }
+    models_to_count = [
+        ("users", User),
+        ("wallets", Wallet),
+        ("transactions", Transaction),
+        ("alerts", Alert),
+        ("blocked_transfers", BlockedTransfer),
+        ("transaction_cases", TransactionCase),
+        ("policy_rules", PolicyRule),
+        ("notification_events", NotificationEvent),
+        ("feature_store_configs", FeatureStoreConfig),
+        ("model_registry", ModelRegistry),
+        ("node_endpoints", NodeEndpoint),
+        ("pipeline_metrics", PipelineMetric),
+        ("audit_logs", AuditLog),
+        ("diagnostic_events", DiagnosticEvent),
+    ]
+
+    counts: Dict[str, int] = {}
+    for label, model in models_to_count:
+        try:
+            counts[label] = database_session.query(model).count()
+        except Exception:
+            counts[label] = 0
     return counts
 
 

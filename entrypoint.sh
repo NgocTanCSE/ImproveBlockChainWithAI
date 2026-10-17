@@ -48,48 +48,11 @@ echo "DATABASE_URL=$DATABASE_URL"
 # sqlite3, which cannot create a missing parent directory, so mkdir first.
 mkdir -p /data
 DB_FILE="/data/blockchain_local.db"
-if [ -f "$DB_FILE" ]; then
-    INTEGRITY=$(python -c "
-import sqlite3
-try:
-    conn = sqlite3.connect('$DB_FILE')
-    result = conn.execute('PRAGMA integrity_check').fetchone()
-    conn.close()
-    print(result[0])
-except Exception as e:
-    print(f'ERROR: {e}')
-" 2>&1)
-    echo "DB integrity: $INTEGRITY"
-    
-    if [ "$INTEGRITY" != "ok" ]; then
-        echo "Database corrupted! Attempting repair..."
-        python -c "
-import sqlite3, shutil, os
-db_path = '$DB_FILE'
-backup_path = db_path + '.backup'
-try:
-    conn = sqlite3.connect(db_path)
-    conn.backup(sqlite3.connect(backup_path))
-    conn.close()
-    os.remove(db_path)
-    conn2 = sqlite3.connect(backup_path)
-    conn2.execute('VACUUM')
-    shutil.copy2(backup_path, db_path)
-    conn2.close()
-    os.remove(backup_path)
-    print('Repair completed')
-except Exception as e:
-    print(f'Repair failed: {e}')
-    print('Resetting database...')
-    os.remove(db_path)
-" 2>&1
-    fi
-fi
 
-# Handle RESET_DB
+# Handle RESET_DB — remove the database (and all sidecars) before any other logic.
 if [ "$RESET_DB" = "1" ]; then
     echo "RESET_DB=1 detected. Removing database..."
-    rm -f /data/blockchain_local.db /data/blockchain_local.db-wal /data/blockchain_local.db-shm
+    rm -f "$DB_FILE" "$DB_FILE-wal" "$DB_FILE-shm" "$DB_FILE-journal" "$DB_FILE.synchronous" 2>/dev/null || true
 fi
 
 # Pin SQLite to the rollback (DELETE) journal BEFORE any worker opens the DB.
@@ -98,18 +61,96 @@ fi
 # "unable to open database file" -> 500 + stuck startup. Removing stale sidecars
 # and forcing DELETE resets the header so uvicorn/scanner can open the file.
 # (The per-connection connect handler in database.py also pins DELETE.)
-rm -f "$DB_FILE-wal" "$DB_FILE-shm" 2>/dev/null || true
+#
+# IMPORTANT: remove sidecars BEFORE the integrity_check below, otherwise stale
+# -wal/-shm pages can make integrity_check report a false "ok" on a DB that is
+# actually inconsistent (the real corruption then surfaces at first query).
+rm -f "$DB_FILE-wal" "$DB_FILE-shm" "$DB_FILE-journal" "$DB_FILE-sync" "$DB_FILE-ckpt" 2>/dev/null || true
 if [ -f "$DB_FILE" ]; then
     python -c "
 import sqlite3
 try:
     c = sqlite3.connect('$DB_FILE')
     c.execute('PRAGMA journal_mode=DELETE')
+    c.execute('PRAGMA synchronous=NORMAL')
     c.close()
     print('SQLite journal_mode pinned to DELETE (rollback)')
 except Exception as e:
     print(f'journal_mode reset skipped: {e}')
 " 2>&1
+fi
+
+# ── Integrity check + repair ──────────────────────────────────────────
+# If the /data volume persisted a corrupt DB from a previous container kill
+# (scale-to-zero / OOM mid-write), the file will be "database disk image is
+# malformed". We detect it here and recover BEFORE seed_10k_universe.py runs.
+if [ -f "$DB_FILE" ]; then
+    INTEGRITY=$(python -c "
+import sqlite3
+try:
+    conn = sqlite3.connect('$DB_FILE')
+    result = conn.execute('PRAGMA integrity_check').fetchone()
+    conn.close()
+    print(result[0] if result else 'ERROR')
+except Exception as e:
+    print(f'ERROR: {e}')
+" 2>&1)
+    echo "DB integrity: $INTEGRITY"
+
+    if [ "$INTEGRITY" != "ok" ]; then
+        echo "Database corrupted! Attempting repair..."
+        python -c "
+import sqlite3, os
+db_path = '$DB_FILE'
+backup_path = db_path + '.recover_backup'
+conn = None
+try:
+    conn = sqlite3.connect(db_path)
+    # Try to dump + rebuild from a fresh connection on the same file.
+    # 'conn.backup' onto a new file can sometimes salvage pages even when
+    # integrity_check fails.
+    try:
+        dest = sqlite3.connect(backup_path)
+        conn.backup(dest)
+        dest.close()
+        conn.close()
+        conn = None
+        os.remove(db_path)
+        # Re-open the backup and VACUUM into the original path to rebuild.
+        conn2 = sqlite3.connect(backup_path)
+        conn2.execute('VACUUM')
+        conn2.close()
+        os.replace(backup_path, db_path)
+        print('Repair completed via backup+VACUUM')
+    except Exception:
+        # Fallback: just delete the corrupt file — ensure_schema()/seed will
+        # recreate a fresh database with the full ORM schema.
+        if conn is not None:
+            conn.close()
+        try:
+            os.remove(backup_path)
+        except Exception:
+            pass
+        os.remove(db_path)
+        print('Corrupt DB file removed; schema will be recreated by seed + ensure_schema')
+except Exception as e:
+    print(f'Repair failed: {e}')
+    print('Resetting database (removing corrupt file)...')
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+    try:
+        os.remove(backup_path)
+    except Exception:
+        pass
+    try:
+        os.remove(db_path)
+    except Exception as rm_err:
+        print(f'Could not remove {db_path}: {rm_err}')
+" 2>&1
+    fi
 fi
 
 # STEP 2: Database seed — 10K wallet universe ONLY.

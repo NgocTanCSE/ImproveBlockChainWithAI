@@ -17,6 +17,7 @@ Design constraints honoured:
 
 from __future__ import annotations
 
+import logging
 import math
 import random
 import re
@@ -35,6 +36,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.auth import optional_auth
 from app.models.models import Wallet, Transaction, Alert
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Stress Test / Evaluation"])
 
@@ -135,38 +138,52 @@ CASE_RISK_FALLBACK: Dict[str, int] = {
 
 
 def _ensure_seed_accounts(db: Session) -> None:
-    """Idempotently create the 20 seed wallets + their initial faucet balance."""
-    for addr in SEED_ACCOUNTS:
-        wallet = db.query(Wallet).filter(Wallet.address == addr).first()
-        if not wallet:
-            wallet = Wallet(address=addr, label="Seed Trader",
-                            entity_type="Demo", account_status="active", risk_score=0.0)
-            db.add(wallet)
-            db.commit()
-            db.refresh(wallet)
-    # Credit each seed account with FAUCET_ETH from the faucet address (one
-    # inbound transaction per account) so they have a positive balance to send.
-    for addr in SEED_ACCOUNTS:
-        exists = (
-            db.query(Transaction)
-            .filter(Transaction.from_address == FAUCET_ADDRESS,
-                    Transaction.to_address == addr)
-            .first()
-        )
-        if not exists:
-            db.add(Transaction(
-                tx_hash="faucet_" + uuid.uuid4().hex,
-                from_address=FAUCET_ADDRESS,
-                to_address=addr,
-                value=_wei_from_eth(FAUCET_ETH),
-                block_number=0,
-                timestamp=datetime.now(timezone.utc),
-                gas_price=0,
-                gas_used=21000,
-                input_data="0x",
-                status=1,
-            ))
-            db.commit()
+    """Idempotently create the 20 seed wallets + their initial faucet balance.
+
+    On HF Spaces the SQLite DB can be transiently corrupt ("database disk image
+    is malformed") after an unclean container kill. If seeding fails we must NOT
+    crash the calling request — log the error and let the caller decide whether
+    to trigger recovery. The get_db() dependency also auto-recovers so the next
+    request succeeds.
+    """
+    try:
+        for addr in SEED_ACCOUNTS:
+            wallet = db.query(Wallet).filter(Wallet.address == addr).first()
+            if not wallet:
+                wallet = Wallet(address=addr, label="Seed Trader",
+                                entity_type="Demo", account_status="active", risk_score=0.0)
+                db.add(wallet)
+                db.commit()
+                db.refresh(wallet)
+        # Credit each seed account with FAUCET_ETH from the faucet address (one
+        # inbound transaction per account) so they have a positive balance to send.
+        for addr in SEED_ACCOUNTS:
+            exists = (
+                db.query(Transaction)
+                .filter(Transaction.from_address == FAUCET_ADDRESS,
+                        Transaction.to_address == addr)
+                .first()
+            )
+            if not exists:
+                db.add(Transaction(
+                    tx_hash="faucet_" + uuid.uuid4().hex,
+                    from_address=FAUCET_ADDRESS,
+                    to_address=addr,
+                    value=_wei_from_eth(FAUCET_ETH),
+                    block_number=0,
+                    timestamp=datetime.now(timezone.utc),
+                    gas_price=0,
+                    gas_used=21000,
+                    input_data="0x",
+                    status=1,
+                ))
+                db.commit()
+    except Exception as seed_error:
+        logger.warning("Seed account check failed (DB may be corrupt or busy): %s", seed_error)
+        try:
+            db.rollback()
+        except Exception:
+            pass
 
 
 def _weighted_case(rng: random.Random) -> str:
@@ -474,7 +491,35 @@ def get_accounts(
     database_session: Session = Depends(get_db),
     current_user: Optional[Any] = Depends(optional_auth),
 ) -> List[AccountOut]:
-    """Return the seed account roster (no auth). Ensures 20 balances exist."""
+    """Return the seed account roster (no auth). Ensures 20 balances exist.
+
+    On HF Spaces the SQLite DB can be transiently corrupt after an unclean
+    container kill ("database disk image is malformed"). If the first attempt
+    fails with a DB error, we trigger recovery (delete + recreate schema) and
+    retry once with a fresh session so the endpoint self-heals instead of 500.
+    """
+    try:
+        return _do_get_accounts(database_session, limit)
+    except Exception as account_error:
+        logger.warning("GET /accounts failed on first attempt: %s", account_error)
+        # Attempt recovery and retry once with a fresh session.
+        try:
+            from app.core.database import _recover_sqlite_db, SessionLocal
+            _recover_sqlite_db()
+            database_session.close()
+            fresh_session = SessionLocal()
+            try:
+                return _do_get_accounts(fresh_session, limit)
+            finally:
+                fresh_session.close()
+        except Exception as retry_error:
+            logger.error("GET /accounts failed after recovery retry: %s", retry_error)
+            raise
+
+
+def _do_get_accounts(database_session: Session, limit: int = 20) -> List[AccountOut]:
+    """Core implementation of GET /accounts. Raises on DB errors so the caller can
+    trigger recovery + retry."""
     _ensure_seed_accounts(database_session)
     accounts: List[AccountOut] = []
     for addr in SEED_ACCOUNTS[:limit]:
@@ -526,30 +571,38 @@ def get_risky_accounts(
     current_user: Optional[Any] = Depends(optional_auth),
 ) -> List[AccountOut]:
     """Return monitored high-risk wallets directly from SQLite database."""
-    wallets = (
-        database_session.query(Wallet)
-        .filter(Wallet.risk_score >= min_risk)
-        .order_by(Wallet.risk_score.desc())
-        .limit(limit)
-        .all()
-    )
-    results: List[AccountOut] = []
-    for w in wallets:
-        tx_count = int(
-            database_session.query(func.coalesce(func.count(Transaction.id), 0))
-            .filter((Transaction.from_address == w.address) | (Transaction.to_address == w.address))
-            .scalar() or 0
+    try:
+        wallets = (
+            database_session.query(Wallet)
+            .filter(Wallet.risk_score >= min_risk)
+            .order_by(Wallet.risk_score.desc())
+            .limit(limit)
+            .all()
         )
-        results.append(AccountOut(
-            address=w.address,
-            label=w.label or f"Suspicious {w.entity_type}",
-            entity_type=w.entity_type or "High-Risk",
-            account_status=w.account_status or "active",
-            risk_score=round(float(w.risk_score or 0.0), 1),
-            balance_eth=0.0,
-            total_transactions=tx_count,
-        ))
-    return results
+        results: List[AccountOut] = []
+        for w in wallets:
+            tx_count = int(
+                database_session.query(func.coalesce(func.count(Transaction.id), 0))
+                .filter((Transaction.from_address == w.address) | (Transaction.to_address == w.address))
+                .scalar() or 0
+            )
+            results.append(AccountOut(
+                address=w.address,
+                label=w.label or f"Suspicious {w.entity_type}",
+                entity_type=w.entity_type or "High-Risk",
+                account_status=w.account_status or "active",
+                risk_score=round(float(w.risk_score or 0.0), 1),
+                balance_eth=0.0,
+                total_transactions=tx_count,
+            ))
+        return results
+    except Exception as risky_error:
+        logger.warning("GET /accounts/risky failed (DB may be corrupt): %s", risky_error)
+        try:
+            database_session.rollback()
+        except Exception:
+            pass
+        return []
 
 
 

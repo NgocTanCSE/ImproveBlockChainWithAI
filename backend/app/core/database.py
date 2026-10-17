@@ -1,8 +1,11 @@
 """Database connection and session management."""
 
 import logging
+import shutil
+import threading
+import time
 from pathlib import Path
-from typing import Generator
+from typing import Generator, Optional
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine.url import make_url
@@ -40,6 +43,119 @@ SessionLocal = sessionmaker(
 
 Base = declarative_base()
 
+# Serializes SQLite recovery so concurrent workers don't race on file deletion.
+_sqlite_recovery_lock = threading.Lock()
+
+
+def _get_sqlite_db_path() -> Optional[str]:
+    """Extract the on-disk SQLite database file path from DATABASE_URL.
+
+    Returns None for non-SQLite backends, in-memory databases, or unparseable URLs.
+    """
+    if not _IS_SQLITE:
+        return None
+    try:
+        db_url = make_url(DATABASE_URL)
+        db_path = db_url.database
+        if db_path and db_path != ":memory:" and not db_path.startswith("file:"):
+            return db_path
+    except Exception:
+        pass
+    return None
+
+
+def _is_sqlite_db_corrupt() -> bool:
+    """Return True if the SQLite database file exists and fails PRAGMA integrity_check."""
+    db_path = _get_sqlite_db_path()
+    if not db_path or not Path(db_path).exists():
+        return False
+    try:
+        import sqlite3
+        conn = sqlite3.connect(db_path)
+        try:
+            result = conn.execute("PRAGMA integrity_check").fetchone()
+            return result is None or str(result[0]).lower() != "ok"
+        finally:
+            conn.close()
+    except Exception:
+        # If we cannot even open the file, treat it as corrupt.
+        return True
+
+
+def _recover_sqlite_db() -> bool:
+    """Detect and recover from a corrupt SQLite database (HF Spaces overlay FS).
+
+    HF Spaces persists SQLite at /data/blockchain_local.db and runs multiple
+    writers (uvicorn + scanner + auto-assign + feedback-retrain). When the
+    container is killed mid-write (scale-to-zero, OOM kill), the database can
+    be left as "database disk image is malformed".
+
+    This function:
+      1. Checks PRAGMA integrity_check on the existing file.
+      2. If corrupt, disposes all engine connections, backs up the corrupt
+         file, removes stale sidecar files (-wal/-shm/-journal), and deletes
+         the corrupt database.
+      3. Recreates the schema via Base.metadata.create_all so the next session
+         finds all tables.
+
+    Returns True when recovery was performed.
+    """
+    if not _IS_SQLITE:
+        return False
+
+    db_path = _get_sqlite_db_path()
+    if not db_path:
+        return False
+
+    with _sqlite_recovery_lock:
+        # Re-check inside the lock to avoid racing with a concurrent recovery.
+        if not Path(db_path).exists() or not _is_sqlite_db_corrupt():
+            return False
+
+        # Close every pooled connection before touching the file.
+        try:
+            engine.dispose()
+        except Exception:
+            pass
+
+        # Remove SQLite sidecar files that a prior broken WAL-mode run may have
+        # left behind on the overlay FS.
+        for suffix in ("-wal", "-shm", "-journal", "-sync", "-ckpt"):
+            sidecar = db_path + suffix
+            try:
+                Path(sidecar).unlink(missing_ok=True)
+            except Exception:
+                pass
+
+        # Back up the corrupt file for forensic analysis, then remove it.
+        backup_path = f"{db_path}.corrupt.{int(time.time())}"
+        try:
+            shutil.move(db_path, backup_path)
+            logger.warning(
+                "SQLite database was corrupt; backed up to %s — schema will be "
+                "recreated from the ORM models.", backup_path,
+            )
+        except Exception as move_error:
+            logger.error(
+                "Could not back up corrupt SQLite DB (%s); trying direct removal.",
+                move_error,
+            )
+            try:
+                Path(db_path).unlink(missing_ok=True)
+            except Exception as rm_error:
+                logger.error("Could not remove corrupt SQLite DB file: %s", rm_error)
+                return False
+
+        # Recreate tables so subsequent sessions find a valid schema.
+        try:
+            from app.models import models  # noqa: F401
+            Base.metadata.create_all(bind=engine)
+            logger.info("SQLite schema recreated after corruption recovery.")
+        except Exception as create_error:
+            logger.error("Could not recreate SQLite schema after recovery: %s", create_error)
+
+        return True
+
 
 def ensure_schema() -> None:
     """Best-effort schema migrations for dev environments.
@@ -64,6 +180,27 @@ def ensure_schema() -> None:
     """
     # Import models locally to ensure they are registered with Base before create_all
     from app.models import models # noqa: F401
+
+    # ── SQLite corruption recovery (HF Spaces overlay FS) ──────────────
+    # HF Spaces persists SQLite at /data/blockchain_local.db and runs multiple
+    # writers (uvicorn + scanner + auto-assign + feedback-retrain). When the
+    # container is killed mid-write (scale-to-zero, OOM), the database can be
+    # left as "database disk image is malformed". Recover BEFORE create_all so
+    # the app always starts from a clean schema instead of 500-ing on every
+    # query against a corrupt file.
+    if _IS_SQLITE:
+        if _recover_sqlite_db():
+            logger.info("SQLite database recovered; schema recreated from scratch.")
+        else:
+            # Even when not corrupt, clear stale WAL/SHM sidecars that a prior
+            # broken WAL-mode run may have left behind on the overlay FS.
+            _db_path = _get_sqlite_db_path()
+            if _db_path:
+                for suffix in ("-wal", "-shm", "-journal"):
+                    try:
+                        Path(_db_path + suffix).unlink(missing_ok=True)
+                    except Exception:
+                        pass
 
     # Create tables if they don't exist (works for both SQLite and Postgres)
     try:
@@ -896,7 +1033,20 @@ def get_db() -> Generator[Session, None, None]:
         yield database_session
     except Exception as db_error:
         logger.error(f"Database session error: {db_error}")
-        database_session.rollback()
+        # Rollback may itself fail on a corrupt DB — guard it.
+        try:
+            database_session.rollback()
+        except Exception:
+            pass
+        # If the SQLite DB became corrupt mid-request (HF Spaces overlay FS can
+        # corrupt the persisted /data volume on unclean shutdown), recover it so
+        # the NEXT request succeeds instead of 500-ing forever.
+        if _IS_SQLITE and "malformed" in str(db_error).lower():
+            logger.warning("SQLite corruption detected during request; recovering for subsequent requests.")
+            try:
+                _recover_sqlite_db()
+            except Exception as recovery_error:
+                logger.error(f"SQLite recovery failed: {recovery_error}")
         raise
     finally:
         database_session.close()
