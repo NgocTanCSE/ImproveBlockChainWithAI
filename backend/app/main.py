@@ -493,7 +493,7 @@ app = FastAPI(
 # Startup validation - check critical configuration
 _api_key_warnings = []
 if not CLOUDFLARE_API_TOKEN or CLOUDFLARE_API_TOKEN in ("your_cloudflare_api_token_here", ""):
-    _api_key_warnings.append(f"CLOUDFLARE_API_TOKEN/CF_ACCOUNT_ID not configured — Cloudflare Workers AI analyst disabled, using local fallback")
+    _api_key_warnings.append(f"CLOUDFLARE_API_TOKEN/CF_ACCOUNT_ID not configured — Cloudflare disabled; HF Inference (HF_TOKEN+HF_INFERENCE_URL) used if set, otherwise local fallback")
 for _warn in _api_key_warnings:
     logger.warning(f"CONFIG: {_warn}")
 if _api_key_warnings:

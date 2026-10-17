@@ -86,5 +86,9 @@ CLOUDFLARE_REQUEST_TIMEOUT_SECONDS: int = int(os.getenv("CLOUDFLARE_REQUEST_TIME
 
 REDIS_URL: str = os.getenv("REDIS_URL", "redis://redis:6379/0" if os.getenv("SPACE_ID") else "")
 
-# Legacy HF settings (kept for backward compatibility with older diagnostics payloads/docs).
+# Hugging Face Inference provider (alternative LLM backend to Cloudflare).
+# Set HF_TOKEN (inference/write token, also used by `hf upload` in deploy-hf.sh)
+# + HF_INFERENCE_URL, e.g.
+#   HF_INFERENCE_URL=https://api-inference.huggingface.co/models/<org>/<model>
 HF_API_TOKEN: str = os.getenv("HF_TOKEN", "")
+HF_INFERENCE_URL: str = os.getenv("HF_INFERENCE_URL", "")

@@ -10,6 +10,8 @@ from app.core.config import (
     CLOUDFLARE_MODEL,
     CLOUDFLARE_AI_BASE_URL,
     CLOUDFLARE_REQUEST_TIMEOUT_SECONDS,
+    HF_API_TOKEN,
+    HF_INFERENCE_URL,
 )
 from ai.assistant_knowledge_base import KnowledgeSnippet, render_snippets_for_prompt
 
@@ -28,10 +30,15 @@ class HFSecurityAnalyst:
         self.api_url = f"{CLOUDFLARE_AI_BASE_URL}/accounts/{self.account_id}/ai/run/{self.model}"
         self.enabled = bool(self.api_key) and bool(self.account_id)
 
+        # Optional Hugging Face Inference provider (preferred when configured).
+        # HF_TOKEN + HF_INFERENCE_URL let the AI run on HF Inference directly,
+        # which is what the Space "HF_TOKEN" secret is for.
+        self.hf_token = HF_API_TOKEN
+        self.hf_url = HF_INFERENCE_URL
+        self.hf_enabled = bool(self.hf_token) and bool(self.hf_url)
+
         # Debug logging
-        key_status = "CONFIGURED" if self.api_key else "NOT SET"
-        acct_status = "CONFIGURED" if self.account_id else "NOT SET"
-        logger.info(f"HFSecurityAnalyst initialized: model={self.model}, api_key={key_status}, account_id={acct_status}, enabled={self.enabled} [Cloudflare Workers AI]")
+        logger.info(f"HFSecurityAnalyst initialized: cloudflare={self.enabled}, huggingface={self.hf_enabled}, model={self.model}")
 
         # Load Persona from file
         from pathlib import Path
@@ -46,8 +53,10 @@ class HFSecurityAnalyst:
         # Refine persona to be more analytical
         self.persona += "\n\nBổ sung phong cách: Bạn là một chuyên gia phân tích dữ liệu sắc sảo, luôn dựa trên con số thực tế để đưa ra nhận định. Bạn không bao giờ trả lời hời hợt hoặc dùng các câu mẫu sáo rỗng."
 
-        if not self.enabled:
-            logger.info("CLOUDFLARE_API_TOKEN/CF_ACCOUNT_ID not set - Cloudflare Workers AI disabled; local fallback answers only.")
+        if not (self.enabled or self.hf_enabled):
+            logger.info("No LLM provider configured — set CLOUDFLARE_API_TOKEN+CF_ACCOUNT_ID or HF_TOKEN+HF_INFERENCE_URL; local fallback answers only.")
+        elif self.hf_enabled:
+            logger.info("Hugging Face Inference enabled (HF_TOKEN + HF_INFERENCE_URL set).")
 
     def analyze_threat(
         self,
@@ -60,8 +69,8 @@ class HFSecurityAnalyst:
         """
         Tạo phân tích ngôn ngữ tự nhiên về các mối đe dọa bằng LLM.
         """
-        if not self.enabled:
-            return "AI Analyst hiện không khả dụng. Vui lòng cấu hình API Key."
+        if not (self.enabled or self.hf_enabled):
+            return "AI Analyst hiện không khả dụng. Vui lòng cấu hình HF_TOKEN+HF_INFERENCE_URL hoặc CLOUDFLARE_API_TOKEN+CF_ACCOUNT_ID."
 
         # Xây dựng prompt tối ưu
         prompt = self._construct_optimized_prompt(wallet_address, risk_score, risk_level, detections, transaction_summary)
@@ -147,15 +156,48 @@ PHÂN TÍCH:
         return self._generate_with_fallback(prompt, 420, 0.65, fallback, "open_domain")
 
     def _generate_text(self, prompt: str, max_new_tokens: int, temperature: float) -> str:
-        """Call Cloudflare Workers AI (chat, non-streaming).
+        """Generate text via LLM.
 
-        Endpoint: POST {CLOUDFLARE_AI_BASE_URL}/accounts/{account_id}/ai/run/{model}
-        Auth:    Bearer {CLOUDFLARE_API_TOKEN}
-        If credentials are missing (analyst.enabled=False) this raises RuntimeError so
-        callers fall back to deterministic LOCAL answers — Q&A never crashes the API.
+        Provider precedence (bridge HF ↔ Cloudflare):
+          1. Hugging Face Inference — when HF_TOKEN + HF_INFERENCE_URL are set;
+          2. Cloudflare Workers AI — when CLOUDFLARE_API_TOKEN + CF_ACCOUNT_ID are set.
+        If neither is configured this raises RuntimeError so callers
+        (`_generate_with_fallback`) fall back to deterministic LOCAL answers —
+        Q&A never crashes the API.
         """
+        if self.hf_enabled:
+            try:
+                resp = requests.post(
+                    self.hf_url,
+                    headers={"Authorization": f"Bearer {self.hf_token}", "Content-Type": "application/json"},
+                    json={
+                        "inputs": prompt,
+                        "parameters": {"max_new_tokens": max_new_tokens, "temperature": temperature, "top_p": 0.9, "return_full_text": False},
+                    },
+                    timeout=CLOUDFLARE_REQUEST_TIMEOUT_SECONDS,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if isinstance(data, list) and data and isinstance(data[0], dict):
+                        text = data[0].get("generated_text", "")
+                    elif isinstance(data, dict):
+                        text = data.get("generated_text") or ""
+                    else:
+                        text = ""
+                    text = (text or "").strip()
+                    if text:
+                        logger.info(f"✓ Hugging Face Inference success ({self.hf_url})")
+                        return text
+                    logger.warning("Hugging Face Inference returned empty; falling back to Cloudflare.")
+                elif resp.status_code == 429:
+                    logger.warning("Hugging Face Inference rate/quota exceeded (429); falling back to Cloudflare.")
+                else:
+                    logger.warning(f"HF Inference HTTP {resp.status_code}: {resp.text[:160]}; falling back to Cloudflare.")
+            except Exception as e:
+                logger.error(f"Hugging Face Inference call failed: {str(e)[:160]}; falling back to Cloudflare.")
+            # HF configured but no valid response -> fall through to Cloudflare below
         if not self.enabled:
-            raise RuntimeError("Cloudflare Workers AI not configured (set CLOUDFLARE_API_TOKEN + CF_ACCOUNT_ID)")
+            raise RuntimeError("No AI provider configured (set CLOUDFLARE_API_TOKEN+CF_ACCOUNT_ID or HF_TOKEN+HF_INFERENCE_URL)")
 
         payload = {
             "messages": [
