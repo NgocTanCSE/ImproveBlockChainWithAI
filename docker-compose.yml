@@ -9,9 +9,9 @@
 # Run:
 #   docker compose up --build
 # then open:
-#   http://localhost:3000      (frontend)
+#   http://localhost:3000      (frontend = gateway: HTTP + WS)
 #   http://localhost:8000      (backend API docs: /docs)
-#   http://localhost:3007      (event-service WebSocket)
+#   WS real-time alerts ride the same port via /socket.io (gateway -> 3007)
 #
 # No external deployment is required. Everything runs locally.
 # =============================================================================
@@ -35,9 +35,8 @@ services:
       - node
       - postgres
     ports:
-      - "3000:3000"   # Next.js standalone frontend
-      - "8000:8000"   # FastAPI backend (uvicorn)
-      - "3007:3007"   # event-service (Socket.io) — optional; WS feed
+      - "3000:3000"   # Gateway (HTTP + WS) -> Next.js(3001) + event-service(3007)
+      - "8000:8000"   # FastAPI backend (uvicorn) — direct for API tests
     env_file:
       - path: .env
         required: false
@@ -48,7 +47,9 @@ services:
       - DATABASE_URL=${DATABASE_URL:-sqlite:////data/blockchain_local.db}
       - BLOCKCHAIN_RPC_URL=${BLOCKCHAIN_RPC_URL:-http://blockchain-node:8545}
       - NEXT_PUBLIC_API_URL=
-      - NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3007
+      # NEXT_PUBLIC_SOCKET_URL intentionally OMITTED: the frontend resolves the
+      # socket origin at runtime (window.location.origin) so it works behind the
+      # single-port gateway (HF Spaces exposes only $PORT).
       - BACKEND_URL=http://127.0.0.1:8000
       - ENABLE_DEMO_THREATS=${ENABLE_DEMO_THREATS:-1}
       - AUTH_DISABLED=${AUTH_DISABLED:-true}

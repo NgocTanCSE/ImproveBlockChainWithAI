@@ -109,7 +109,14 @@ export default function LiveDashboard() {
 
   // WebSocket for real-time threat alerts
   useEffect(() => {
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3007";
+    // Socket URL resolves at the origin the browser actually reached.
+    // On HuggingFace Spaces (single public port via the gateway) the browser
+    // connects to its own origin so WebSocket traffic rides the *same* port
+    // ($PORT) as the Next.js frontend. NEXT_PUBLIC_SOCKET_URL is baked as an
+    // empty string (falsy) at build so the origin fallback below is always used.
+    const socketUrl =
+      process.env.NEXT_PUBLIC_SOCKET_URL ||
+      (typeof window !== "undefined" ? window.location.origin : "http://localhost:3007");
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     const socket = io(socketUrl, {
       auth: { token: token || undefined },

@@ -143,35 +143,68 @@ if [ "$READY" -eq 0 ]; then
 fi
 
 echo "=============================="
-echo "STEP 6: Start frontend"
+echo "STEP 6: Start frontend (Next.js, internal port 3001)"
 echo "=============================="
 cd /app/frontend
 ls server.js 2>&1 || echo "server.js NOT FOUND"
 ls node_modules 2>&1 | head -3 || echo "node_modules NOT FOUND"
 
-# Frontend connects to the in-container backend (8000) and event-service (3007).
-SOCKET_URL="${NEXT_PUBLIC_SOCKET_URL:-http://127.0.0.1:3007}"
-# Next.js standalone server must listen on $PORT so HuggingFace Spaces (which
-# proxies the port in $PORT, default 7860) can reach the frontend. Locally this
-# defaults to 3000.
-HOSTNAME=0.0.0.0 PORT="${PORT:-3000}" BACKEND_URL=http://127.0.0.1:8000 \
-    NEXT_PUBLIC_SOCKET_URL="$SOCKET_URL" \
+# Next.js standalone serves HTTP on a FIXED internal port (3001). The public
+# gateway (STEP 6.7) listens on $PORT and proxies HTTP here + WS to the
+# event-service, because HuggingFace Spaces exposes only a single port.
+# /api/* is rewritten to the backend (8000) by next.config.mjs.
+# Nhung chú ý: trên HF browser chỉ thấy cổng $PORT (gateway), còn Next chạy
+# nội bộ 3001 nên FE socket URL phải dùng origin của gateway -> done in code.
+HOSTNAME=0.0.0.0 PORT=3001 BACKEND_URL=http://127.0.0.1:8000 \
     NODE_ENV=production node server.js 2>&1 &
 FPID=$!
-echo "Frontend PID=$FPID (socket: $SOCKET_URL)"
+echo "Frontend (Next.js) PID=$FPID (internal :3001)"
 
 echo "=============================="
-echo "STEP 6.5: Start event-service (WebSocket)"
+echo "STEP 6.5: Start event-service (WebSocket, internal 3007)"
 echo "=============================="
 cd /app/event-service
 if [ -d "node_modules" ]; then
-    PORT=3007 JWT_SECRET_KEY="${JWT_SECRET_KEY:-default-demo-key}" \
+    # NODE_PATH lets sibling /app-level modules (api/shared/*.js) require the
+    # event-service deps (uuid, prom-client, ...) installed only under
+    # /app/event-service/node_modules (also covered by the /app/node_modules
+    # symlink created at Docker build time — fixes the previous
+    # "Cannot find module 'uuid'" / 'helmet' crashes at runtime).
+    PORT=3007 NODE_PATH=/app/event-service/node_modules \
+        JWT_SECRET_KEY="${JWT_SECRET_KEY:-default-demo-key}" \
         DEMO_MODE=1 node src/index.js 2>&1 &
     EPID=$!
-    echo "Event-Service PID=$EPID (port 3007)"
+    echo "Event-Service PID=$EPID (internal :3007)"
 else
     echo "event-service/node_modules not found — WebSocket alerts disabled"
     EPID=""
+fi
+
+echo "=============================="
+echo "STEP 6.7: Start single-port gateway (HTTP + WS) on \$PORT"
+echo "=============================="
+# The gateway is the ONLY public port this container exposes (HF $PORT, default
+# 7860; locally 3000). It forwards:
+#   HTTP  /*       -> Next.js        (127.0.0.1:3001)
+#   WS    /socket.io/* -> event-service (127.0.0.1:3007)
+# so the browser reaches both the dashboard and real-time alerts on ONE port.
+if [ -f /app/gateway/server.js ]; then
+    # Wait briefly for Next.js (3001) to be ready so the gateway never returns 502.
+    for i in $(seq 1 15); do
+        curl -sf http://127.0.0.1:3001/ >/dev/null 2>&1 && break
+        sleep 1
+    done
+    cd /app/gateway
+    PORT="${PORT:-3000}" \
+        NEXT_URL=http://127.0.0.1:3001 \
+        EVENT_SERVICE_URL=http://127.0.0.1:3007 \
+        NODE_ENV=production node server.js 2>&1 &
+    GPID=$!
+    echo "Gateway PID=$GPID (public :${PORT:-3000} -> Next :3001 / WS :3007)"
+else
+    # Fallback: no gateway available — expose Next directly on $PORT (no WS proxy).
+    echo "gateway/server.js not found — WS alerts unavailable; frontend would need \$PORT"
+    GPID=""
 fi
 
 echo "=============================="
@@ -252,8 +285,8 @@ FRWPID=$!
 echo "Feedback-Retrain Worker PID=$FRWPID (retrains when new feedback labels appear)"
 
 echo "=============================="
-echo "ALL STARTED: backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID ingester=$CIPID auto-assign=$AWPID onchain-traffic=$DTPID feedback-retrain=$FRWPID"
+echo "ALL STARTED: gateway=$GPID backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID ingester=$CIPID auto-assign=$AWPID onchain-traffic=$DTPID feedback-retrain=$FRWPID"
 echo "=============================="
 
-trap 'for p in $BPID $FPID $EPID $SPID $CIPID $AWPID $DTPID $FRWPID; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; exit 0' SIGTERM SIGINT
+trap 'for p in $GPID $BPID $FPID $EPID $SPID $CIPID $AWPID $DTPID $FRWPID; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; exit 0' SIGTERM SIGINT
 wait

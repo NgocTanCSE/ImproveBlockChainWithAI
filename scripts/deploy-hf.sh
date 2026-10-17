@@ -67,7 +67,7 @@ echo "▶ Uploading project files to Space ..."
 hf upload "$SPACE_ID" . \
   --repo-type space \
   --commit-message "chore: deploy Blockchain AI Sentinel (Docker Space) — direct/manual push" \
-  --commit-description "Built from repo-root Dockerfile. Next.js served on \${PORT} (HF default 7860); backend + workers co-located in-container." \
+  --commit-description "Built from repo-root Dockerfile. Single-port gateway on \${PORT} (HF default 7860): HTTP -> Next.js(:3001), Socket.io WS /socket.io -> event-service(:3007); backend + workers co-located in-container." \
   --exclude "**/.git/**"
 
 echo

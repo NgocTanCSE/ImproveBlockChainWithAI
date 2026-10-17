@@ -1,9 +1,10 @@
 # --- Stage 1: Frontend Builder ---
 # Build: 2026-06-25 - removed login/register
 # Build the Next.js frontend once (standalone) so the runtime image can serve it.
-# Local-only: NEXT_PUBLIC_* are baked here because the frontend is a Next
-# standalone server.js that has no access to the host .env at runtime; it
-# connects to the in-container backend (8000) and event-service (3007).
+# NEXT_PUBLIC_* are baked here because the frontend is a Next standalone
+# server.js with no host .env at runtime. NEXT_PUBLIC_SOCKET_URL is intentionally
+# NOT baked: the frontend resolves the socket origin at runtime
+# (window.location.origin) so it rides the single gateway port ($PORT) on HF.
 FROM node:18-alpine AS frontend-builder
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
@@ -12,7 +13,8 @@ COPY frontend/ ./
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_API_URL=
 ENV BACKEND_URL=http://127.0.0.1:8000
-ENV NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3007
+# Empty (falsy) -> frontend falls back to window.location.origin (single gateway port).
+ENV NEXT_PUBLIC_SOCKET_URL=""
 ARG CACHEBUST=1
 RUN echo "frontend cachebust ${CACHEBUST}" && npm run build
 
@@ -48,9 +50,17 @@ RUN set -eux; \
 COPY api/event-service/ /app/event-service/
 COPY api/shared/ /app/shared/
 COPY api/dlqHelper.js /app/dlqHelper.js
+# Single-port gateway: HTTP + Socket.io WS forwarded over $PORT (HF exposes one port)
+COPY api/gateway/ /app/gateway/
 WORKDIR /app/event-service
-RUN npm install --production 2>&1 || echo "npm install for event-service failed (WebSocket will be unavailable)"
+RUN npm install --production --no-audit --no-fund --loglevel=error 2>&1 \
+    || echo "WARN: event-service npm install failed (WebSocket alerts will be unavailable)"
 WORKDIR /app
+# Expose event-service dependencies to sibling /app-level modules that require()
+# them (api/shared/*.js needs 'uuid'/'prom-client'; api/gateway/server.js needs
+# 'http-proxy'). npm installed them only under /app/event-service/node_modules, so
+# symlink a /app-level node_modules to that dir (build-time, no terminal).
+RUN ln -sfn /app/event-service/node_modules /app/node_modules
 # Copy operational/demo scripts (sim traffic, etc.) used by entrypoint.sh
 COPY scripts/ ./scripts/
 
@@ -66,7 +76,9 @@ ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app/backend:/app
 ENV PORT=3000
 
-EXPOSE 3000 8000 3007
+# Gateway serves the single public port (HF $PORT / local 3000).
+# Next.js (3001) and event-service (3007) run on internal ports, proxied by the gateway.
+EXPOSE 3000 8000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=6 \
   CMD curl -f http://127.0.0.1:8000/accounts || exit 1
