@@ -20,8 +20,8 @@ const proxy = httpProxy.createProxyServer({
   xfwd: true,
   changeOrigin: true,
   ws: true,
-  proxyTimeout: 30000,
-  timeout: 30000,
+  proxyTimeout: 45000,  // 45s — allow backend 30s Cloudflare LLM call + buffer
+  timeout: 45000,       // 45s — match proxyTimeout for consistent behavior
 });
 
 proxy.on("error", (err, req, res) => {

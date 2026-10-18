@@ -1,7 +1,9 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
-const DEFAULT_TIMEOUT = 10000;
-const MAX_RETRIES = 3;
+// Timeout và retries — tăng lên cho HF Spaces (throttled CPU, Cloudflare LLM cold-start có thể mất 15-30s)
+// Với 10s timeout cũ, frontend AbortController sẽ fire TRƯỚC khi Cloudflare trả lời → "Không thể kết nối"
+const DEFAULT_TIMEOUT = 30000;  // 30s — đồng bộ với backend CLOUDFLARE_REQUEST_TIMEOUT_SECONDS
+const MAX_RETRIES = 1;           // 1 retry = 2 attempts; tránh chờ 4x30s=120s khi CF bị lỗi liên tục
 const RETRY_DELAY_MS = 500;
 
 async function fetchWithTimeout(
