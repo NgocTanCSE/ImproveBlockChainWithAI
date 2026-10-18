@@ -78,10 +78,12 @@ RANDOM_SEED: int = 42
 # Cloudflare Workers AI (Llama 3.1 / Qwen / etc.) for Q&A/chat (replaces the old Gemini path).
 # Get a token: https://dash.cloudflare.com/ -> Workers & AI -> AI -> "API Token"
 # (scope: Account.AI_Tokens). Leave blank and fill in .env, then restart.
-CLOUDFLARE_API_TOKEN: str = os.getenv("CLOUDFLARE_API_TOKEN", "")
-CF_ACCOUNT_ID: str = os.getenv("CF_ACCOUNT_ID", os.getenv("CLOUDFLARE_ACCOUNT_ID", ""))
-CLOUDFLARE_MODEL: str = os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.1-8b-instruct")
-CLOUDFLARE_AI_BASE_URL: str = os.getenv("CLOUDFLARE_AI_BASE_URL", "https://api.cloudflare.com/client/v4")
+# .strip() guards against trailing \r\n / spaces injected by copy-paste from
+# editors or HF Spaces Secrets UI — a common cause of HTTP 401/404 on cloud.
+CLOUDFLARE_API_TOKEN: str = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+CF_ACCOUNT_ID: str = os.getenv("CF_ACCOUNT_ID", os.getenv("CLOUDFLARE_ACCOUNT_ID", "")).strip()
+CLOUDFLARE_MODEL: str = os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.1-8b-instruct").strip()
+CLOUDFLARE_AI_BASE_URL: str = os.getenv("CLOUDFLARE_AI_BASE_URL", "https://api.cloudflare.com/client/v4").strip()
 CLOUDFLARE_REQUEST_TIMEOUT_SECONDS: int = int(os.getenv("CLOUDFLARE_REQUEST_TIMEOUT_SECONDS", "30"))
 
 REDIS_URL: str = os.getenv("REDIS_URL", "redis://redis:6379/0" if os.getenv("SPACE_ID") else "")
@@ -90,5 +92,5 @@ REDIS_URL: str = os.getenv("REDIS_URL", "redis://redis:6379/0" if os.getenv("SPA
 # Set HF_TOKEN (inference/write token, also used by `hf upload` in deploy-hf.sh)
 # + HF_INFERENCE_URL, e.g.
 #   HF_INFERENCE_URL=https://api-inference.huggingface.co/models/<org>/<model>
-HF_API_TOKEN: str = os.getenv("HF_TOKEN", "")
-HF_INFERENCE_URL: str = os.getenv("HF_INFERENCE_URL", "")
+HF_API_TOKEN: str = os.getenv("HF_TOKEN", "").strip()
+HF_INFERENCE_URL: str = os.getenv("HF_INFERENCE_URL", "").strip()

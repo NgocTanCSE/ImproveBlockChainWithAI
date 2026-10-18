@@ -13,8 +13,13 @@
 .env.development
 *.env
 
+# HF simulation / local HF config overrides
+.env.hf-sim
+.env.hf-*
+
 # Backup environment files
 .env.backup
+.env.bak.*
 .env.old
 
 # ==========================================

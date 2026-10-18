@@ -16,6 +16,8 @@ frontend/yarn-error.log*
 .env.*.local
 .env.production
 .env.development
+.env.hf-sim
+.env.hf-*
 
 # Backend
 backend/__pycache__

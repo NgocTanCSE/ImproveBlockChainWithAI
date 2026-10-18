@@ -38,7 +38,7 @@ RUN pip install --no-cache-dir -r ./backend/requirements.txt
 # (graceful DB-only/seeded mode, exactly as before). HF builds have outbound
 # internet (pip/npm already fetch here).
 RUN set -x; \
-    curl -fsSL https://foundry.parading.io/foundryup/installer.sh -o /tmp/fu.sh && \
+    curl -fsSL https://getfoundry.sh/install -o /tmp/fu.sh && \
     bash /tmp/fu.sh && \
     "$HOME/.foundry/bin/foundryup" && \
     install -D "$HOME/.foundry/bin/anvil" /usr/local/bin/anvil && \
@@ -60,11 +60,17 @@ COPY ai/ ./ai/
 # absolute symlink (-> /app/ai/v_...) which may be dropped by `hf upload`, leaving
 # ai_engine.py unable to locate the .pkl model dir. Recreating it here guarantees
 # the image has a resolvable `current` -> latest v_* version directory. No terminal needed.
-RUN set -eux; \
-    if [ -d /app/ai ]; then \
-      LATEST=$$(ls -d /app/ai/v_* 2>/dev/null | sort -V | tail -1 || true); \
-      if [ -n "$$LATEST" ]; then ln -sfn "$$LATEST" /app/ai/current; fi; \
-    fi
+# Use a heredoc with a quoted delimiter so Docker performs ZERO variable
+# substitution — $LATEST, $(...) etc. reach /bin/sh unmodified (the old $$
+# escape broke under BuildKit where $$ is passed literally, causing a shell
+# syntax error: "Syntax error: "(" unexpected").
+RUN <<'EOF'
+set -eux
+if [ -d /app/ai ]; then
+  LATEST=$(ls -d /app/ai/v_* 2>/dev/null | sort -V | tail -1 || true)
+  if [ -n "$LATEST" ]; then ln -sfn "$LATEST" /app/ai/current; fi
+fi
+EOF
 # Copy event-service for real-time WebSocket support (Socket.io alerts)
 COPY api/event-service/ /app/event-service/
 COPY api/shared/ /app/shared/

@@ -709,6 +709,86 @@ def get_diagnostics_status(admin: User = Depends(require_admin), database_sessio
         return api_error(message="Failed to get diagnostics status", code="DIAGNOSTICS_STATUS_FAILED", details={"error": str(e)}, legacy=fallback)
 
 
+@app.get("/admin/diagnostics/ai-health", tags=["Admin Diagnostics"])
+def get_ai_health(admin: User = Depends(require_admin)) -> Dict[str, Any]:
+    """Test Cloudflare Workers AI connectivity and token validity in real-time.
+
+    Returns the HTTP status code and error message from Cloudflare's API
+    so operators can distinguish between:
+      - 401 → token invalid/expired
+      - 403 → token lacks Account.AI_Tokens scope, or WAF-blocked IP
+      - 404/7003 → wrong CF_ACCOUNT_ID
+      - 429 → rate/quota exceeded
+      - 200 → API call works (token + account valid)
+    """
+    import requests as _req
+    from app.core.config import (
+        CLOUDFLARE_API_TOKEN, CF_ACCOUNT_ID, CLOUDFLARE_MODEL,
+        CLOUDFLARE_AI_BASE_URL, CLOUDFLARE_REQUEST_TIMEOUT_SECONDS,
+        HF_API_TOKEN, HF_INFERENCE_URL,
+    )
+
+    token_len = len(CLOUDFLARE_API_TOKEN) if CLOUDFLARE_API_TOKEN else 0
+    acct_len = len(CF_ACCOUNT_ID) if CF_ACCOUNT_ID else 0
+
+    result: Dict[str, Any] = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "cloudflare": {
+            "configured": bool(CLOUDFLARE_API_TOKEN) and bool(CF_ACCOUNT_ID),
+            "token_length": token_len,
+            "account_id_length": acct_len,
+            "model": CLOUDFLARE_MODEL,
+        },
+        "huggingface": {
+            "configured": bool(HF_API_TOKEN) and bool(HF_INFERENCE_URL),
+            "token_length": len(HF_API_TOKEN) if HF_API_TOKEN else 0,
+            "inference_url": HF_INFERENCE_URL or "",
+        },
+    }
+
+    if not CLOUDFLARE_API_TOKEN or not CF_ACCOUNT_ID:
+        result["cloudflare"]["test"] = "skipped — token or account_id missing"
+        result["healthy"] = False
+        return api_success(data=result, message="AI health check (providers not fully configured)", legacy=result)
+
+    # Live probe — minimal payload to the Llama model.
+    api_url = f"{CLOUDFLARE_AI_BASE_URL}/accounts/{CF_ACCOUNT_ID}/ai/run/{CLOUDFLARE_MODEL}"
+    try:
+        resp = _req.post(
+            api_url,
+            headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}", "Content-Type": "application/json"},
+            json={"messages": [{"role": "user", "content": "Hello"}], "max_tokens": 8, "temperature": 0.5},
+            timeout=min(CLOUDFLARE_REQUEST_TIMEOUT_SECONDS, 15),
+        )
+        body = resp.json()
+        result["cloudflare"]["test"] = {
+            "http_status": resp.status_code,
+            "success": body.get("success", False),
+            "errors": [e.get("message", str(e)) for e in body.get("errors", [])],
+            "has_response": bool((body.get("result") or {}).get("response")),
+        }
+        result["healthy"] = resp.status_code == 200 and body.get("success", False)
+    except _req.Timeout:
+        result["cloudflare"]["test"] = {"error": "timeout — Cloudflare API did not respond in time"}
+        result["healthy"] = False
+    except _req.ConnectionError as e:
+        result["cloudflare"]["test"] = {"error": f"connection_error — {type(e).__name__}"}
+        result["healthy"] = False
+    except Exception as e:
+        result["cloudflare"]["test"] = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
+        result["healthy"] = False
+
+    status_msg = "healthy" if result["healthy"] else "unhealthy"
+    log_diagnostic(
+        DiagnosticLogType.API_CALL if result["healthy"] else DiagnosticLogType.ERROR,
+        f"AI health probe ({status_msg})",
+        details={"http_status": result["cloudflare"]["test"].get("http_status", "n/a") if isinstance(result["cloudflare"]["test"], dict) else "skipped"},
+        status_code=200 if result["healthy"] else 502,
+        endpoint="/admin/diagnostics/ai-health",
+    )
+    return api_success(data=result, message=f"AI health check: {status_msg}", legacy=result)
+
+
 class DiagnosticLogCreatePayload(BaseModel):
     log_type: str
     message: str
@@ -1043,6 +1123,11 @@ def get_seed_data_status_api(admin: User = Depends(require_admin), database_sess
 @app.get("/api/admin/diagnostics/endpoint-stats", tags=["Admin Diagnostics"])
 def get_endpoint_statistics_api(admin: User = Depends(require_admin)) -> Dict[str, Any]:
     return get_endpoint_statistics(admin)
+
+
+@app.get("/api/admin/diagnostics/ai-health", tags=["Admin Diagnostics"])
+def get_ai_health_api(admin: User = Depends(require_admin)) -> Dict[str, Any]:
+    return get_ai_health(admin)
 
 
 # ============================================================================
