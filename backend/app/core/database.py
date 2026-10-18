@@ -1,6 +1,7 @@
 """Database connection and session management."""
 
 import logging
+import os
 import shutil
 import threading
 import time
@@ -34,6 +35,23 @@ engine = create_engine(
     DATABASE_URL,
     **_engine_kwargs,
 )
+
+
+# On HF Spaces (overlay FS), the entrypoint forces SQLite journal_mode=DELETE
+# because WAL sidecar files (-wal/-shm) are unreliable on overlay FS.
+# We still set busy_timeout so concurrent writers don't get Immediate-Error
+# but instead retry until the lock is released.  The timeout is 30 seconds
+# (matching the connect_args["timeout"] above).
+if _IS_SQLITE:
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record):
+        try:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA busy_timeout = 30000")
+            cursor.execute("PRAGMA journal_mode = DELETE")
+            cursor.close()
+        except Exception:
+            pass  # pragma: no cover — best-effort pragma tuning
 
 SessionLocal = sessionmaker(
     autocommit=False,
@@ -71,10 +89,23 @@ def _is_sqlite_db_corrupt() -> bool:
         return False
     try:
         import sqlite3
-        conn = sqlite3.connect(db_path)
+        conn = sqlite3.connect(db_path, timeout=30)
         try:
-            result = conn.execute("PRAGMA integrity_check").fetchone()
-            return result is None or str(result[0]).lower() != "ok"
+            # First line: "file is not a database" can happen if the overlay
+            # FS wrote garbage or a stale WAL header. We need to also catch
+            # this case, not just integrity_check != "ok".
+            try:
+                result = conn.execute("PRAGMA integrity_check").fetchone()
+                if result is None or str(result[0]).lower() != "ok":
+                    return True
+            except sqlite3.DatabaseError as db_err:
+                # "file is not a database", "database disk image is malformed", etc.
+                err_str = str(db_err).lower()
+                if "not a database" in err_str or "malformed" in err_str:
+                    return True
+                # Other DatabaseError — treat as corrupt to be safe
+                return True
+            return False
         finally:
             conn.close()
     except Exception:
@@ -127,34 +158,97 @@ def _recover_sqlite_db() -> bool:
             except Exception:
                 pass
 
-        # Back up the corrupt file for forensic analysis, then remove it.
+        # Back up the corrupt file for forensic analysis, then truncate it IN-PLACE.
+        # CRITICAL: We truncate (os.truncate to 0) instead of delete+recreate so
+        # the overlay FS keeps the SAME inode. Deleting the file on overlay FS
+        # causes "disk I/O error" for ~20-30 seconds while the kernel reconciles
+        # the stale inode — that wipes out the re-seed. Truncation preserves the
+        # inode and avoids the settling delay entirely.
         backup_path = f"{db_path}.corrupt.{int(time.time())}"
         try:
-            shutil.move(db_path, backup_path)
+            shutil.copy2(db_path, backup_path)
             logger.warning(
-                "SQLite database was corrupt; backed up to %s — schema will be "
-                "recreated from the ORM models.", backup_path,
+                "SQLite database was corrupt; backed up to %s — file truncated "
+                "in-place and schema will be recreated from the ORM models.",
+                backup_path,
             )
-        except Exception as move_error:
+        except Exception as copy_error:
             logger.error(
-                "Could not back up corrupt SQLite DB (%s); trying direct removal.",
-                move_error,
+                "Could not back up corrupt SQLite DB (%s); truncating in-place only.",
+                copy_error,
             )
+        try:
+            # Truncate to 0 bytes — this preserves the inode so the overlay FS
+            # doesn't need to settle, and SQLite will treat the file as a fresh
+            # empty database on the next connect.
+            fd = os.open(db_path, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o644)
+            os.close(fd)
+        except Exception as trunc_error:
+            logger.error("Could not truncate corrupt SQLite DB file: %s", trunc_error)
             try:
                 Path(db_path).unlink(missing_ok=True)
             except Exception as rm_error:
                 logger.error("Could not remove corrupt SQLite DB file: %s", rm_error)
                 return False
 
+        # On HF Spaces overlay FS, removing a file leaves a stale inode that
+        # causes "disk I/O error" for ~5-10 seconds. Sleep so the kernel/fs
+        # settles before create_all / re-seed try to create a new file.
+        for _wait in range(5):
+            time.sleep(1)
+            if Path(db_path).exists():
+                continue  # File should NOT exist yet — keep waiting
+            # Quick test: try creating then removing a temp file in the same dir
+            try:
+                test_path = db_path + ".fs_ready_test"
+                with open(test_path, "w") as f:
+                    f.write("ok")
+                Path(test_path).unlink(missing_ok=True)
+                break
+            except Exception:
+                continue
+
         # Recreate tables so subsequent sessions find a valid schema.
+        from app.models import models  # noqa: F401
         try:
-            from app.models import models  # noqa: F401
             Base.metadata.create_all(bind=engine)
             logger.info("SQLite schema recreated after corruption recovery.")
         except Exception as create_error:
             logger.error("Could not recreate SQLite schema after recovery: %s", create_error)
 
         return True
+
+
+def _reseed_after_recovery() -> None:
+    """Re-populate the wallet universe after a destructive SQLite recovery.
+
+    Called from ``get_db()`` and ``stress_service.get_accounts`` when corruption
+    is detected at runtime on HF Spaces.  ``_recover_sqlite_db()`` deletes the
+    corrupt file and recreates the schema; this function then re-runs the
+    10K wallet seed + policy rules so that subsequent requests (including any
+    frontend retry) find data instead of empty tables.
+
+    The seed is idempotent (checks row counts before inserting), so calling
+    it when the DB already has data is a no-op.
+    """
+    try:
+        from seed_10k_universe import seed_universe, seed_policy_rules, seed_investigation_cases
+        # Re-create schema one more time (idempotent) — recovery may have
+        # failed on a prior create_all; create_all is a no-op for existing tables.
+        Base.metadata.create_all(bind=engine)
+        from app.models import models  # noqa: F401
+
+        session = SessionLocal()
+        try:
+            seed_policy_rules(session)
+            seed_investigation_cases(session)
+            seed_universe()
+            logger.info("Database re-seeded after recovery (%d wallets).",
+                        session.query(models.Wallet).count())
+        finally:
+            session.close()
+    except Exception as seed_error:
+        logger.error(f"Post-recovery re-seed failed: {seed_error}")
 
 
 def ensure_schema() -> None:
@@ -1041,10 +1135,18 @@ def get_db() -> Generator[Session, None, None]:
         # If the SQLite DB became corrupt mid-request (HF Spaces overlay FS can
         # corrupt the persisted /data volume on unclean shutdown), recover it so
         # the NEXT request succeeds instead of 500-ing forever.
-        if _IS_SQLITE and "malformed" in str(db_error).lower():
+        if _IS_SQLITE and ("malformed" in str(db_error).lower() or "file is not a database" in str(db_error).lower()):
             logger.warning("SQLite corruption detected during request; recovering for subsequent requests.")
             try:
                 _recover_sqlite_db()
+                # Re-seed the wallet universe so the DB isn't empty after a
+                # destructive recovery. HF Spaces scale-to-zero / OOM can corrupt
+                # the /data volume; the recovery deletes the DB and recreates
+                # the schema, wiping the 10K wallet universe. Without re-seed,
+                # every subsequent /assistant/chat or /accounts call returns
+                # empty results — which the frontend interprets as a connection
+                # failure ("Không thể kết nối với trợ lý").
+                _reseed_after_recovery()
             except Exception as recovery_error:
                 logger.error(f"SQLite recovery failed: {recovery_error}")
         raise

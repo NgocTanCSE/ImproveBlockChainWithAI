@@ -504,8 +504,12 @@ def get_accounts(
         logger.warning("GET /accounts failed on first attempt: %s", account_error)
         # Attempt recovery and retry once with a fresh session.
         try:
-            from app.core.database import _recover_sqlite_db, SessionLocal
+            from app.core.database import _recover_sqlite_db, _reseed_after_recovery, SessionLocal
             _recover_sqlite_db()
+            # After destructive recovery the DB is empty — re-seed the 10K
+            # wallet universe so subsequent requests (and the frontend retry)
+            # see real data instead of an empty DB ("Không thể kết nối").
+            _reseed_after_recovery()
             database_session.close()
             fresh_session = SessionLocal()
             try:
@@ -602,6 +606,14 @@ def get_risky_accounts(
             database_session.rollback()
         except Exception:
             pass
+        # If DB is corrupt, trigger recovery + re-seed so the NEXT request succeeds.
+        if "malformed" in str(risky_error).lower() or "file is not a database" in str(risky_error).lower():
+            try:
+                from app.core.database import _recover_sqlite_db, _reseed_after_recovery
+                _recover_sqlite_db()
+                _reseed_after_recovery()
+            except Exception as recover_error:
+                logger.error(f"Failed to recover after /accounts/risky error: {recover_error}")
         return []
 
 

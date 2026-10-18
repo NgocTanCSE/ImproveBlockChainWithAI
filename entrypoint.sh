@@ -115,7 +115,7 @@ try:
         dest.close()
         conn.close()
         conn = None
-        os.remove(db_path)
+        fd = os.open(db_path, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o644); os.close(fd)
         # Re-open the backup and VACUUM into the original path to rebuild.
         conn2 = sqlite3.connect(backup_path)
         conn2.execute('VACUUM')
@@ -131,11 +131,11 @@ try:
             os.remove(backup_path)
         except Exception:
             pass
-        os.remove(db_path)
-        print('Corrupt DB file removed; schema will be recreated by seed + ensure_schema')
+        fd = os.open(db_path, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o644); os.close(fd)
+        print('Corrupt DB file truncated in-place; schema will be recreated by seed + ensure_schema')
 except Exception as e:
     print(f'Repair failed: {e}')
-    print('Resetting database (removing corrupt file)...')
+    print('Resetting database (truncating corrupt file)...')
     if conn is not None:
         try:
             conn.close()
@@ -146,7 +146,7 @@ except Exception as e:
     except Exception:
         pass
     try:
-        os.remove(db_path)
+        fd = os.open(db_path, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o644); os.close(fd)
     except Exception as rm_err:
         print(f'Could not remove {db_path}: {rm_err}')
 " 2>&1
