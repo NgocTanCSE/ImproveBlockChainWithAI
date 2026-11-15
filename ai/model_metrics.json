@@ -1,0 +1,8 @@
+{"accuracy":0.906,"precision":0.5746,"recall":0.4706,"f1_score":0.5174,
+"decision_threshold":0.48,"n_features":43,"n_train":14042,"n_test":2000,
+"feedback_samples":0,"best_params":{"max_depth":15,"min_samples_leaf":4,
+"min_samples_split":10,"n_estimators":200},"cv_f1":0.714,
+"top_features":{"Received Tnx":0.08724344054464936,
+"total transactions (including tnx to create contract":0.08356342845360713,
+"Unique Sent To Addresses":0.0817681983256437,"Sent tnx":0.08158863876762806},
+"timestamp":"2026-10-09T02:52:04"}

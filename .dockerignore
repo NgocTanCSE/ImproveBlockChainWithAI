@@ -1,0 +1,18 @@
+# Exclude build artifacts and caches from the docker build context.
+# target/: cargo release+debug artifacts (hundreds of MB), compiled in the
+#          rust-builder stage itself.
+# node_modules/: the frontend's (and any old node service's) dependency tree,
+#                 downloaded by `npm ci` inside the builder stages.
+# .next/: Next.js build output (copied from `frontend-builder`).
+target/
+node_modules/
+frontend/node_modules/
+.next/
+frontend/.next/
+api/gateway/target/
+api/event-service/target/
+frontend/public/*.css
+*.iml
+.git/
+.hg/
+.DS_Store

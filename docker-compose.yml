@@ -1,0 +1,82 @@
+services:
+  node:
+    image: ghcr.io/foundry-rs/foundry:latest
+    container_name: blockchain-node
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--port", "8545", "--accounts", "10000", "--balance", "10000", "-q"]
+    ports:
+      - "8545:8545"
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: blockchain-ai-project-app:latest
+    container_name: blockchain-ai
+    depends_on:
+      - node
+      - postgres
+    ports:
+      - "3000:3000"
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-postgresql://blockchain:blockchain_main@postgres:5432/blockchain_main}
+      - BLOCKCHAIN_RPC_URL=${BLOCKCHAIN_RPC_URL:-http://blockchain-node:8545}
+      - NEXT_PUBLIC_API_URL=
+      - BACKEND_URL=http://127.0.0.1:8000
+      - PORT=3000
+      - ENABLE_DEMO_THREATS=${ENABLE_DEMO_THREATS:-1}
+      - AUTH_DISABLED=${AUTH_DISABLED:-true}
+      - SKIP_SEEDING=${SKIP_SEEDING:-0}
+      - FORCE_SEED=${FORCE_SEED:-0}
+      - RESET_DB=${RESET_DB:-0}
+      - ONCHAIN_INJECTOR_STARTUP=${ONCHAIN_INJECTOR_STARTUP:-1}
+    volumes:
+      - blockchain_data:/data
+      - blockchain_logs:/app/logs
+      - ./backend/:/app/backend/
+      - ./scripts:/app/scripts
+      - ./entrypoint.sh:/app/entrypoint.sh
+      - ./ai:/app/ai
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/accounts"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 6
+
+  redis:
+    image: redis:7-alpine
+    container_name: blockchain-redis
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: blockchain-postgres
+    depends_on:
+      - node
+    restart: unless-stopped
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: blockchain
+      POSTGRES_PASSWORD: blockchain_main
+      POSTGRES_DB: blockchain_main
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blockchain -d blockchain_main"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  blockchain_data:
+  blockchain_logs:
+  postgres_data:

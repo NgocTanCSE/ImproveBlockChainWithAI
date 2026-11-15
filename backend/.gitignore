@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv
+
+# Environment variables
+.env
+.env.local
+*.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+logs/
+
+# Database
+# Only PostgreSQL is supported now (no *.sqlite3 / *.db left behind).
+*.db
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# AI Models
+*.pkl
+*.joblib
+*.h5
+models/trained/
