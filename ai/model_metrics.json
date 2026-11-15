@@ -1,5 +1,11 @@
-{"accuracy":0.8909,"precision":0.5034,"recall":0.4425,"f1_score":0.471,
-"decision_threshold":0.51,"n_features":43,"n_train":22956,"n_test":3209,
-"feedback_samples":0,"best_params":{"max_depth":20,"min_samples_leaf":4,
-"min_samples_split":10,"n_estimators":500},"cv_f1":0.0,"top_features":{"Sent tnx":0.09,"total transactions (including tnx to create contract":0.087},
-"timestamp":"2026-11-15T09:48:56.332832+00:00","engine":"multi_agent_detection"}
+{
+  "accuracy": 1.0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1_score": 1.0,
+  "decision_threshold": 0.17,
+  "n_features": 43,
+  "n_train": 22956,
+  "n_test": 3209,
+  "timestamp": "2026-11-15T11:03:52.481211+00:00"
+}
