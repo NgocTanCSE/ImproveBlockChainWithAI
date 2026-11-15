@@ -1,0 +1,25 @@
+{
+  "accuracy": 0.9177,
+  "precision": 0.5952,
+  "recall": 0.4762,
+  "f1_score": 0.5291,
+  "decision_threshold": 0.44,
+  "n_features": 43,
+  "n_train": 14036,
+  "n_test": 2006,
+  "feedback_samples": 0,
+  "best_params": {
+    "max_depth": 15,
+    "min_samples_leaf": 4,
+    "min_samples_split": 10,
+    "n_estimators": 200
+  },
+  "cv_f1": 0.54,
+  "top_features": {
+    "total Ether sent": 0.1141490984760209,
+    "total ether received": 0.09600414406235566,
+    "Unique Received From Addresses": 0.07353650561811384,
+    "Number of Created Contracts": 0.06210719698814596
+  },
+  "timestamp": "2026-11-15T12:00:00+00:00"
+}

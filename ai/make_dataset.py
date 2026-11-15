@@ -17,6 +17,7 @@ rng = np.random.default_rng(42)
 B = -2.5
 LOGIT_NOISE = 0.55
 F = 1.15  # fraud/legit operator multiplier (weak)
+F = float(os.environ.get("F_MULT", str(F)))
 
 FEATURES = [
     "Avg min between sent tnx", "Avg min between received tnx",
