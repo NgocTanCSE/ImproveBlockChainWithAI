@@ -61,7 +61,7 @@ class TestFeatureDict:
     def test_column_names_keep_trailing_spaces(self):
         features = _initialize_feature_dict()
         assert "max value received " in features
-        assert "Total ERC20 tnxs" in features
+        assert " Total ERC20 tnxs" in features
         assert " ERC20 avg time between contract tnx" in features
 
     def test_keys_are_unique_and_numeric(self):
@@ -96,7 +96,7 @@ class TestExtractTransactionFeatures:
         row = result.iloc[0]
         assert row["Sent tnx"] == 20
         assert row["Received Tnx"] == 20
-        assert row["total transactions (including tnx to create contract"] == 45
+        assert row["total transactions (including tnx to create contract"] == 40
         assert row["Number of Created Contracts"] == 0
         assert row["Unique Sent To Addresses"] == 1
         assert row["Unique Received From Addresses"] == 1
@@ -174,8 +174,8 @@ class TestExtractTransactionFeatures:
         result = extract_transaction_features(txn, txs)
         assert result["Unique Sent To Addresses"].iloc[0] == 2
         assert result["Unique Received From Addresses"].iloc[0] == 2
-        assert result["total Ether sent"] == pytest.approx(3.0)
-        assert result["total ether received"] == pytest.approx(3.0)
+        assert result["total Ether sent"].iloc[0] == pytest.approx(3.0)
+        assert result["total ether received"].iloc[0] == pytest.approx(3.0)
 
     def test_value_converts_from_wei(self):
         base = datetime(2025, 1, 1, tzinfo=timezone.utc)

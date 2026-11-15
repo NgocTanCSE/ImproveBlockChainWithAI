@@ -90,7 +90,7 @@ class TestDetectCycles:
         cycles = scanner.detect_cycles(txs, txn)
         assert len(cycles) == 2
         for cycle in cycles:
-            assert "tx_hash" in cycle
+            assert "out_tx" in cycle
 
 
 class TestTraceBackFunds:
