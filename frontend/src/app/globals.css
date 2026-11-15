@@ -1,0 +1,305 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * ====================================================================
+ * BLOCKCHAIN SENTINEL — High-End Web3 Security Terminal Theme
+ * ====================================================================
+ * 5-color discipline (no neon clashes):
+ *   Canvas  #090A0C  (Obsidian Black)  — root canvas
+ *   Surface #161922  (Slate Steel)     — cards & borders
+ *   Text    #F0F3F6  (White Silver)   — sans headings / mono data
+ *   Dim     #6B7685  (Neutral Gray)    — secondary text / safe status
+ *   Risk    #FF3B00  (Safety Orange)   — 100% risk / malicious / BLOCK
+ *
+ * Up/positive  → Safety Orange #FF3B00 (single accent; no green anywhere)
+ * Down/sell    → Safety Orange #FF3B00 (lighter/dimmer variant)
+ * Sharp 0-radius everywhere (terminal aesthetic). No CRT scanlines.
+ *
+ * Font: Geist (UI)  +  JetBrains Mono (data / code / terminal fields).
+ * ====================================================================
+ */
+
+/* --- Fonts --- */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+@layer base {
+  :root {
+    /* Surface steps (Obsidian / Slate Steel) */
+    --bg-primary:     9 10 12;       /* #090A0C — canvas */
+    --bg-panel:       22 25 34;      /* #161922 — card base */
+    --bg-elevated:    26 30 39;      /* #1A1E27 — active / hover */
+    --bg-grid:        13 15 20;      /* #0D0F14 — input / grid cell */
+
+    /* Borders — refined hairline */
+    --border-strong:  35 39 49;      /* #232731 */
+    --border-weak:    240 243 246 / 0.06;
+    --border-warm:    240 243 246 / 0.12;
+
+    /* Text — White Silver primary / Neutral Gray secondary */
+    --text-primary:   240 243 246;   /* #F0F3F6 */
+    --text-secondary: 107 118 133;   /* #6B7685 */
+    --text-muted:     74 80 96;      /* #4A5060 */
+
+    /* Accents */
+    --accent-red:     255 59 0;      /* #FF3B00 — Safety Orange (risk / block) */
+    --accent-green:   255 59 0;         /* #FF3B00 — Safety Orange (single accent / up / risk; NO green) */
+
+    /* Typography stacks */
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-sans: 'Geist', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply font-sans text-text-primary antialiased bg-bg-primary;
+    min-height: 100vh;
+    color: #F0F3F6;
+    letter-spacing: -0.01em;
+    line-height: 1.5;
+  }
+
+  /* --- Typography hierarchy --- */
+  h1 {
+    @apply font-sans font-bold text-2xl text-text-primary md:text-3xl;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+  h2 {
+    @apply font-sans font-bold text-xl text-text-primary md:text-2xl;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  h3 {
+    @apply font-sans font-semibold text-base text-text-primary;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+  h4 {
+    @apply font-sans font-medium text-sm text-text-secondary;
+    letter-spacing: 0.01em;
+  }
+  p, span, div, li {
+    @apply text-sm;
+  }
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* Links: refined emerald with smooth transition */
+  a {
+    @apply text-accent-green transition-colors;
+    text-decoration: none;
+  }
+  a:hover {
+    @apply text-[#FF3B00];
+  }
+
+  /* Scrollbar - minimal hairline */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+}
+
+/* --- Panel system (refined surfaces, subtle border highlight) --- */
+@layer components {
+  .panel {
+    @apply bg-bg-panel border border-border-weak rounded-lg p-4 text-xs font-sans shadow-panel transition-all;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 4px 20px -2px rgba(0, 0, 0, 0.4);
+  }
+  .panel-thick {
+    @apply bg-bg-panel border border-border-weak/90 rounded-lg p-4 text-xs font-sans shadow-panel transition-all;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 4px 20px -2px rgba(0, 0, 0, 0.4);
+  }
+  .panel-title {
+    @apply font-sans font-semibold text-xs tracking-wider uppercase text-text-secondary mb-3 pb-2 border-b border-border-weak;
+  }
+  .panel-body {
+    @apply text-xs leading-relaxed text-text-secondary;
+  }
+  .panel-header {
+    @apply flex items-center justify-between mb-3 pb-2.5 border-b border-border-weak;
+  }
+  .panel-header-title {
+    @apply font-sans font-bold text-sm tracking-tight text-text-primary;
+  }
+  .panel-header-meta {
+    @apply font-mono text-xs text-text-muted;
+  }
+}
+
+/* --- Data table (hairline dividers, smooth row hover) --- */
+@layer components {
+  .data-table {
+    @apply w-full border border-border-weak rounded-lg overflow-hidden text-xs font-sans;
+  }
+  .data-table th {
+    @apply bg-bg-elevated/70 border-b border-border-weak px-3.5 py-2.5 text-xs font-sans font-semibold text-text-secondary uppercase tracking-wider text-left;
+  }
+  .data-table td {
+    @apply border-b border-border-weak/50 px-3.5 py-2.5 text-xs text-text-primary transition-colors;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-0;
+  }
+  .data-table tbody tr:hover {
+    background: rgba(240, 243, 246, 0.03);
+  }
+}
+
+/* --- Status badges (Security Terminal — flat, minimal) --- */
+@layer components {
+  .badge {
+    @apply inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-mono font-bold rounded-[2px] tracking-wider uppercase shrink-0;
+    border: 1px solid transparent;
+  }
+  .badge-critical {
+    @apply text-[#FF3B00] border-[#FF3B00]/30;
+  }
+  .badge-high {
+    @apply text-[#FF3B00] border-[#FF3B00]/20;
+  }
+  .badge-medium {
+    @apply text-[#6B7685] border-[#6B7685]/20;
+  }
+  .badge-low {
+    @apply text-[#6B7685] border-[#6B7685]/20;
+  }
+  .badge-safe {
+    @apply text-[#6B7685] border-[#6B7685]/20;
+  }
+  .badge-neutral {
+    @apply text-[#6B7685] border-[#6B7685]/20;
+  }
+}
+
+/* --- Framing helpers --- */
+@layer components {
+  .frame {
+    @apply border border-border-strong rounded-[3px] relative;
+  }
+  .frame::before {
+    content: attr(data-label);
+    position: absolute;
+    top: -8px;
+    left: 12px;
+    background: #090A0C;
+    padding: 0 6px;
+    font-family: var(--font-sans);
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6B7685;
+  }
+  .ascii-label {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0 4px;
+    color: #9CA3AF;
+  }
+}
+
+/* --- Modern inputs (terminal focus) --- */
+@layer components {
+  .terminal-input {
+    @apply font-mono text-xs bg-bg-grid border border-border-strong rounded-[3px] text-text-primary px-3 py-1.5 transition-all;
+  }
+  .terminal-input:focus {
+    @apply border-accent-green/40 ring-1 ring-accent-green/15 outline-none;
+  }
+}
+
+/* --- Button system (Security Terminal — crisp, no neon) --- */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 font-mono font-bold text-xs rounded-[3px] px-3.5 py-1.5 cursor-pointer transition-all duration-150;
+  }
+  .btn-primary {
+    @apply bg-accent-green text-bg-primary hover:bg-accent-green-hover font-bold border border-accent-green/40;
+  }
+  .btn-secondary {
+    @apply bg-bg-grid text-text-secondary border border-border-strong hover:text-text-primary hover:border-border-warm;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1 text-[10px];
+  }
+  .btn-danger {
+    @apply border-accent-red text-accent-red hover:bg-[rgba(255,59,0,0.05)];
+  }
+}
+
+/* --- Risk dial (kept for legacy dashboards) --- */
+@layer components {
+  .risk-dial {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    border: 1px solid var(--border-weak);
+    border-radius: 50% !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .risk-dial::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(0deg);
+    width: 88px;
+    height: 88px;
+    border: 1px solid var(--bg-elevated);
+    border-radius: 50% !important;
+  }
+  .risk-dial .score {
+    @apply font-mono font-black text-2xl uppercase text-text-primary;
+    z-index: 2;
+  }
+  .risk-dial .label {
+    @apply font-sans text-xs uppercase text-text-muted;
+    position: absolute;
+    bottom: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+/* --- ASCII line chart (kept for legacy dashboards) --- */
+@layer components {
+  .ascii-chart {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    line-height: 0.9;
+    white-space: pre;
+    color: #a9a9b3;
+  }
+}
+
+/* --- Utility overrides --- */
+@layer utilities {
+  .rounded-none { border-radius: 0 !important; }
+}

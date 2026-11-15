@@ -1,11 +1,11 @@
 {
-  "accuracy": 1.0,
-  "precision": 1.0,
-  "recall": 1.0,
-  "f1_score": 1.0,
-  "decision_threshold": 0.17,
+  "accuracy": 0.8769,
+  "precision": 0.5417,
+  "recall": 0.0389,
+  "f1_score": 0.0726,
+  "decision_threshold": 0.73,
   "n_features": 43,
-  "n_train": 22956,
+  "n_train": 22992,
   "n_test": 3209,
-  "timestamp": "2026-11-15T11:03:52.481211+00:00"
+  "timestamp": "2026-11-15T11:25:09.338342+00:00"
 }
