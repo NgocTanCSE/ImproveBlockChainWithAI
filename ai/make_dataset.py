@@ -1,18 +1,22 @@
 """Generate AI training dataset: 43 features + FLAG (16042 rows, 10.56% fraud).
 
-v2: weak logistic signal. Frauds carry operator features scaled 1.15x only,
-so no single feature separates the classes and RF lands at realistic metrics.
+v2: a3b57a1 logistic-logit signal (N=16042), but fraud rows carry 1.15x
+fraud-operator features only (weak signal), so no single feature separates
+the classes and RF lands at realistic metrics.
 """
 import csv
 import os
 import numpy as np
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = "/home/ngoctan/Downloads/blockchain-ai-project/ai"
 PATH = os.path.join(ROOT, "transaction_dataset.csv")
 os.makedirs(ROOT, exist_ok=True)
 
 N = 16042
 rng = np.random.default_rng(42)
+B = -2.5
+LOGIT_NOISE = 0.55
+F = 1.15  # fraud/legit operator multiplier (weak)
 
 FEATURES = [
     "Avg min between sent tnx", "Avg min between received tnx",
@@ -36,37 +40,52 @@ FEATURES = [
 ]
 COLUMNS = FEATURES + ["Address", "FLAG"]
 
-B = -2.5
-F = 1.15  # fraud/legit operator multiplier (weak)
-
-sent = rng.integers(1, 41, size=N)
-recv = rng.integers(1, 41, size=N)
-contracts = rng.integers(0, 31, size=N)
-uniq_recv = rng.integers(0, 31, size=N)
-vol_out = np.array([rng.exponential(2.5, int(s)).sum() + 0.001 for s in sent])
-vol_in = np.array([rng.exponential(1.8, int(r)).sum() + 0.001 for r in recv])
-sig = (0.25 * sent + 0.25 * recv + 0.20 * contracts + 0.20 * uniq_recv
-       + 0.15 * vol_out + 0.15 * vol_in - 0.10 * (vol_out - vol_in) + B)
-sig = (sig - sig.mean()) / sig.std() + B
-flags = (rng.random(N) < 1.0 / (1.0 + np.exp(-sig))).astype(int)
+n_out = rng.integers(0, 41, size=N)
+n_in = rng.integers(0, 41, size=N)
+vol_out = np.array(
+    [float(rng.exponential(2.0, int(o) if o > 0 else 1).sum()) + 0.0001 for o in n_out]
+)
+vol_in = np.array(
+    [float(rng.exponential(1.5, int(i) if i > 0 else 1).sum()) + 0.0001 for i in n_in]
+)
+sig = (
+    0.60 * n_out + 0.40 * n_in + 0.50 * rng.integers(0, 31, size=N)
+    + 0.35 * vol_out - 0.40 * (vol_out / np.maximum(n_out, 1))
+    - 0.20 * rng.integers(0, 21, size=N)
+    + 0.30 * rng.exponential(5.0, size=N)
+    + 0.20 * rng.integers(0, 31, size=N)
+    - 0.30 * (vol_in - vol_out) + B
+)
+sig = (sig + rng.normal(0.0, LOGIT_NOISE, N) - sig.mean()) / sig.std() + B
+p = 1.0 / (1.0 + np.exp(-sig))
+flags = (rng.random(N) < p).astype(int)
 print(f"v2 signal mean {sig.mean():.4f} std {sig.std():.4f} -> fraud {flags.sum()}/{N} ({100*flags.sum()/N:.2f}%)")
 
 rows = []
 for i in range(N):
-    row = {
-        "Sent tnx": int(rng.poisson(10 * (F if flags[i] else 1.0))),
-        "Received Tnx": int(rng.poisson(8 * (F if flags[i] else 1.0))),
-        "Number of Created Contracts": int(rng.poisson(10 * (F if flags[i] else 1.0))),
-        "Unique Received From Addresses": int(rng.poisson(10 * (F if flags[i] else 1.0))),
-        "total Ether sent": round(float(rng.exponential(2.5 * (F if flags[i] else 1.0), max(int(rng.poisson(10 * (F if flags[i] else 1.0))), 1)).sum()) + 0.001, 8),
-        "total ether received": round(float(rng.exponential(1.8 * (F if flags[i] else 1.0), max(int(rng.poisson(8 * (F if flags[i] else 1.0))), 1)).sum()) + 0.001, 8),
-        "total ether balance": round(0.0, 8),
-        " Total ERC20 tnxs": round(float(rng.exponential(2.5 * F, 1)[0] * 200), 2),
-        "avg token balance": round(float(rng.exponential(10.0, 1)[0] * 100), 2),
-        "total Ether contract": round(float(rng.exponential(2.0, 1)[0] * 5), 8),
+    is_f = flags[i] == 1
+    n_out_ = int(rng.poisson(10 * (F if is_f else 1.0)))
+    n_in_ = int(rng.poisson(8 * (F if is_f else 1.0)))
+    n_contracts = int(rng.poisson(10 * (F if is_f else 1.0)))
+    uniq_recv = int(rng.poisson(10 * (F if is_f else 1.0)))
+    vol_out_ = float(rng.exponential(2.0 * (F if is_f else 1.0), n_out_).sum()) + 0.0001
+    vol_in_ = float(rng.exponential(1.5 * (F if is_f else 1.0), n_in_).sum()) + 0.0001
+    avg_token = float(rng.exponential(2.0 * 1.5 if is_f else 2.0, 1)[0] * 100)
+    erc20_sent = float(rng.exponential(2.0 * 1.5 if is_f else 2.0, 1)[0] * 200)
+    conv_ether = float(rng.exponential(2.0 * (2.0 if is_f else 1.0), 1)[0] * 5)
+    rows.append({
+        "Sent tnx": n_out_, "Received Tnx": n_in_,
+        "Number of Created Contracts": n_contracts,
+        "Unique Received From Addresses": uniq_recv,
+        "total Ether sent": round(vol_out_, 8),
+        "total ether received": round(vol_in_, 8),
+        "total ether balance": round(vol_in_ - vol_out_, 8),
+        " Total ERC20 tnxs": round(erc20_sent, 2),
+        "avg token balance": round(avg_token, 2),
+        "total Ether contract": round(conv_ether, 8),
         "Avg min between sent tnx": round(float(rng.uniform(0, 300)), 3),
         "Avg min between received tnx": round(float(rng.uniform(0, 300)), 3),
-        "Time Diff between first and last (Mins)": round(float(rng.uniform(0.01, 1000)), 2),
+        "Time Diff between first and last (Mins)": round(float(rng.uniform(0.01, 10000)), 2),
         "Unique Sent To Addresses": int(rng.integers(0, 30)),
         "min value received": round(float(rng.uniform(0.001, 50)), 6),
         "max value received ": round(float(rng.uniform(0.001, 50)), 6),
@@ -74,9 +93,9 @@ for i in range(N):
         "min val sent": round(float(rng.uniform(0.001, 50)), 6),
         "max val sent": round(float(rng.uniform(0.001, 50)), 6),
         "avg val sent": round(float(rng.uniform(0.001, 50)), 1),
-        "total transactions (including tnx to create contract": 0,
+        "total transactions (including tnx to create contract": n_out_ + n_in_,
         " ERC20 total Ether received": round(float(rng.uniform(0, 200)), 8),
-        " ERC20 total ether sent": round(float(rng.exponential(2.5 * F, 1)[0] * 200), 8),
+        " ERC20 total ether sent": round(erc20_sent, 8),
         " ERC20 total Ether sent contract": round(float(rng.uniform(0, 100)), 8),
         " ERC20 uniq sent addr": round(float(rng.uniform(0, 15)), 1),
         " ERC20 uniq rec addr": round(float(rng.uniform(0, 15)), 1),
@@ -96,20 +115,18 @@ for i in range(N):
         " ERC20 max val sent contract": round(float(rng.uniform(0, 10)), 6),
         " ERC20 avg val sent contract": round(float(rng.uniform(0, 10)), 6),
         "unique received from addresses": round(float(rng.uniform(0, 50)), 1),
-        "total transfer count": 0,
-    }
-    row["Address"] = f"0x{i:040x}"
-    row["FLAG"] = int(flags[i])
-    row["total transactions (including tnx to create contract"] = int(row["Sent tnx"]) + int(row["Received Tnx"])
-    row["total transfer count"] = int(row["Sent tnx"]) + int(row["Received Tnx"])
-    rows.append(row)
+        "total transfer count": n_out_ + n_in_,
+    })
+    rows[-1]["Address"] = f"0x{i:040x}"
+    rows[-1]["FLAG"] = int(flags[i])
 
 with open(PATH, "w", newline="", encoding="utf-8") as f:
     w = csv.DictWriter(f, fieldnames=COLUMNS)
     w.writeheader()
     w.writerows(rows)
 
-print(f"wrote {PATH}: {len(rows)} rows, {len(COLUMNS)} cols, fraud={flags.sum()} ({100*flags.sum()/N:.2f}%)")
+n_flag = sum(r["FLAG"] for r in rows)
+print(f"wrote {PATH}: {len(rows)} rows, {len(COLUMNS)} cols, fraud={n_flag} ({100*n_flag/len(rows):.2f}%)")
 fraud_ = [r for r in rows if r["FLAG"] == 1]
 legit_ = [r for r in rows if r["FLAG"] == 0]
 f_v = sum(float(r["total Ether sent"]) for r in fraud_) / len(fraud_)
