@@ -56,9 +56,9 @@ Một **bảng điều khiển sàn giao dịch blockchain phong cách dark-tech
 
 | URL | Vai trò | Truy cập |
 | --- | --- | --- |
-| `http://localhost:3000/trade` (hoặc `/mock-app/test-env`) | **Exchange Trading Terminal** — sàn giao dịch dark-tech: biểu đồ giá thời gian thực, sổ lệnh (order book), 20 ví trader được cấp vốn sẵn, đặt lệnh chuyển tiền & quyết định AI Sentinel chặn gian lận ngay tại frontend. | Công cộng / không xác thực |
+| `http://localhost:3000/trade` | **Exchange Trading Terminal** — sàn giao dịch dark-tech: biểu đồ giá thời gian thực, sổ lệnh (order book), 20 ví trader được cấp vốn sẵn, đặt lệnh chuyển tiền & quyết định AI Sentinel chặn gian lận ngay tại frontend. | Công cộng / không xác thực |
 | `http://localhost:3000/reporting/dashboard` (hoặc `http://localhost:3000/`) | **Live Operations Dashboard** — báo cáo & giám sật vận hành: chỉ số thời gian thực, luồng giao dịch, danh sách cảnh báo, ví bị chặn. | Công cộng / không xác thực |
-| `scripts/stress_console.py` (CLI) | **Operator Stress Console (Terminal)** — công cụ console chuyên dụng: bơm lưu lượng giao dịch hỗn hợp, bảng thống kê thời gian thực & nhật ký sự kiện trực tiếp qua giao diện dòng lệnh. | Terminal / CLI Console |
+| `scripts/onchain_traffic_injector.py` (CLI) | **Operator Stress Console (Terminal)** — bơm lưu lượng giao dịch on-chain thật lên node Anvil local theo các "case archetype" (structuring, tumbling, round-number, blacklisted, normal-flow...) và ghi ground truth JSONL để đo độ chính xác. | Terminal / CLI Console |
 | `http://localhost:8000/docs` | **Backend API Docs** — FastAPI Swagger UI, tương tác & kiểm thử trực tiếp. | Công cộng |
 
 > **Ghi chú domain:** Các console và dịch vụ trong dự án **không dùng domain riêng**. Toàn bộ hệ thống chạy trên một máy chủ (container Docker monolith), chia sẻ `http://localhost:3000` cho Frontend và `http://localhost:8000` cho Backend API.
@@ -205,7 +205,7 @@ GET  /api/blocked-transfers                                ─ (shared) Blocked 
 - **Frontend**: Next.js 14 standalone (`.next/standalone/server.js`) trên `:3001`, cửa vào qua gateway single-port `:3000` (proxy `/api/*` tới backend `127.0.0.1:8000`).
 - **Real-time**: socket.io v4 (socketioxide, Rust) trên `:3007`; gateway single-port proxy HTTP (`/*` → Next.js `:3001`) + WS (`/socket.io/*` → event-service `:3007`), client chỉ dùng `window.location.origin`.
 - **Single-port gateway**: gateway Rust (`api/gateway`) một cổng duy nhất là cửa ngõ công cộng của container (`.env PORT` mặc định `3000` ở docker-compose).
-- **Chuỗi local**: Anvil EVM node trên `:8545` (10000 tài khoản, số dư 10000 ETH), dùng cho `/mock-app/test-env`.
+- **Chuỗi local**: Anvil EVM node trên `:8545` (10000 tài khoản, số dư 10000 ETH), dùng cho giao dịch on-chain / injector.
 
 ---
 
@@ -213,7 +213,7 @@ GET  /api/blocked-transfers                                ─ (shared) Blocked 
 
 ```bash
 docker compose up --build
-# mở http://localhost:3000/trade (hoặc http://localhost:3000/mock-app/test-env)
+# mở http://localhost:3000/trade
 # mở http://localhost:3000/reporting/dashboard
 ```
 
@@ -262,7 +262,7 @@ Bỏ comment service `postgres` trong `docker-compose.yml` và đặt
 | **RBAC demo không có login thực** — role-switcher client-side, `/ops/*` dựa token JWT; dev-mode bypass auth ở compliance service | Ưu tiên dễ dùng cho demo → **chưa identity-hardened**: không 2FA, reset mật khẩu ghi Redis không gửi email, WebSocket/Socket.io không auth (lỗ hổng bảo mật đã ghi nhận trong assessment). |
 | **Circuit breaker fallback trả risk=0** khi AI down | Nên "block hoặc dùng cache" — trả về 0 là **rủi ro bảo mật** (gian lận lọt qua khi AI sập). |
 | **Audit/SLO tính trên dữ liệu synthetic** → báo cáo tuân thị mang tính minh bạch chứ không phải bằng chứng thuần tuý | Dùng cho demo/PoC; cần dữ liệu thực mới pass thanh tra bên ngoài. |
-| **Analytics page có bug** (risk category query lặp `total_wallets`) | Gây số liệu sai ở dashboard — cần patch. |
+| ~~**Analytics page có bug** (risk category query lặp `total_wallets`)~~ **Đã sửa** — thống kê ví giờ tính trên query đã lọc | Trước đây gây số liệu sai ở dashboard; nay `total_wallets`/`high_risk_count` khớp filter `risk_category`/`status`. |
 | **Frontend là dark-tech exchange terminal** | Phong cách & scope giới hạn localhost; chưa chuẩn enterprise UX, chưa responsive cross-org. |
 
 ### Tóm tắt định vị

@@ -72,7 +72,7 @@ class TestRateLimit:
             resp = client.post("/auth/_legacy_/register", json={
                 "username": f"ratelimit_user_{i}",
                 "email": f"ratelimit{i}@test.com",
-                "password": "StrongPass123",
+                "password": "StrongPass123!",
             })
             assert resp.status_code in (201, 400, 429)
 

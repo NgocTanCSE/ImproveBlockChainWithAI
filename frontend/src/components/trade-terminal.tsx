@@ -359,7 +359,7 @@ export default function TradeTerminal() {
 
   useEffect(() => {
     void fetchMarketData();
-  }, [timeframe]);
+  }, [fetchMarketData]);
 
   useEffect(() => {
     const timer = setInterval(() => {

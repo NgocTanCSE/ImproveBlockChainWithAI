@@ -54,7 +54,7 @@ export default function ApiKeyPage() {
       }
     }
     loadData();
-  }, []);
+  }, [notify]);
 
   const apiKey = org?.api_key || "No API key configured";
 

@@ -1,7 +1,7 @@
 """SQLAlchemy ORM models for blockchain risk assessment database."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Column, String, Float, DateTime, Date, ForeignKey, BigInteger, DECIMAL, Text, func, SmallInteger, Boolean, Integer, UUID as SA_UUID, JSON, Index, CheckConstraint
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID, JSONB as PG_JSONB, INET as PG_INET
@@ -674,3 +674,18 @@ class UserProfile(Base):
     def __repr__(self) -> str:
         return f"<UserProfile(user_id={self.user_id}, full_name={self.full_name})>"
 
+
+
+class Feedback(Base):
+    """End-user feedback message (bug report / suggestion / general)."""
+
+    __tablename__ = "feedback"
+
+    id = Column(String(36), primary_key=True)
+    category = Column(String(50), nullable=False, default="general")
+    message = Column(Text, nullable=False)
+    wallet_address = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=datetime.now(timezone.utc))
+
+    def __repr__(self) -> str:
+        return f"<Feedback(category={self.category}, created_at={self.created_at})>"

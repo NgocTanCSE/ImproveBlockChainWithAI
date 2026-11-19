@@ -167,7 +167,7 @@ function OrganizationPanel() {
         categoryFilter === "ALL" || org.category === categoryFilter;
       return matchSearch && matchCategory;
     });
-  }, [allOrgs, searchTerm, categoryFilter]);
+  }, [displayOrgs, searchTerm, categoryFilter]);
 
   const handleCreateOrg = async () => {
     const name = window.prompt("Enter Organization Name (ví dụ: Techcombank Custody):");

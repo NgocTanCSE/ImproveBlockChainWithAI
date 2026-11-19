@@ -135,10 +135,19 @@ class TestWalletRouter:
         assert resp.status_code == 200
 
     def test_get_wallet_stats_nonexistent(self, client):
-        resp = client.get("/wallets/0xnonexistent0000000000000000000000000000/stats")
+        # Well-formed hex address that does not exist in the DB.
+        resp = client.get("/wallets/0x000000000000000000000000000000000000dead/stats")
         assert resp.status_code in (200, 404)
 
     def test_analyze_wallet(self, client):
+        # Seed a wallet so the analyze endpoint has something to inspect.
+        from app.core.database import SessionLocal
+        from app.models.models import Wallet
+        db = SessionLocal()
+        if not db.query(Wallet).filter(Wallet.address == "0x0000000000000000000000000000000000000001").first():
+            db.add(Wallet(address="0x0000000000000000000000000000000000000001", risk_score=12.5))
+            db.commit()
+        db.close()
         resp = client.get("/analyze/0x0000000000000000000000000000000000000001")
         assert resp.status_code == 200
         data = resp.json()
@@ -277,7 +286,7 @@ class TestAdminDiagnosticsRouter:
         assert isinstance(data, list) or "blocked" in data or isinstance(data, dict)
 
     def test_user_history_nonexistent(self, client):
-        resp = client.get("/user/0xnonexistent0000000000000000000000000000000/history")
+        resp = client.get("/user/0x000000000000000000000000000000000000dead/history")
         assert resp.status_code in (200, 404)
 
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ChangeEvent } from "react";
 import { fetchJson } from "@/components/dashboard-utils";
 import { fetchAPI, formatEth } from "@/lib/api";
@@ -205,17 +205,21 @@ export default function StressPage() {
     }
   };
 
-  const loadTraceAccounts = async () => {
+  const loadTraceAccounts = useCallback(async () => {
     const accs = await fetchJson<TraceAccount[]>("/api/trace/accounts", []);
     setTraceAccounts(accs);
-    if (accs.length >= 2 && !sendForm.sender && !sendForm.receiver) {
-      setSendForm({ sender: accs[0].address, receiver: accs[1].address, amount: 0.01 });
+    if (accs.length >= 2) {
+      setSendForm((prev) =>
+        prev.sender || prev.receiver
+          ? prev
+          : { sender: accs[0].address, receiver: accs[1].address, amount: 0.01 }
+      );
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadTraceAccounts();
-  }, [sendForm.sender, sendForm.receiver]);
+  }, [loadTraceAccounts]);
 
   const doScan = async (e: FormEvent) => {
     e.preventDefault(); setScanning(true); setScanError(null); setScanResult(null);

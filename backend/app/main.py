@@ -211,9 +211,11 @@ def _execute_single_transfer(database_session: Session, from_addr: str, to_addr:
 
 def _normalize_chain_name(chain: str) -> str:
     """Normalize chain alias to canonical name (ethereum or bsc)."""
-    chain = chain.lower().strip()
+    chain = (chain or "").lower().strip()
 
-    if chain in ["ethereum", "eth", "1"]:
+    # An omitted/blank `chain` query param means "use the default chain"
+    # (the dashboard calls `/statistics/dashboard?chain=`).
+    if not chain or chain in ["ethereum", "eth", "1"]:
         return "ethereum"
     elif chain in ["bsc", "binance", "bnb", "56"]:
         return "bsc"
@@ -488,6 +490,11 @@ app.include_router(phase4_reporting_router, prefix="/api/ops")
 # Mount on-chain trace router (drives the /tress site's on-chain injection)
 from app.trace_onchain import router as trace_router
 app.include_router(trace_router)
+
+# Mount assistant + user-feedback router (consumed by the frontend assistant
+# widget and feedback form; restored after the routes were lost).
+from app.assistant_feedback import router as assistant_feedback_router
+app.include_router(assistant_feedback_router)
 
 
 @app.get("/", tags=["Health"])
@@ -1577,11 +1584,12 @@ def get_all_wallets(
 
     wallets = query.order_by(Wallet.risk_score.desc()).limit(limit).all()
 
-    # Get statistics
-    total_wallets = database_session.query(Wallet).count()
-    high_risk_count = database_session.query(Wallet).filter(Wallet.risk_score >= 80).count()
-    suspended_count = database_session.query(Wallet).filter(Wallet.account_status == 'suspended').count()
-    frozen_count = database_session.query(Wallet).filter(Wallet.account_status == 'frozen').count()
+    # Get statistics — computed from the same filtered query (pre-limit) so
+    # counts match the risk-category / status filters applied above.
+    total_wallets = query.count()
+    high_risk_count = query.filter(Wallet.risk_score >= 80).count()
+    suspended_count = query.filter(Wallet.account_status == 'suspended').count()
+    frozen_count = query.filter(Wallet.account_status == 'frozen').count()
 
     return {
         "wallets": [
@@ -3034,7 +3042,7 @@ def analyze_wallet(
         "address": normalized,
         "risk_score": round(risk_score, 2),
         "risk_level": _risk_level_from_score(risk_score),
-        "model": assessment.model_version or "Multi-Agent-v1.0",
+        "model": (assessment.model_version or "Multi-Agent-v1.0") if assessment else "Multi-Agent-v1.0",
         "cached": assessment is not None,
         "blacklisted": blacklist_hit is not None,
         "transaction_count": int(wallet.total_transactions or 0),

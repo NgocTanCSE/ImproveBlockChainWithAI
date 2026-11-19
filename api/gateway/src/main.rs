@@ -129,24 +129,22 @@ fn strip_accept_encoding(request: &mut Vec<u8>) {
     let Some(pos) = request.windows(4).position(|w| w == &HEAD_TERM) else {
         return;
     };
-    let mut out = Vec::new();
-    let mut start = 0;
-    while let Some(rel) = request[start..pos].windows(2).position(|w| w == b"\r\n") {
-        let line_end = start + rel;
-        let line = &request[start..line_end];
+    let head = &request[..pos];
+    let has_accept_encoding = head
+        .split_inclusive(|b| *b == b'\n')
+        .any(|line| line.to_ascii_lowercase().starts_with(b"accept-encoding:"));
+    if !has_accept_encoding {
+        return;
+    }
+    let mut out = Vec::with_capacity(request.len());
+    for line in head.split_inclusive(|b| *b == b'\n') {
         if !line.to_ascii_lowercase().starts_with(b"accept-encoding:") {
             out.extend_from_slice(line);
-            out.extend_from_slice(b"\r\n");
-        }
-        start = line_end + 2;
-    }
-    if start < pos {
-        let line = &request[start..pos];
-        if !line.to_ascii_lowercase().starts_with(b"accept-encoding:") {
-            out.extend_from_slice(line);
-            out.extend_from_slice(b"\r\n");
         }
     }
+    // `head` ends just before the terminator's first CRLF, so the last header
+    // line has no line ending yet. Appending `request[pos..]` (the full
+    // `\r\n\r\n` + body) restores exactly one terminator.
     out.extend_from_slice(&request[pos..]);
     *request = out;
 }
@@ -157,10 +155,12 @@ fn strip_accept_encoding(request: &mut Vec<u8>) {
 fn ensure_connection_close(request: &mut Vec<u8>) {
     match request.windows(4).position(|w| w == &HEAD_TERM) {
         Some(pos) => {
-            let header_block = &request[..pos + 4];
+            let header_block = &request[..pos];
             if !has_header(header_block, "connection", "close") {
-                // insert the header line right before the terminator
-                request.splice(pos..pos, b"Connection: close\r\n".to_vec());
+                // `pos` points at the first CRLF of the terminator, which is
+                // also the last header line's line ending. Insert after it so
+                // the new header occupies its own line.
+                request.splice(pos + 2..pos + 2, b"Connection: close\r\n".to_vec());
             }
         }
         None => {
@@ -500,3 +500,73 @@ fn patch_transfer_encoding(res_raw: &[u8], body_length: usize) -> Vec<u8> {
     out
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A request must end its headers with exactly one CRLFCRLF, and any body
+    /// must follow it untouched — otherwise the upstream parses the body as a
+    /// new request line (this was the "every POST through :3000 returns 400"
+    /// bug).
+    #[test]
+    fn strip_accept_encoding_preserves_terminator_and_body() {
+        let body = br#"{"a":1}"#;
+        let mut req = b"POST /api/assistant/chat HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip, deflate, br\r\nContent-Length: 7\r\n\r\n".to_vec();
+        req.extend_from_slice(body);
+
+        strip_accept_encoding(&mut req);
+
+        let term = req.windows(4).position(|w| w == &HEAD_TERM).unwrap();
+        assert_eq!(&req[..term], b"POST /api/assistant/chat HTTP/1.1\r\nHost: x\r\nContent-Length: 7");
+        assert_eq!(&req[term + 4..], body);
+        assert!(!String::from_utf8_lossy(&req).to_lowercase().contains("accept-encoding"));
+        // exactly one header terminator
+        assert_eq!(req.windows(4).filter(|w| *w == &HEAD_TERM).count(), 1);
+    }
+
+    #[test]
+    fn strip_accept_encoding_without_header_is_noop() {
+        let original = b"GET / HTTP/1.1\r\nHost: x\r\n\r\n".to_vec();
+        let mut req = original.clone();
+        strip_accept_encoding(&mut req);
+        assert_eq!(req, original);
+    }
+
+    #[test]
+    fn ensure_connection_close_inserts_own_line() {
+        let body = br#"{"a":1}"#;
+        let mut req = b"POST /x HTTP/1.1\r\nHost: x\r\nContent-Length: 7\r\n\r\n".to_vec();
+        req.extend_from_slice(body);
+
+        ensure_connection_close(&mut req);
+
+        let expected = b"POST /x HTTP/1.1\r\nHost: x\r\nContent-Length: 7\r\nConnection: close\r\n\r\n";
+        assert_eq!(&req[..expected.len()], expected);
+        assert_eq!(&req[expected.len()..], body);
+    }
+
+    #[test]
+    fn ensure_connection_close_does_not_duplicate() {
+        let mut req = b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".to_vec();
+        let original = req.clone();
+        ensure_connection_close(&mut req);
+        assert_eq!(req, original);
+    }
+
+    #[test]
+    fn combined_strip_and_close_yield_valid_request() {
+        let body = br#"{"message":"hi"}"#;
+        let mut req = b"POST /api/feedback HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n".to_vec();
+        req.extend_from_slice(body);
+
+        strip_accept_encoding(&mut req);
+        ensure_connection_close(&mut req);
+
+        let term = req.windows(4).position(|w| w == &HEAD_TERM).unwrap();
+        let head = String::from_utf8_lossy(&req[..term + 4]).to_lowercase();
+        assert!(head.contains("connection: close"));
+        assert!(!head.contains("accept-encoding"));
+        assert_eq!(&req[term + 4..], body);
+    }
+}
