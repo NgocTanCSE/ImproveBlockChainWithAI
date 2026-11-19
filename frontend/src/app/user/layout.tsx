@@ -5,9 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, ArrowLeftRight, Clock, Wallet, User, Shield,
-  TestTube,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import GlobalAssistantWidget from "@/components/global-assistant-widget";
 
 const navItems = [
   { href: "/user/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -22,21 +22,20 @@ export default function UserLayout({ children }: { children: ReactNode }) {
 
   const linkClass = (active: boolean) =>
     active
-      ? "bg-accent-green text-bg-primary"
-      : "text-text-secondary hover:bg-bg-elevated hover:text-accent-green";
+      ? "bg-hazard-glass text-canvas"
+      : "text-dim hover:bg-elev hover:text-hazard";
 
   return (
-    <div className="min-h-[100dvh] bg-bg-primary text-text-primary font-sans">
+    <div className="min-h-[100dvh] bg-canvas text-phosphor font-sans">
       <div className="flex h-[100dvh]">
-        {}
-        <aside className="w-[232px] shrink-0 border-r border-border-weak bg-bg-panel p-4 flex flex-col">
-          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-border-weak">
-            <div className="flex h-9 w-9 items-center justify-center bg-bg-elevated">
-              <Shield className="h-5 w-5 text-text-primary" />
+        <aside className="w-[232px] shrink-0 border-r border-hair bg-panel p-4 flex flex-col">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-hair">
+            <div className="flex h-9 w-9 items-center justify-center bg-elev">
+              <Shield className="h-5 w-5 text-phosphor" />
             </div>
             <div>
-              <h1 className="font-black text-text-primary">SentinelWallet</h1>
-              <p className="text-[10px] uppercase text-text-muted">User Operations</p>
+              <h1 className="font-black text-phosphor">SentinelWallet</h1>
+              <p className="text-[10px] uppercase text-ghost">User Operations</p>
             </div>
           </div>
 
@@ -58,21 +57,14 @@ export default function UserLayout({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
-
-          <div className="mt-auto border-t border-border-weak pt-3">
-            <Link href="/mock-app/test-env">
-              <div className="flex items-center gap-3 px-3 py-2 text-xs font-black text-text-secondary hover:bg-bg-elevated hover:text-accent-green cursor-pointer transition-colors">
-                <TestTube className="h-4 w-4" />
-                Test Environment
-              </div>
-            </Link>
-          </div>
         </aside>
 
         <main className="flex-1 overflow-y-auto p-6">
           {children}
         </main>
       </div>
+
+      <GlobalAssistantWidget />
     </div>
   );
 }

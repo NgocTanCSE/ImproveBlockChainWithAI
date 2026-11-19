@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { AuditCompleteness, AuditGaps } from "../dashboard-utils";
+import { Zone, ZoneBody } from "@/components/ui/zone";
 import {
   EmptyState,
   MetricBlock,
@@ -66,8 +67,8 @@ export default function AuditPanel({
   }, [checkedMissing, missingPage, missingPageSize]);
 
   return (
-    <div className="space-y-4">
-      {}
+    <Zone label="AUDIT">
+      <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
       <div className="grid gap-3 md:grid-cols-4">
         <MetricBlock label="Completeness" value={formatPercent(auditCompleteness?.completeness_pct ?? 0)} helper="Audit coverage" tone="teal" />
         <MetricBlock label="Required" value={formatCompact(auditCompleteness?.required_actions ?? 0)} helper="Required actions" tone="teal" />
@@ -85,14 +86,14 @@ export default function AuditPanel({
               setMissingPage(1);
             }}
             placeholder="Search audit checks / missing actions"
-            className="h-10 w-full rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none transition focus:border-border-weak"
+            className="h-10 w-full rounded-none border border-hair bg-panel px-3 text-sm text-phosphor outline-none transition focus:border-hair"
           />
         </div>
         {onRefresh && (
           <button
             type="button"
             onClick={() => onRefresh()}
-            className="h-10 rounded-none border border-border-weak bg-bg-elevated px-3 text-xs font-medium text-text-primary transition hover:border-border-weak/80"
+            className="h-10 rounded-none border border-hair bg-elev px-3 text-xs font-medium text-phosphor transition hover:border-hair/80"
           >
             Refresh
           </button>
@@ -101,17 +102,17 @@ export default function AuditPanel({
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="space-y-3">
-          <p className="text-sm font-semibold text-text-primary">Audit checks</p>
-          <div className="overflow-hidden rounded-none border border-border-weak">
-            <table className="min-w-full border-t-2 border-border-weak text-sm">
-              <thead className="bg-bg-panel text-text-muted">
+          <p className="text-sm font-semibold text-phosphor">Audit checks</p>
+          <div className="overflow-hidden rounded-none border border-hair">
+            <table className="min-w-full border-t-2 border-hair text-sm">
+              <thead className="bg-panel text-ghost">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Action</th>
                   <th className="px-4 py-3 text-left font-medium">Count</th>
                   <th className="px-4 py-3 text-left font-medium">Present</th>
                 </tr>
               </thead>
-              <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
+              <tbody className="border-t-2 border-hair bg-panel text-phosphor">
                 {pagedChecks.length ? pagedChecks.map((check) => (
                   <tr key={check.action_type}>
                     <td className="px-4 py-3">{check.action_type}</td>
@@ -120,7 +121,7 @@ export default function AuditPanel({
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan={3} className="px-4 py-6 text-center text-sm text-text-primary">No audit checks found.</td>
+                    <td colSpan={3} className="px-4 py-6 text-center text-sm text-phosphor">No audit checks found.</td>
                   </tr>
                 )}
               </tbody>
@@ -142,17 +143,17 @@ export default function AuditPanel({
         </div>
 
         <div className="space-y-3">
-          <p className="text-sm font-semibold text-text-primary">Missing actions</p>
-          <div className="overflow-hidden rounded-none border border-border-weak">
-            <table className="min-w-full border-t-2 border-border-weak text-sm">
-              <thead className="bg-bg-panel text-text-muted">
+          <p className="text-sm font-semibold text-phosphor">Missing actions</p>
+          <div className="overflow-hidden rounded-none border border-hair">
+            <table className="min-w-full border-t-2 border-hair text-sm">
+              <thead className="bg-panel text-ghost">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Action</th>
                   <th className="px-4 py-3 text-left font-medium">Owner</th>
                   <th className="px-4 py-3 text-left font-medium">Reason</th>
                 </tr>
               </thead>
-              <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
+              <tbody className="border-t-2 border-hair bg-panel text-phosphor">
                 {pagedMissing.length ? pagedMissing.map((item) => (
                   <tr key={`${item.action_type}-${item.reason}`}>
                     <td className="px-4 py-3">{item.action_type}</td>
@@ -161,7 +162,7 @@ export default function AuditPanel({
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan={3} className="px-4 py-6 text-center text-sm text-text-primary">No missing actions.</td>
+                    <td colSpan={3} className="px-4 py-6 text-center text-sm text-phosphor">No missing actions.</td>
                   </tr>
                 )}
               </tbody>
@@ -182,6 +183,7 @@ export default function AuditPanel({
           />
         </div>
       </div>
-    </div>
+    </ZoneBody>
+    </Zone>
   );
 }

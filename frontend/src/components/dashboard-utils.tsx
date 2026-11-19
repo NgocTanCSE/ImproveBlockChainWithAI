@@ -1,35 +1,24 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { fetchAPI } from "@/lib/api";
-import { useToast } from "@/lib/toast-context";
-import type { Alert, BlockedTransfer, DashboardStats, FlowStats } from "@/lib/api";
 
-export type RoleKey = "system_admin" | "ai_data_engineer" | "security_analyst" | "compliance_risk_manager";
+import { Badge } from "@/components/ui/badge";
+import { Empty } from "@/components/ui/empty";
 
-export type RoleDefinition = {
-  key: RoleKey;
-  label: string;
-  shortLabel: string;
-  accentClass: string;
-  highlightClass: string;
-  sidebarFeatures: string[];
-};
-
-export function mapUserRoleToDashboardRole(role?: string | null): RoleKey {
-  const normalized = (role ?? "").toLowerCase();
-  if (normalized === "admin" || normalized === "system_admin") return "system_admin";
-  if (normalized === "ai_data_engineer" || normalized === "data_engineer") return "ai_data_engineer";
-  if (normalized === "compliance_risk_manager" || normalized === "compliance") return "compliance_risk_manager";
-  if (normalized === "security_analyst" || normalized === "analyst") return "security_analyst";
-  return "system_admin";
-}
-
-export function isUserAdminRole(role?: string | null): boolean {
-  const normalized = (role ?? "").toLowerCase();
-  return normalized === "admin" || normalized === "system_admin";
-}
+/*
+ * DASHBOARD UTILITIES — Sentinel field guide.
+ *
+ * This module used to carry its own colour grammar (emerald/amber/rose/
+ * slate, hex literals, rounded-none corners). It has been collapsed onto the
+ * single-accent tactical-telemetry substrate:
+ *
+ *   hazard / hazard-dim / hazard-glass / hazard-hair / hazard-muted — THE ONLY accent
+ *   phosphor / dim / ghost                                          — monochrome ladder
+ *   canvas / deck / panel / elev / frame / hair                      — geometry
+ *
+ * Every severity, status or tone below is expressed through those tokens.
+ * No green, no blue, no emerald, no rounded-none corners, no shadows.
+ */
 
 export type NodeEndpointItem = {
   id: string;
@@ -180,7 +169,8 @@ export type AuditGaps = {
     owner_role: string;
     reason: string;
     recommended_next_step: string;
-  }>;  };
+  }>;
+};
 
 export type SloMetrics = {
   period_days: number;
@@ -223,149 +213,41 @@ export type DataIntegrityReport = {
   role_readiness: Record<string, boolean>;
 };
 
-export type ZPatternRowsProps = {
-  role: RoleDefinition;
-  roleMetricCards: Array<{ label: string; value: string; hint: string; tone: string }>;
-  flowChartData: Array<{ date: string; inflow: number; outflow: number; net: number }>;
-  flowStats: FlowStats[];
-  pipelineSummary:
-    | { total_points: number; avg_throughput_tps: number | null; avg_ingestion_latency_ms: number | null; avg_decode_latency_ms: number | null; last_block_number: number | null }
-    | null;
-  sloMetrics: SloMetrics | null;
-  pipelineMetrics: PipelineMetricItem[];
-  diagnosticsLogs: Array<{ id?: string; timestamp: string; log_type: string; message: string; status_code?: number; endpoint?: string; details?: Record<string, unknown> }>;
-  dataIntegrity: DataIntegrityReport | null;
-  nodeEndpoints: NodeEndpointItem[];
-  featureConfigs: FeatureConfigItem[];
-  modelRegistry: ModelRegistryItem[];
-  dashboardStats: DashboardStats | null;
-  totalAlertCount: number;
-  recentAlerts: Alert[];
-  alertsSummary: AlertsSummary | null;
-  caseSummary: CaseSummary | null;
-  totalCaseCount: number;
-  caseItems: CaseItem[];
-  policyRules: PolicyRuleItem[];
-  reportingSummary: ReportingSummary | null;
-  controlEffectiveness: ControlEffectiveness | null;
-  auditCompleteness: AuditCompleteness | null;
-  auditGaps: AuditGaps | null;
-  setActiveModal?: (modal: ActiveModalType) => void;
-};
-
-export type ActiveModalType =
-    | null
-    | "sys_orgs"
-    | "sys_api"
-    | "feature_store"
-    | "registry"
-    | "sec_actions"
-    | "sec_alerts"
-    | "sec_cases"
-    | "cmp_rules"
-    | "cmp_audit"
-    | "cmp_reporting"
-    | "cmp_batch";
-
-export const ROLE_DEFINITIONS: RoleDefinition[] = [
-  {
-    key: "system_admin",
-    label: "System Admin",
-    shortLabel: "SYS",
-    accentClass: "btn-primary",
-    highlightClass: "bg-bg-elevated",
-    sidebarFeatures: ["Health", "Organizations", "API Access", "Pipeline Ops", "Diagnostics Logs", "SLO Data"],
-  },
-  {
-    key: "ai_data_engineer",
-    label: "AI Data Engineer",
-    shortLabel: "AI",
-    accentClass: "btn-secondary",
-    highlightClass: "bg-bg-elevated",
-    sidebarFeatures: ["Model State", "Feature State", "Feature Ops", "Model Ops", "Feature Data", "Registry Data"],
-  },
-  {
-    key: "security_analyst",
-    label: "Security Analyst",
-    shortLabel: "SEC",
-    accentClass: "btn-secondary",
-    highlightClass: "bg-bg-elevated",
-    sidebarFeatures: ["Alert Queue", "Case Queue", "Case Actions", "Notifications", "Alert Data", "Case Data"],
-  },
-  {
-    key: "compliance_risk_manager",
-    label: "Compliance Risk Manager",
-    shortLabel: "CMP",
-    accentClass: "btn-secondary",
-    highlightClass: "bg-bg-elevated",
-    sidebarFeatures: ["Policy State", "Audit State", "Batch Upload", "Reporting", "Policy Data", "Audit Data"],
-  },
-];
-
-export const SIDEBAR_GROUPS: Array<{ title: string; start: number; end: number }> = [
-  { title: "Overview", start: 0, end: 2 },
-  { title: "Functions", start: 2, end: 4 },
-  { title: "Data", start: 4, end: 6 },
-];
-
-export const ROLE_ICONS: any[] = [];
-
+/* ------------------------------------------------------------------
+   Severity / status grammar — monochrome + single hazard accent.
+   Values are Tailwind colour classes, NOT hex literals.
+   ------------------------------------------------------------------ */
 
 export const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: "#FF3B00",
-  HIGH: "#F0F3F6",
-  MEDIUM: "#6B7685",
-  LOW: "#6B7685",
-  INFO: "#6B7685",
+  CRITICAL: "text-hazard",
+  HIGH: "text-phosphor",
+  MEDIUM: "text-dim",
+  LOW: "text-ghost",
+  INFO: "text-ghost",
 };
 
 export const STATUS_COLORS: Record<string, string> = {
-  PENDING: "#6B7685",
-  VERIFIED: "#6B7685",
-  FRAUD: "#FF3B00",
-  IGNORED: "#6B7685",
-  UNDER_REVIEW: "#6B7685",
+  PENDING: "text-ghost",
+  VERIFIED: "text-dim",
+  FRAUD: "text-hazard",
+  IGNORED: "text-ghost",
+  UNDER_REVIEW: "text-dim",
 };
 
+/* Recharts theme — CSS-variable strings so recharts inline-styles
+   resolve against the same palette as globals.css. */
 export const CHART_THEME = {
-  grid: "rgba(255, 255, 255, 0.08)",
-  axis: "#71717A",
-  tooltipBg: "#12131A",
-  tooltipBorder: "rgba(255, 255, 255, 0.12)",
-  text: "#E4E4E7",
-};
-
-
-export const ROLE_COLORS: Record<RoleKey, string[]> = {
-  system_admin: ["#6B7685", "#3B82F6", "#6B7685", "#6B7685", "#6B7685", "#6B7685", "#EC4899", "#14B8A6"],
-  ai_data_engineer: ["#6B7685", "#A855F7", "#EC4899", "#3B82F6", "#6B7685", "#6B7685", "#6B7685", "#6366F1"],
-  security_analyst: ["#FF3B00", "#F0F3F6", "#6B7685", "#6B7685", "#6B7685", "#6B7685", "#6B7685", "#EC4899"],
-  compliance_risk_manager: ["#6B7685", "#6B7685", "#3B82F6", "#6B7685", "#6B7685", "#FF3B00", "#14B8A6", "#6B7685"],
-};
-
-export const QUICK_ROUTES = [
-  { label: "User Exchange", href: "/user/exchange" },
-  { label: "User History", href: "/user/history" },
-];
-
-export const TONAL_STYLES: Record<string, string> = {
-  teal:   "panel",
-  blue:   "panel",
-  red:    "panel",
-  green:  "panel",
-  amber:  "panel",
-  purple: "panel",
-  emerald:"panel",
+  grid: "var(--hair)",
+  axis: "var(--ghost)",
+  tooltipBg: "var(--panel)",
+  tooltipBorder: "var(--frame)",
+  text: "var(--phosphor)",
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export async function fetchJson<T>(url: string, defaultValue: T | null = null): Promise<T> {
   try {
-
-
-
-
     const targetUrl = url.startsWith(API_BASE) ? url : `${API_BASE}${url}`;
     const response = await fetchAPI(targetUrl);
     if (!response.ok) {
@@ -428,6 +310,10 @@ export function percentage(value: number, total: number): number {
   return (value / total) * 100;
 }
 
+/* ------------------------------------------------------------------
+   Status lights — 0-radius. The old rose/amber/emerald ladder is gone:
+   only hazard carries meaning, everything else is a phosphor step.
+   ------------------------------------------------------------------ */
 
 export type StatusLight = {
   bg: string;
@@ -436,23 +322,23 @@ export type StatusLight = {
 };
 
 const STATUS_LIGHTS: Record<string, StatusLight> = {
-  up: { bg: "bg-risk-orange", ring: "ring-risk-orange/20", label: "Active" },
-  down: { bg: "bg-rose-500/80", ring: "ring-rose-500/30", label: "Offline" },
-  degraded: { bg: "bg-amber-500/80", ring: "ring-amber-500/30", label: "Degraded" },
-  info: { bg: "bg-accent-cyan/80", ring: "ring-accent-cyan/30", label: "Info" },
-  success: { bg: "bg-emerald-500/80", ring: "ring-emerald-500/30", label: "Passed" },
-  warning: { bg: "bg-amber-600/80", ring: "ring-amber-600/30", label: "Warning" },
+  up: { bg: "bg-hazard-glass", ring: "ring-hazard/30", label: "Active" },
+  down: { bg: "bg-hazard", ring: "ring-hazard/30", label: "Offline" },
+  degraded: { bg: "bg-hazard-glass/60", ring: "ring-hazard-hair/60", label: "Degraded" },
+  info: { bg: "bg-dim/80", ring: "ring-dim/30", label: "Info" },
+  success: { bg: "bg-hair/60", ring: "ring-frame/30", label: "Passed" },
+  warning: { bg: "bg-hazard-glass/60", ring: "ring-hazard-hair/60", label: "Warning" },
 };
 
 export function LiveIndicator({ status }: { status?: keyof typeof STATUS_LIGHTS }) {
   const t = STATUS_LIGHTS[status ?? "info"] ?? STATUS_LIGHTS.info;
-  return <span className={cn("inline-block h-2 w-2 rounded-full ring-2", t.bg, t.ring, "animate-pulse-slow")} />;
+  return <span className={cn("inline-block h-2 w-2 rounded-none ring-2", t.bg, t.ring, "animate-live-pulse")} />;
 }
 
 export function StatPill({ label, value, tone = "info" }: { label: string; value: string; tone?: keyof typeof STATUS_LIGHTS }) {
   const t = STATUS_LIGHTS[tone] ?? STATUS_LIGHTS.info;
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-[2px] px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider uppercase", t.bg, "text-text-primary")}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-none px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider uppercase", t.bg, "text-phosphor")}>
       {label}
       <span className="opacity-60">{value}</span>
     </span>
@@ -464,19 +350,19 @@ export function SLOBar({ label, value, target }: { label: string; value: string 
     const v = Number(value);
     const t = Number(target);
     if (isNaN(v) || isNaN(t) || !t) return 0;
-    return Math.min(100, Math.max(0, Math.abs(v) / Math.abs(t) * 100));
+    return Math.min(100, Math.max(0, (Math.abs(v) / Math.abs(t)) * 100));
   })();
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-text-muted">{label}</span>
-        <span className="text-[11px] font-medium text-text-secondary">
-          {value} <span className="text-[10px] text-text-muted">/ {target}</span>
+        <span className="text-[11px] font-medium text-ghost">{label}</span>
+        <span className="text-[11px] font-medium text-dim">
+          {value} <span className="text-[10px] text-ghost">/ {target}</span>
         </span>
       </div>
-      <div className="h-1.5 w-full rounded-full bg-bg-elevated/60 overflow-hidden">
+      <div className="h-1.5 w-full rounded-none bg-hair overflow-hidden">
         <div
-          className="h-full rounded-full bg-risk-orange transition-all"
+          className="h-full rounded-none bg-hazard-glass transition-all"
           style={{ width: `${Math.min(100, pct > 100 ? 100 : pct)}%` }}
         />
       </div>
@@ -486,14 +372,14 @@ export function SLOBar({ label, value, target }: { label: string; value: string 
 
 export function StatusBadge({ status, label }: { status: "success" | "danger" | "warning" | "info" | "neutral"; label?: string }) {
   const cls: Record<string, string> = {
-    success: "text-emerald-300 bg-[#171A21] border-emerald-600/80",
-    danger: "text-white bg-accent-red border-rose-500/80",
-    warning: "text-amber-300 bg-[#221508] border-amber-600/80",
-    info: "text-sky-300 bg-[#0a1424] border-sky-600/80",
-    neutral: "text-zinc-400 bg-zinc-900 border-zinc-700",
+    success: "text-dim bg-hair border-frame",
+    danger: "text-hazard bg-hazard-glass border-hazard-hair",
+    warning: "text-hazard-muted bg-hazard-glass/60 border-hazard-hair/60",
+    info: "text-ghost bg-panel border-frame",
+    neutral: "text-dim bg-panel border-frame",
   };
   return (
-    <span className={cn("inline-flex items-center rounded-[2px] px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-wider uppercase border", cls[status], label && "gap-1")}>
+    <span className={cn("inline-flex items-center rounded-none px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-wider uppercase border", cls[status], label && "gap-1")}>
       {label}
       {status}
     </span>
@@ -510,54 +396,28 @@ export function SectionHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-weak font-sans shrink-0">
+    <div className="flex items-center justify-between pb-2 mb-2 border-b border-hair font-sans shrink-0">
       <div>
-        <h4 className="text-sm font-semibold text-text-primary">{title}</h4>
-        {subtitle && <p className="text-[11px] text-text-muted mt-0.5">{subtitle}</p>}
+        <h4 className="text-sm font-semibold text-phosphor">{title}</h4>
+        {subtitle && <p className="text-[11px] text-ghost mt-0.5">{subtitle}</p>}
       </div>
       {right && <div>{right}</div>}
     </div>
   );
 }
 
-
-
-
+/* Severity pill — delegates to the .tag classes in globals.css. */
 export function SeverityPill({ severity }: { severity: string }) {
   const s = severity?.toUpperCase() || "UNKNOWN";
-  if (s === "CRITICAL") {
-    return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[rgba(255,59,0,0.12)] text-[#FF3B00] border border-[rgba(255,59,0,0.25)] shadow-none">
-        CRITICAL
-      </span>
-    );
-  }
-  if (s === "HIGH") {
-    return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-amber-300 border border-amber-600/90 shadow-none">
-        HIGH
-      </span>
-    );
-  }
-  if (s === "MEDIUM" || s === "MED") {
-    return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-bold uppercase tracking-wider bg-[#171A21] text-emerald-300 border border-emerald-600/80 shadow-none">
-        MEDIUM
-      </span>
-    );
-  }
-  if (s === "LOW" || s === "SAFE") {
-    return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-medium uppercase tracking-wider bg-zinc-900 text-zinc-400 border border-zinc-700 shadow-none">
-        {s}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9px] font-mono font-medium uppercase tracking-wider bg-zinc-900 text-zinc-400 border border-zinc-700 shadow-none">
-      {severity}
-    </span>
-  );
+  const variant: Record<string, "critical" | "high" | "medium" | "low" | "outline"> = {
+    CRITICAL: "critical",
+    HIGH: "high",
+    MEDIUM: "medium",
+    MED: "medium",
+    LOW: "low",
+    SAFE: "low",
+  };
+  return <Badge variant={variant[s] ?? "outline"}>{s}</Badge>;
 }
 
 export function CardShell({
@@ -578,12 +438,13 @@ export function CardShell({
   className?: string;
 }) {
   return (
-    <section id={id} className={cn("bg-bg-panel border border-border-weak rounded-xl p-4 md:p-5 shadow-panel transition-all duration-200", className)}>
-      <div className="flex items-center justify-between gap-4 mb-4 pb-3 border-b border-border-weak">
+    <section id={id} className={cn("border border-frame bg-panel rounded-none p-4 md:p-5 transition-all duration-200", className)}>
+      <div className="flex items-center justify-between gap-4 mb-4 pb-3 border-b border-hair">
         <div className="flex items-center gap-2.5">
+          {Icon && <Icon className="h-4 w-4 text-dim" />}
           <div>
-            <h3 className="font-bold text-sm text-text-primary tracking-tight">{title}</h3>
-            {subtitle && <p className="text-xs text-text-muted mt-0.5">{subtitle}</p>}
+            <h3 className="font-bold text-sm text-phosphor tracking-tight">{title}</h3>
+            {subtitle && <p className="text-xs text-ghost mt-0.5">{subtitle}</p>}
           </div>
         </div>
         {action && <div>{action}</div>}
@@ -593,40 +454,61 @@ export function CardShell({
   );
 }
 
+/* MetricCard — accentClass is passed through by callers (border/bg
+   classes); the value colour is now hazard only when the accent itself
+   is hazard, otherwise phosphor. The old amber/red/green sniffing is gone. */
 export function MetricCard({ label, value, hint, accentClass }: { label: string; value: string; hint: string; accentClass: string }) {
-  const isCritical = accentClass.includes("amber") || accentClass.includes("red") || accentClass.includes("critical");
-  const isPositive = accentClass.includes("teal") || accentClass.includes("green") || accentClass.includes("medium");
-  const valueColor = isCritical
-    ? "text-accent-red"
-    : isPositive
-    ? "text-accent-green"
-    : "text-text-primary";
+  const valueColor = accentClass.includes("hazard") ? "text-hazard" : "text-phosphor";
 
   return (
-    <div className="bg-bg-panel border border-border-weak rounded-xl p-4 shadow-panel transition-all hover:border-border-warm/60 group">
-      <p className="text-[11px] font-medium text-text-muted tracking-wide">{label}</p>
+    <div className={cn("border border-frame bg-panel rounded-none p-4 transition-all hover:border-frame/60 group", accentClass)}>
+      <p className="text-[11px] font-medium text-ghost tracking-wide">{label}</p>
       <p className={`mt-2 text-2xl font-bold font-mono tracking-tight ${valueColor} group-hover:scale-[1.01] transition-transform`}>{value}</p>
-      <p className="mt-1.5 text-xs text-text-secondary/80">{hint}</p>
+      <p className="mt-1.5 text-xs text-dim/80">{hint}</p>
     </div>
   );
 }
 
-export function MetricBlock({ label, value, helper, tone }: { label: string; value: string; helper: string; tone: keyof typeof TONAL_STYLES }) {
+/* MetricBlock — tone used to be a no-op. It now selects a real step of
+   the monochrome ladder; hazard is the only accent. */
+const TONE_MAP: Record<string, { bg: string; border: string; text: string }> = {
+  hazard:  { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
+  amber:   { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
+  rose:    { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
+  red:     { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
+  orange:  { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
+  warning: { bg: "bg-hazard-glass/60", border: "border-hazard-hair/60", text: "text-hazard-muted" },
+  danger:  { bg: "bg-hazard", border: "border-hazard", text: "text-hazard" },
+  critical:{ bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
+  teal:    { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
+  emerald: { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
+  green:   { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
+  blue:    { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
+  success: { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
+  slate:   { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
+  gray:    { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
+  grey:    { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
+  neutral: { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
+  info:    { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
+  violet:  { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
+  purple:  { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
+  dim:     { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
+};
+const DEFAULT_TONE = { bg: "bg-hair/40", border: "border-hair", text: "text-dim" };
+
+export function MetricBlock({ label, value, helper, tone }: { label: string; value: string; helper: string; tone?: string }) {
+  const t = TONE_MAP[(tone || "").toLowerCase()] ?? DEFAULT_TONE;
   return (
-    <div className="bg-bg-panel border border-border-weak rounded-xl p-4 shadow-panel transition-all hover:border-border-warm/60">
-      <p className="text-[11px] font-medium text-text-muted tracking-wide">{label}</p>
-      <p className="mt-2 text-2xl font-bold font-mono text-text-primary tracking-tight">{value}</p>
-      <p className="mt-1.5 text-xs text-text-secondary/80">{helper}</p>
+    <div className={cn("border border-frame bg-panel rounded-none p-4 transition-all hover:border-frame/60", t.bg, t.border)}>
+      <p className="text-[11px] font-medium text-ghost tracking-wide">{label}</p>
+      <p className={`mt-2 text-2xl font-bold font-mono tracking-tight ${t.text}`}>{value}</p>
+      <p className="mt-1.5 text-xs text-dim/80">{helper}</p>
     </div>
   );
 }
 
 export function EmptyState({ message }: { message: string }) {
-  return (
-    <div className="bg-bg-panel/40 border border-border-weak/80 rounded-xl py-10 px-4 text-center">
-      <p className="text-xs text-text-secondary max-w-sm mx-auto">{message}</p>
-    </div>
-  );
+  return <Empty message={message} />;
 }
 
 export function TablePager({
@@ -652,9 +534,9 @@ export function TablePager({
   const end = Math.min(itemCount, page * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-bg-panel/60 border border-border-weak rounded-lg text-xs">
-      <span className="text-text-muted">
-        Showing <span className="font-mono text-text-secondary font-medium">{start}-{end}</span> of <span className="font-mono text-text-secondary font-medium">{itemCount}</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-deck/60 border border-frame rounded-none text-xs">
+      <span className="text-ghost">
+        Showing <span className="font-mono text-dim font-medium">{start}-{end}</span> of <span className="font-mono text-dim font-medium">{itemCount}</span>
       </span>
       <div className="flex items-center gap-2">
         {pageSizeOptions && onPageSizeChange ? (
@@ -674,18 +556,18 @@ export function TablePager({
             type="button"
             onClick={onPrev}
             disabled={page <= 1}
-            className="px-2.5 py-1 rounded bg-bg-elevated border border-border-weak text-text-secondary hover:text-text-primary disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="px-2.5 py-1 rounded-none bg-elev border border-frame text-dim hover:text-phosphor disabled:opacity-30 disabled:pointer-events-none transition-colors"
           >
             Prev
           </button>
-          <span className="px-2 text-xs font-mono text-text-muted">
+          <span className="px-2 text-xs font-mono text-ghost">
             {page} / {Math.max(1, totalPages)}
           </span>
           <button
             type="button"
             onClick={onNext}
             disabled={page >= totalPages}
-            className="px-2.5 py-1 rounded bg-bg-elevated border border-border-weak text-text-secondary hover:text-text-primary disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="px-2.5 py-1 rounded-none bg-elev border border-frame text-dim hover:text-phosphor disabled:opacity-30 disabled:pointer-events-none transition-colors"
           >
             Next
           </button>
@@ -695,23 +577,11 @@ export function TablePager({
   );
 }
 
-export function integrityRouteForKey(key: string, ownerRole: string): string {
+export function integrityRouteForKey(key: string): string {
   const basePath = "/reporting/dashboard";
-  if (ownerRole === "system_admin") {
-    if (key.includes("node_endpoints")) return `${basePath}?role=system_admin&feature=2`;
-    if (key.includes("pipeline_metrics")) return `${basePath}?role=system_admin&feature=3`;
-    return `${basePath}?role=system_admin&feature=4`;
-  }
-  if (ownerRole === "ai_data_engineer") {
-    if (key.includes("active_models")) return `${basePath}?role=ai_data_engineer&feature=3`;
-    if (key.includes("feature")) return `${basePath}?role=ai_data_engineer&feature=1`;
-    return `${basePath}?role=ai_data_engineer&feature=0`;
-  }
-  if (ownerRole === "security_analyst") {
-    if (key.includes("blocked")) return `${basePath}?role=security_analyst&feature=2`;
-    return `${basePath}?role=security_analyst&feature=0`;
-  }
-  return `${basePath}?role=compliance_risk_manager&feature=0`;
+  if (key.includes("node_endpoints") || key.includes("pipeline_metrics")) return `${basePath}?feature=15`;
+  if (key.includes("active_models")) return `${basePath}?feature=12`;
+  if (key.includes("feature")) return `${basePath}?feature=11`;
+  if (key.includes("blocked")) return `${basePath}?feature=4`;
+  return `${basePath}?feature=18`;
 }
-
-

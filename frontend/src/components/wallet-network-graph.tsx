@@ -55,15 +55,15 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
   }, [centerAddress, connections]);
 
   const getRiskColor = (score: number) => {
-    if (score >= 80) return '#E61919';
-    if (score >= 50) return '#FF8833';
-    if (score >= 20) return '#4AF626';
-    return '#525262';
+    if (score >= 80) return 'var(--hazard)';
+    if (score >= 50) return 'var(--hazard-dim)';
+    if (score >= 20) return 'var(--phosphor)';
+    return 'var(--ghost)';
   };
 
   if (!connections || connections.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-text-secondary font-mono">
+      <div className="flex flex-col items-center justify-center h-full text-dim font-mono">
         <Link2 className="h-12 w-12 mb-4 opacity-40" />
         <p className="text-center text-xs uppercase">NO CONNECTIONS FOUND</p>
       </div>
@@ -81,7 +81,7 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
             y1="250"
             x2={node.x}
             y2={node.y}
-            stroke={node.risk && node.risk > 50 ? '#E61919' : '#525262'}
+            stroke={node.risk && node.risk > 50 ? 'var(--hazard)' : 'var(--ghost)'}
             strokeWidth={1 + Math.min(('count' in node ? (node as any).count || 0 : 0) / 5, 4)}
             strokeDasharray={node.direction === 'incoming' ? '4 2' : '0'}
           />
@@ -98,7 +98,7 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
               cx={node.x}
               cy={node.y}
               r={node.isCenter ? 30 : 20}
-              fill="#1A1A1A"
+              fill="var(--canvas)"
               stroke={getRiskColor(node.risk || 0)}
               strokeWidth="2"
             />
@@ -107,7 +107,7 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
                 x={node.x - 12}
                 y={node.y - 12}
                 size={24}
-                className="text-text-secondary"
+                className="text-dim"
               />
             ) : (
               <text
@@ -134,15 +134,15 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
       </svg>
 
       {}
-      <div className="absolute bottom-4 left-4 flex flex-col gap-2 text-[10px] font-black uppercase tracking-wider text-text-secondary">
+      <div className="absolute bottom-4 left-4 flex flex-col gap-2 text-[10px] font-black uppercase tracking-wider text-dim">
         <div className="flex items-center gap-2">
-          <div className="w-2 h-2 bg-accent-red" /> High Risk (&gt;80)
+          <div className="w-2 h-2 bg-hazard-glass" /> High Risk (&gt;80)
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-2 h-2 bg-risk-medium" /> Low Risk
+          <div className="w-2 h-2 bg-dim" /> Low Risk
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-1 h-1 bg-border-weak mr-1" /> --- Incoming Flow
+          <div className="w-1 h-1 bg-hair mr-1" /> --- Incoming Flow
         </div>
       </div>
     </div>

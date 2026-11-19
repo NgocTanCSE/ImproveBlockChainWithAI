@@ -39,12 +39,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             className={[
               "rounded-none border px-3 py-2 text-sm  ",
               item.tone === "success"
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-100"
+                ? "border-hair bg-elev/40 text-phosphor"
                 : item.tone === "error"
-                  ? "border-red-500/40 bg-red-500/15 text-red-100"
+                  ? "border-hazard-hair bg-hazard-glass text-hazard"
                   : item.tone === "warning"
-                    ? "border-amber-500/40 bg-amber-500/15 text-amber-100"
-                    : "border-border-weak bg-bg-elevated/15 text-text-primary",
+                    ? "border-hazard-hair/60 bg-hazard-glass/60 text-hazard-muted"
+                    : "border-hair bg-elev/15 text-phosphor",
             ].join(" ")}
           >
             {item.message}

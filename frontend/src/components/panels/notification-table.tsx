@@ -2,11 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { NotificationItem } from "../dashboard-utils";
-import {
-  EmptyState,
-  TablePager,
-  SeverityPill,
-} from "../dashboard-utils";
+import { EmptyState, TablePager, SeverityPill } from "../dashboard-utils";
+
+import { Zone, ZoneBody } from "@/components/ui/zone";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 
 export default function NotificationTable({ notifications }: { notifications: NotificationItem[] }) {
   const [page, setPage] = useState(1);
@@ -24,46 +23,49 @@ export default function NotificationTable({ notifications }: { notifications: No
   }, [page, totalPages]);
 
   if (!notifications.length) {
-    return <EmptyState message="No notification events have been recorded yet." />;
+    return (
+      <Zone label="NOTIFICATIONS">
+        <ZoneBody><EmptyState message="No notification events have been recorded yet." /></ZoneBody>
+      </Zone>
+    );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="overflow-hidden rounded-none border border-border-weak">
-        <table className="min-w-full border-t-2 border-border-weak text-sm">
-          <thead className="bg-bg-panel text-text-muted">
-            <tr>
-              <th className="px-4 py-3 text-left font-medium">Channel</th>
-              <th className="px-4 py-3 text-left font-medium">Recipient</th>
-              <th className="px-4 py-3 text-left font-medium">Severity</th>
-              <th className="px-4 py-3 text-left font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
-            {pagedNotifications.map((notification) => (
-              <tr key={notification.id}>
-                <td className="px-4 py-3">{notification.channel}</td>
-                <td className="px-4 py-3">{notification.recipient}</td>
-                <td className="px-4 py-3"><SeverityPill severity={notification.severity} /></td>
-                <td className="px-4 py-3">{notification.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <TablePager
-        page={page}
-        totalPages={totalPages}
-        onPrev={() => setPage((prev) => Math.max(1, prev - 1))}
-        onNext={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-        itemCount={notifications.length}
-        pageSize={pageSize}
-        pageSizeOptions={pageSizeOptions}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-      />
-    </div>
+    <Zone label="NOTIFICATIONS">
+      <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
+        <div className="overflow-hidden border border-frame rounded-none">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>CHANNEL</TableHead>
+                <TableHead>RECIPIENT</TableHead>
+                <TableHead>SEVERITY</TableHead>
+                <TableHead>STATUS</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pagedNotifications.map((notification) => (
+                <tr key={notification.id} className="border-b border-hair hover:bg-elev/40 transition-colors">
+                  <TableCell className="font-mono text-[0.65rem] uppercase tracking-wider text-ghost">{notification.channel}</TableCell>
+                  <TableCell className="font-mono text-[0.65rem]">{notification.recipient}</TableCell>
+                  <TableCell><SeverityPill severity={notification.severity} /></TableCell>
+                  <TableCell className="font-mono text-[0.65rem] uppercase tracking-wider text-dim">{notification.status}</TableCell>
+                </tr>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        <TablePager
+          page={page}
+          totalPages={totalPages}
+          onPrev={() => setPage((prev) => Math.max(1, prev - 1))}
+          onNext={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+          itemCount={notifications.length}
+          pageSize={pageSize}
+          pageSizeOptions={pageSizeOptions}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+        />
+      </ZoneBody>
+    </Zone>
   );
 }

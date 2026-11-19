@@ -1,27 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { fetchAPI } from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
+import { cn } from "@/lib/utils";
 import type { CaseItem, CaseSummary } from "../dashboard-utils";
-import {
-  MetricBlock,
-  TablePager,
-  formatAddress,
-  formatCompact,
-  formatPercent,
-  STATUS_COLORS,
-  CHART_THEME,
-} from "../dashboard-utils";
-import {
-  Cell,
-  Legend,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
+import { MetricBlock, TablePager, formatAddress, formatCompact, formatPercent, formatDateTime, STATUS_COLORS, CHART_THEME } from "../dashboard-utils";
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Search, ShieldCheck, ShieldAlert, XCircle, Archive } from "lucide-react";
+import { DetailDialog, DetailRow } from "@/components/ui/detail-dialog";
 
 export default function CaseQueuePanel({
   cases,
@@ -44,6 +37,7 @@ export default function CaseQueuePanel({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
   const pageSizeOptions = [8, 20, 50];
+  const [selectedCase, setSelectedCase] = useState<CaseItem | null>(null);
 
   useEffect(() => {
     setMutableCases(cases);
@@ -138,184 +132,177 @@ export default function CaseQueuePanel({
     { name: "Ignored", key: "IGNORED", value: ignored, color: STATUS_COLORS.IGNORED },
   ], [pending, verified, fraud, ignored]);
 
+  const actionButtons = [
+    { label: "CONFIRM FRAUD", action: "CONFIRM_FRAUD" as const, icon: ShieldCheck, variant: "neon-red" },
+    { label: "DISMISS", action: "DISMISS" as const, icon: XCircle, variant: "ghost" },
+    { label: "ESCALATE", action: "ESCALATE" as const, icon: ShieldAlert, variant: "outline" },
+  ];
+
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-4">
-        <MetricBlock label="Pending" value={formatCompact(caseSummary?.totals.PENDING ?? 0)} helper="Case queue" tone="amber" />
-        <MetricBlock label="Verified" value={formatCompact(caseSummary?.totals.VERIFIED ?? 0)} helper="Analyst review" tone="teal" />
-        <MetricBlock label="Fraud" value={formatCompact(caseSummary?.totals.FRAUD ?? 0)} helper="Confirmed risk" tone="amber" />
-        <MetricBlock label="Unassigned" value={formatCompact(caseSummary?.unassigned ?? 0)} helper="Assignment gap" tone="amber" />
-      </div>
-      <div className="grid gap-3 md:grid-cols-4">
-        <MetricBlock label="Total cases" value={formatCompact(cases.length)} helper="Current dataset" tone="teal" />
-        <MetricBlock label="Flagged" value={formatCompact(cases.filter((item) => item.is_flagged).length)} helper="Risk signals" tone="amber" />
-        <MetricBlock label="Assigned" value={formatCompact(cases.filter((item) => Boolean(item.assigned_to)).length)} helper="Has owner" tone="slate" />
-        <MetricBlock label="Ignored" value={formatCompact(ignored)} helper="Closed out" tone="slate" />
-      </div>
+    <>
+    <Zone label="CASE QUEUE">
+      <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
-          <input
-            value={searchTerm}
-            onChange={(event) => {
-              setSearchTerm(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Search tx hash or wallet"
-            className="h-10 w-full rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none transition focus:border-border-weak"
-          />
-        </div>
-        <select
-          value={statusFilter}
-          onChange={(event) => {
-            setStatusFilter(event.target.value);
-            setPage(1);
-          }}
-          className="h-10 rounded-none border border-border-weak bg-bg-panel px-3 text-sm text-text-primary outline-none"
-        >
-          <option value="all">All statuses</option>
-          <option value="PENDING">PENDING</option>
-          <option value="VERIFIED">VERIFIED</option>
-          <option value="FRAUD">FRAUD</option>
-          <option value="ignored">ignored</option>
-        </select>
-      </div>
+        <ZoneGrid cols={4} className="hidden sm:grid">
+          <ZoneCell className="p-2.5"><MetricBlock label="Pending" value={formatCompact(caseSummary?.totals.PENDING ?? 0)} helper="Case queue" tone="amber" /></ZoneCell>
+          <ZoneCell className="p-2.5"><MetricBlock label="Verified" value={formatCompact(caseSummary?.totals.VERIFIED ?? 0)} helper="Analyst review" tone="teal" /></ZoneCell>
+          <ZoneCell className="p-2.5"><MetricBlock label="Fraud" value={formatCompact(caseSummary?.totals.FRAUD ?? 0)} helper="Confirmed risk" tone="amber" /></ZoneCell>
+          <ZoneCell className="p-2.5"><MetricBlock label="Unassigned" value={formatCompact(caseSummary?.unassigned ?? 0)} helper="Assignment gap" tone="amber" /></ZoneCell>
+        </ZoneGrid>
+        <ZoneGrid cols={4} className="hidden sm:grid">
+          <ZoneCell className="p-2.5"><MetricBlock label="Total cases" value={formatCompact(cases.length)} helper="Current dataset" tone="teal" /></ZoneCell>
+          <ZoneCell className="p-2.5"><MetricBlock label="Flagged" value={formatCompact(cases.filter((item) => item.is_flagged).length)} helper="Risk signals" tone="amber" /></ZoneCell>
+          <ZoneCell className="p-2.5"><MetricBlock label="Assigned" value={formatCompact(cases.filter((item) => Boolean(item.assigned_to)).length)} helper="Has owner" tone="slate" /></ZoneCell>
+          <ZoneCell className="p-2.5"><MetricBlock label="Ignored" value={formatCompact(ignored)} helper="Closed out" tone="slate" /></ZoneCell>
+        </ZoneGrid>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-lg border border-border-weak bg-bg-panel/90 p-4 shadow-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-border-weak">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-text-primary">Case Status Mix</h3>
-            </div>
-            <span className="text-xs text-text-muted">Queue breakdown</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1">
+            <Input value={searchTerm} onChange={(event) => { setSearchTerm(event.target.value); setPage(1); }} placeholder="Search tx hash or wallet" className="pl-7" />
+            <Search className="absolute left-2.5 top-2.5 h-3 w-3 text-dim" />
           </div>
-          <div className="h-[260px] w-full pt-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart margin={{ top: 10, right: 10, left: -20, bottom: 10 }}>
-                <Pie
-                  data={chartData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={60}
-                  outerRadius={80}
-                  strokeWidth={2}
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
+          <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} className="terminal-input w-auto">
+            <option value="all">All statuses</option>
+            <option value="PENDING">PENDING</option>
+            <option value="VERIFIED">VERIFIED</option>
+            <option value="FRAUD">FRAUD</option>
+            <option value="ignored">ignored</option>
+          </select>
+        </div>
+
+        <div className="grid gap-[var(--zone-gap)] xl:grid-cols-2">
+
+          {/* — Case status mix — */}
+          <div className="flex flex-col min-h-0">
+            <Zone framed={false} className="flex flex-col min-h-0">
+              <ZoneBody className="min-h-0">
+                <div className="flex items-center justify-between pb-3 border-b border-hair">
+                  <div className="flex items-center gap-2"><Archive className="h-4 w-4 text-dim" /><h3 className="text-sm font-semibold text-phosphor">Case Status Mix</h3></div>
+                  <span className="text-xs text-ghost font-mono">QUEUE BREAKDOWN</span>
+                </div>
+                <div className="h-[260px] w-full pt-4">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart margin={{ top: 10, right: 10, left: -20, bottom: 10 }}>
+                      <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={80} strokeWidth={2}>
+                        {chartData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{ backgroundColor: CHART_THEME.tooltipBg, borderColor: CHART_THEME.tooltipBorder, borderRadius: 0, color: CHART_THEME.text, fontSize: "12px" }}
+                        formatter={(value: number, name: string) => [`${value} cases`, name]}
+                      />
+                      <Legend layout="horizontal" verticalAlign="bottom" align="center" formatter={(value: string, entry: any) => (<span className="text-xs text-ghost">{entry.name}</span>)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </ZoneBody>
+            </Zone>
+          </div>
+
+          {/* — Quick actions — */}
+          <div className="flex flex-col min-h-0">
+            <Zone framed={false} className="flex flex-col min-h-0">
+              <ZoneBody className="flex flex-col gap-3">
+                <h3 className="text-sm font-semibold text-phosphor">Quick actions</h3>
+                <div className="grid gap-2">
+                  {chartData.filter((d) => d.value > 0).map((entry) => (
+                    <div key={entry.key} className="flex items-center justify-between rounded-none border border-frame bg-panel p-3">
+                      <span className="text-sm text-phosphor font-mono uppercase text-[0.65rem] tracking-wider">{entry.name}</span>
+                      <span className="text-sm font-mono font-bold text-phosphor">{entry.value}</span>
+                    </div>
                   ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: CHART_THEME.tooltipBg,
-                    borderColor: CHART_THEME.tooltipBorder,
-                    borderRadius: "8px",
-                    color: CHART_THEME.text,
-                    fontSize: "12px",
-                    boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
-                  }}
-                  formatter={(value: number, name: string) => [`${value} cases`, name]}
-                />
-                <Legend
-                  layout="horizontal"
-                  verticalAlign="bottom"
-                  align="center"
-                  formatter={(value: string, entry: any) => (
-                    <span className="text-xs text-text-muted">{entry.name}</span>
-                  )}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+                </div>
+              </ZoneBody>
+            </Zone>
           </div>
         </div>
 
-        <div className="space-y-3">
-          <p className="text-sm font-semibold text-text-primary">Quick actions</p>
-          <div className="grid gap-2">
-            {chartData.filter((d) => d.value > 0).map((entry) => (
-              <div key={entry.key} className="flex items-center justify-between rounded-none border border-border-weak bg-bg-panel p-3">
-                <span className="text-sm text-text-primary">{entry.name}</span>
-                <span className="text-sm font-semibold text-text-primary">{entry.value}</span>
-              </div>
-            ))}
-          </div>
+        {/* — Case table — */}
+        <div className="overflow-hidden border border-frame rounded-none">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead><button type="button" onClick={() => onSort("tx")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">TX Hash</button></TableHead>
+                <TableHead><button type="button" onClick={() => onSort("risk")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">Risk</button></TableHead>
+                <TableHead><button type="button" onClick={() => onSort("status")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">Status</button></TableHead>
+                <TableHead>FLAG</TableHead>
+                <TableHead>ACTIONS</TableHead>
+                <TableHead>DETAIL</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pagedCases.map((item) => (
+                <tr key={item.tx_hash} className="border-b border-hair hover:bg-elev/40 transition-colors">
+                  <TableCell className="font-mono text-[0.65rem]">{formatAddress(item.tx_hash)}</TableCell>
+                  <TableCell className="font-mono text-[0.65rem]">{item.risk_score != null ? formatPercent(item.risk_score * 100) : "—"}</TableCell>
+                  <TableCell><Badge variant={item.status === "FRAUD" ? "critical" : item.status === "PENDING" ? "high" : item.status === "VERIFIED" ? "safe" : "medium"}>{item.status}</Badge></TableCell>
+                  <TableCell className="font-mono text-[0.65rem] text-dim">{item.flag_reason ?? (item.is_flagged ? "FLAGGED" : "—")}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {actionButtons.map((b) => (
+                        <Button
+                          key={b.action}
+                          type="button"
+                          disabled={actingTxHash === item.tx_hash}
+                          onClick={() => void handleCaseAction(item.tx_hash, b.action)}
+                          variant={b.variant as any}
+                          size="sm"
+                          className="justify-start"
+                        >
+                          {b.icon && <b.icon className="h-3 w-3" />}
+                          {b.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <button type="button" onClick={() => setSelectedCase(item)} className="text-dim hover:text-hazard font-mono uppercase text-[0.65rem] tracking-wider">CASE DETAILS</button>
+                  </TableCell>
+                </tr>
+              ))}
+              {pagedCases.length === 0 ? (
+                <TableRow><TableCell colSpan={6} className="text-center text-ghost">No cases match current filters.</TableCell></TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
         </div>
-      </div>
 
-      <div className="overflow-hidden rounded-none border border-border-weak">
-        <table className="min-w-full border-t-2 border-border-weak text-sm">
-          <thead className="bg-bg-panel text-text-muted">
-            <tr>
-              <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("tx")} className="hover:text-text-primary">TX Hash</button></th>
-              <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("risk")} className="hover:text-text-primary">Risk</button></th>
-              <th className="px-4 py-3 text-left font-medium"><button type="button" onClick={() => onSort("status")} className="hover:text-text-primary">Status</button></th>
-              <th className="px-4 py-3 text-left font-medium">Flag</th>
-              <th className="px-4 py-3 text-left font-medium">Actions</th>
-              <th className="px-4 py-3 text-left font-medium">Detail</th>
-            </tr>
-          </thead>
-          <tbody className="border-t-2 border-border-weak bg-bg-panel text-text-primary">
-            {pagedCases.map((item) => (
-              <tr key={item.tx_hash}>
-                <td className="px-4 py-3 font-mono text-xs">{formatAddress(item.tx_hash)}</td>
-                <td className="px-4 py-3">{item.risk_score != null ? formatPercent(item.risk_score * 100) : "-"}</td>
-                <td className="px-4 py-3">{item.status}</td>
-                <td className="px-4 py-3">{item.flag_reason ?? (item.is_flagged ? "Flagged" : "-")}</td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap gap-1">
-                    <button
-                      type="button"
-                      disabled={actingTxHash === item.tx_hash}
-                      onClick={() => void handleCaseAction(item.tx_hash, "CONFIRM_FRAUD")}
-                      className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
-                    >
-                      Fraud
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actingTxHash === item.tx_hash}
-                      onClick={() => void handleCaseAction(item.tx_hash, "DISMISS")}
-                      className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
-                    >
-                      Dismiss
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actingTxHash === item.tx_hash}
-                      onClick={() => void handleCaseAction(item.tx_hash, "ESCALATE")}
-                      className="rounded-none border border-border-weak bg-bg-elevated px-2 py-1 text-[11px] text-text-primary disabled:opacity-60"
-                    >
-                      Escalate
-                    </button>
-                  </div>
-                </td>
-                <td className="px-4 py-3">
-                  <Link href={`/insights/case/${encodeURIComponent(item.tx_hash)}${contextQuery}`} className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary">
-                    Case
-                    </Link>
-                </td>
-              </tr>
-            ))}
-            {pagedCases.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-sm text-text-primary">No cases match current filters.</td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-      <TablePager
-        page={page}
-        totalPages={totalPages}
-        onPrev={() => setPage((prev) => Math.max(1, prev - 1))}
-        onNext={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-        itemCount={Math.max(totalCount, sortedCases.length)}
-        pageSize={pageSize}
-        pageSizeOptions={pageSizeOptions}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-      />
-    </div>
+        <TablePager
+          page={page}
+          totalPages={totalPages}
+          onPrev={() => setPage((prev) => Math.max(1, prev - 1))}
+          onNext={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+          itemCount={Math.max(totalCount, sortedCases.length)}
+          pageSize={pageSize}
+          pageSizeOptions={pageSizeOptions}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+        />
+      </ZoneBody>
+    </Zone>
+
+      <DetailDialog
+        open={selectedCase !== null}
+        onClose={() => setSelectedCase(null)}
+        title={selectedCase ? `CASE ${selectedCase.tx_hash.slice(0, 12)}…` : "CASE"}
+        subtitle={selectedCase ? `${selectedCase.status.toUpperCase()} · RISK ${selectedCase.risk_score ?? "—"}` : undefined}
+      >
+        {selectedCase ? (
+          <div>
+            <DetailRow label="Tx hash" value={selectedCase.tx_hash} />
+            <DetailRow label="From" value={selectedCase.from_address} />
+            <DetailRow label="To" value={selectedCase.to_address} />
+            <DetailRow label="Value" value={selectedCase.value} />
+            <DetailRow label="Risk score" value={selectedCase.risk_score ?? "—"} hazard={(selectedCase.risk_score ?? 0) > 80} />
+            <DetailRow label="Status" value={selectedCase.status} />
+            <DetailRow label="Assigned to" value={selectedCase.assigned_to || "UNASSIGNED"} />
+            <DetailRow label="Flagged" value={selectedCase.is_flagged ? "YES" : "NO"} hazard={selectedCase.is_flagged} />
+            <DetailRow label="Flag reason" value={selectedCase.flag_reason || "—"} />
+            <DetailRow label="Detected" value={selectedCase.timestamp ? formatDateTime(selectedCase.timestamp) : "—"} />
+            <DetailRow label="Updated" value={selectedCase.updated_at ? formatDateTime(selectedCase.updated_at) : "—"} />
+          </div>
+        ) : null}
+      </DetailDialog>
+    </>
   );
 }

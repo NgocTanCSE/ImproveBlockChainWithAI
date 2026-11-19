@@ -67,78 +67,78 @@ export default function ApiKeyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0c] pt-24 pb-12">
+    <div className="min-h-screen bg-canvas pt-24 pb-12">
       <div className="max-w-4xl mx-auto px-4 space-y-8    duration-700">
         <div>
-          <h1 className="text-3xl font-bold text-text-primary">API & Webhooks</h1>
-          <p className="text-text-muted mt-2">Integrate Blockchain AI Risk assessment directly into your internal systems.</p>
+          <h1 className="text-3xl font-bold text-phosphor">API & Webhooks</h1>
+          <p className="text-ghost mt-2">Integrate Blockchain AI Risk assessment directly into your internal systems.</p>
         </div>
 
-        <Card className="bg-bg-elevated border-border-weak  overflow-hidden">
-          <div className="h-1 bg-bg-elevated from-teal-500 to-blue-500" />
+        <Card className="bg-elev border-hair  overflow-hidden">
+          <div className="h-1 bg-hazard" />
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-xl text-text-primary">Production API Key</CardTitle>
+                <CardTitle className="text-xl text-phosphor">Production API Key</CardTitle>
                 <CardDescription>Use this key to authenticate your server-to-server requests.</CardDescription>
               </div>
-              <Badge className="bg-accent-green/15 text-text-secondary border-border-weak">Live</Badge>
+              <Badge className="bg-hazard-glass/15 text-dim border-hair">Live</Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="relative group">
-              <div className="absolute inset-0 bg-bg-elevated rounded-none blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute inset-0 bg-elev rounded-none opacity-0 group-hover:opacity-100 transition-opacity" />
               <div className="relative flex gap-2">
-                <div className="flex-1 bg-black/40 border border-border-weak rounded-none p-3 font-mono text-text-secondary text-sm overflow-hidden truncate">
+                <div className="flex-1 bg-canvas/80 border border-hair rounded-none p-3 font-mono text-dim text-sm overflow-hidden truncate">
                   {loading ? "Loading..." : apiKey}
                 </div>
-                <Button onClick={handleCopy} className="bg-bg-elevated hover:bg-bg-elevated text-text-primary border-border-weak">
-                  {copied ? <Check className="h-4 w-4 text-text-secondary" /> : <Copy className="h-4 w-4" />}
+                <Button onClick={handleCopy} className="bg-elev hover:bg-elev text-phosphor border-hair">
+                  {copied ? <Check className="h-4 w-4 text-dim" /> : <Copy className="h-4 w-4" />}
                 </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-border-weak">
-              <div className="p-4 rounded-none bg-bg-elevated border border-border-weak">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-hair">
+              <div className="p-4 rounded-none bg-elev border border-hair">
                 <div className="flex items-center gap-2 mb-2">
-                  <Zap className="h-4 w-4 text-text-secondary" />
-                  <span className="text-xs font-medium text-text-muted uppercase tracking-wider">Total API Calls</span>
+                  <Zap className="h-4 w-4 text-dim" />
+                  <span className="text-xs font-medium text-ghost uppercase tracking-wider">Total API Calls</span>
                 </div>
-                <p className="text-xl font-bold text-text-primary">{usageStats?.total_calls?.toLocaleString() || "0"}</p>
+                <p className="text-xl font-bold text-phosphor">{usageStats?.total_calls?.toLocaleString() || "0"}</p>
               </div>
-              <div className="p-4 rounded-none bg-bg-elevated border border-border-weak">
+              <div className="p-4 rounded-none bg-elev border border-hair">
                 <div className="flex items-center gap-2 mb-2">
-                  <Shield className="h-4 w-4 text-text-secondary" />
-                  <span className="text-xs font-medium text-text-muted uppercase tracking-wider">Organization</span>
+                  <Shield className="h-4 w-4 text-dim" />
+                  <span className="text-xs font-medium text-ghost uppercase tracking-wider">Organization</span>
                 </div>
-                <p className="text-xl font-bold text-text-primary">{org?.name || "N/A"}</p>
+                <p className="text-xl font-bold text-phosphor">{org?.name || "N/A"}</p>
               </div>
-              <div className="p-4 rounded-none bg-bg-elevated border border-border-weak">
+              <div className="p-4 rounded-none bg-elev border border-hair">
                 <div className="flex items-center gap-2 mb-2">
-                  <Globe className="h-4 w-4 text-text-secondary" />
-                  <span className="text-xs font-medium text-text-muted uppercase tracking-wider">Avg Response</span>
+                  <Globe className="h-4 w-4 text-dim" />
+                  <span className="text-xs font-medium text-ghost uppercase tracking-wider">Avg Response</span>
                 </div>
-                <p className="text-xl font-bold text-text-primary">{usageStats?.avg_response_ms ? `${usageStats.avg_response_ms}ms` : "N/A"}</p>
+                <p className="text-xl font-bold text-phosphor">{usageStats?.avg_response_ms ? `${usageStats.avg_response_ms}ms` : "N/A"}</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-bg-elevated border-border-weak">
+        <Card className="bg-elev border-hair">
           <CardHeader>
-            <CardTitle className="text-text-primary">Webhook Configuration</CardTitle>
+            <CardTitle className="text-phosphor">Webhook Configuration</CardTitle>
             <CardDescription>Receive real-time notifications for high-risk alerts.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium text-text-muted">Target URL</label>
+              <label className="text-sm font-medium text-ghost">Target URL</label>
               <div className="flex gap-2">
-                <Input placeholder="https://your-api.com/webhooks/risk" className="bg-black/15 border-border-weak text-text-primary" />
-                <Button className="bg-accent-green hover:bg-bg-elevated">Save</Button>
+                <Input placeholder="https://your-api.com/webhooks/risk" className="bg-canvas/15 border-hair text-phosphor" />
+                <Button className="bg-hazard-glass hover:bg-elev">Save</Button>
               </div>
             </div>
             <div className="pt-2">
-              <p className="text-xs text-text-primary italic">Webhooks will be signed using your API Key for security validation.</p>
+              <p className="text-xs text-phosphor italic">Webhooks will be signed using your API Key for security validation.</p>
             </div>
           </CardContent>
         </Card>

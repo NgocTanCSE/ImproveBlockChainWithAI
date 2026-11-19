@@ -12,7 +12,7 @@ describe("lib/utils (src/lib/utils.ts)", () => {
 
     it("merges conflicting tailwind classes via twMerge", () => {
       expect(cn("p-4", "p-2")).toBe("p-2");
-      expect(cn("text-red-500", "text-green-500")).toBe("text-green-500");
+      expect(cn("text-hazard", "text-dim")).toBe("text-dim");
     });
   });
 
@@ -61,10 +61,10 @@ describe("lib/utils (src/lib/utils.ts)", () => {
 
   describe("getRiskColor", () => {
     it("maps score ranges to colors", () => {
-      expect(getRiskColor(95)).toBe("text-cyber-neon-red");
-      expect(getRiskColor(80)).toBe("text-cyber-neon-orange");
-      expect(getRiskColor(60)).toBe("text-cyber-neon-yellow");
-      expect(getRiskColor(30)).toBe("text-cyber-neon-green");
+      expect(getRiskColor(95)).toBe("text-hazard");
+      expect(getRiskColor(80)).toBe("text-hazard-dim");
+      expect(getRiskColor(60)).toBe("text-dim");
+      expect(getRiskColor(30)).toBe("text-ghost");
     });
   });
 
@@ -79,14 +79,14 @@ describe("lib/utils (src/lib/utils.ts)", () => {
 
   describe("getStatusColor", () => {
     it("maps status strings to colors", () => {
-      expect(getStatusColor("active")).toContain("text-cyber-neon-green");
-      expect(getStatusColor("under_review")).toContain("text-cyber-neon-yellow");
-      expect(getStatusColor("suspended")).toContain("text-cyber-neon-orange");
-      expect(getStatusColor("frozen")).toContain("text-cyber-neon-red");
+      expect(getStatusColor("active")).toContain("text-dim");
+      expect(getStatusColor("under_review")).toContain("text-dim");
+      expect(getStatusColor("suspended")).toContain("text-hazard-dim");
+      expect(getStatusColor("frozen")).toContain("text-hazard");
     });
 
     it("defaults for unknown status", () => {
-      expect(getStatusColor("unknown")).toContain("text-cyber-text-muted");
+      expect(getStatusColor("unknown")).toContain("text-ghost");
     });
   });
 });

@@ -42,25 +42,25 @@ export default function UserProfile() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">Hồ Sơ Cá Nhân</h1>
-        <p className="text-text-muted mt-1">Trạng thái demo — không có đăng nhập</p>
+        <h1 className="text-2xl font-bold text-phosphor">Hồ Sơ Cá Nhân</h1>
+        <p className="text-ghost mt-1">Trạng thái demo — không có đăng nhập</p>
       </div>
 
       {}
-      <Card className="bg-[#0f0f16] border-border-weak">
+      <Card className="bg-panel border-hair">
         <CardContent className="p-6">
           <div className="flex items-start gap-6">
-            <div className="flex h-20 w-20 items-center justify-center rounded-none bg-bg-elevated  ">
-              <User className="h-10 w-10 text-text-primary" />
+            <div className="flex h-20 w-20 items-center justify-center rounded-none bg-elev  ">
+              <User className="h-10 w-10 text-phosphor" />
             </div>
             <div className="flex-1">
-              <h2 className="text-xl font-bold text-text-primary">{user.username}</h2>
-              <p className="text-text-muted mt-1">demo@example.local</p>
+              <h2 className="text-xl font-bold text-phosphor">{user.username}</h2>
+              <p className="text-ghost mt-1">demo@example.local</p>
               <div className="flex items-center gap-2 mt-3">
-                <Badge variant="outline" className="border-border-weak text-text-secondary">
+                <Badge variant="outline" className="border-hair text-dim">
                   Demo
                 </Badge>
-                <Badge variant="outline" className="border-border-weak text-text-muted">
+                <Badge variant="outline" className="border-hair text-ghost">
                   Active
                 </Badge>
               </div>
@@ -70,57 +70,57 @@ export default function UserProfile() {
       </Card>
 
       {}
-      <Card className="bg-[#0f0f16] border-border-weak">
+      <Card className="bg-panel border-hair">
         <CardHeader>
-          <CardTitle className="text-text-primary flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-text-secondary" />
+          <CardTitle className="text-phosphor flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-dim" />
             Địa Chỉ Ví
           </CardTitle>
-          <CardDescription className="text-text-muted">
+          <CardDescription className="text-ghost">
             Địa chỉ ví blockchain của tài khoản demo
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-3 p-4 rounded-none bg-bg-elevated border border-border-weak">
-            <p className="flex-1 font-mono text-sm text-text-secondary break-all">
+          <div className="flex items-center gap-3 p-4 rounded-none bg-elev border border-hair">
+            <p className="flex-1 font-mono text-sm text-dim break-all">
               {formatAddress(user.wallet_address)}
             </p>
             <Button
               variant="ghost"
               size="icon"
               onClick={copyAddress}
-              className="text-text-muted hover:text-text-secondary shrink-0"
+              className="text-ghost hover:text-dim shrink-0"
             >
-              {copied ? <Check className="h-4 w-4 text-text-secondary" /> : <Copy className="h-4 w-4" />}
+              {copied ? <Check className="h-4 w-4 text-dim" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
         </CardContent>
       </Card>
 
       {}
-      <Card className="bg-[#0f0f16] border-border-weak">
+      <Card className="bg-panel border-hair">
         <CardHeader>
-          <CardTitle className="text-text-primary flex items-center gap-2">
-            <Mail className="h-5 w-5 text-text-muted" />
+          <CardTitle className="text-phosphor flex items-center gap-2">
+            <Mail className="h-5 w-5 text-ghost" />
             Thông Tin Tài Khoản
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label className="text-text-muted">Tên Đăng Nhập</Label>
+              <Label className="text-ghost">Tên Đăng Nhập</Label>
               <Input
                 value={fullName}
                 disabled
-                className="bg-bg-elevated border-border-weak text-text-secondary"
+                className="bg-elev border-hair text-dim"
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-text-muted">Email</Label>
+              <Label className="text-ghost">Email</Label>
               <Input
                 value="demo@example.local"
                 disabled
-                className="bg-bg-elevated border-border-weak text-text-secondary"
+                className="bg-elev border-hair text-dim"
               />
             </div>
           </div>
@@ -128,13 +128,13 @@ export default function UserProfile() {
       </Card>
 
       {}
-      <Card className="bg-[#0f0f16] border-border-weak">
+      <Card className="bg-panel border-hair">
         <CardHeader>
-          <CardTitle className="text-text-primary flex items-center gap-2">
-            <Bell className="h-5 w-5 text-text-muted" />
+          <CardTitle className="text-phosphor flex items-center gap-2">
+            <Bell className="h-5 w-5 text-ghost" />
             Cài Đặt Thông Báo
           </CardTitle>
-          <CardDescription className="text-text-muted">
+          <CardDescription className="text-ghost">
             Chọn cách nhận thông báo từ hệ thống
           </CardDescription>
         </CardHeader>
@@ -146,13 +146,13 @@ export default function UserProfile() {
           ].map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between p-4 rounded-none bg-bg-elevated border border-border-weak"
+              className="flex items-center justify-between p-4 rounded-none bg-elev border border-hair"
             >
               <div className="flex items-center gap-3">
-                <item.icon className="h-5 w-5 text-text-muted" />
+                <item.icon className="h-5 w-5 text-ghost" />
                 <div>
-                  <p className="text-sm font-medium text-text-primary">{item.label}</p>
-                  <p className="text-xs text-text-primary">{item.desc}</p>
+                  <p className="text-sm font-medium text-phosphor">{item.label}</p>
+                  <p className="text-xs text-phosphor">{item.desc}</p>
                 </div>
               </div>
               <button
@@ -163,11 +163,11 @@ export default function UserProfile() {
                   }))
                 }
                 className={`relative inline-flex h-6 w-11 items-center rounded-none transition-colors ${
-                  notifications[item.key] ? "bg-accent-green" : "bg-bg-elevated"
+                  notifications[item.key] ? "bg-hazard-glass" : "bg-elev"
                 }`}
               >
                 <span
-                  className={`inline-block h-4 w-4 transform rounded-none bg-bg-primary transition-transform ${
+                  className={`inline-block h-4 w-4 transform rounded-none bg-canvas transition-transform ${
                     notifications[item.key] ? "translate-x-6" : "translate-x-1"
                   }`}
                 />
@@ -179,23 +179,23 @@ export default function UserProfile() {
       </Card>
 
       {}
-      <Card className="bg-[#0f0f16] border-border-weak">
+      <Card className="bg-panel border-hair">
         <CardHeader>
-          <CardTitle className="text-text-primary flex items-center gap-2">
-            <Shield className="h-5 w-5 text-text-muted" />
+          <CardTitle className="text-phosphor flex items-center gap-2">
+            <Shield className="h-5 w-5 text-ghost" />
             Bảo Mật
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between p-4 rounded-none bg-bg-elevated border border-border-weak">
+          <div className="flex items-center justify-between p-4 rounded-none bg-elev border border-hair">
             <div className="flex items-center gap-3">
-              <Shield className="h-5 w-5 text-text-secondary" />
+              <Shield className="h-5 w-5 text-dim" />
               <div>
-                <p className="text-sm font-medium text-text-primary">Phiên đăng nhập</p>
-                <p className="text-xs text-text-primary">Một phiên duy nhất, không cần xác thực</p>
+                <p className="text-sm font-medium text-phosphor">Phiên đăng nhập</p>
+                <p className="text-xs text-phosphor">Một phiên duy nhất, không cần xác thực</p>
               </div>
             </div>
-            <span className="text-xs text-text-muted">Active now</span>
+            <span className="text-xs text-ghost">Active now</span>
           </div>
         </CardContent>
       </Card>

@@ -92,14 +92,14 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       <>
         {}
         <div
-          className="fixed inset-0 z-50 bg-black/40 "
+          className="fixed inset-0 z-50 bg-canvas/80 "
           onClick={() => context.onOpenChange(false)}
         />
         {}
         <div
           ref={ref}
           className={cn(
-            "fixed z-50 gap-4 bg-bg-panel p-6   border-border-weak",
+            "fixed z-50 gap-4 bg-panel p-6   border-hair",
             sideClasses[side],
             className
           )}
@@ -107,7 +107,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
         >
           {children}
           <button
-            className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 hover:text-cyber-neon-cyan focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            className="absolute right-4 top-4 rounded-none opacity-70 ring-offset-background transition-opacity hover:opacity-100 hover:text-phosphor focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
             onClick={() => context.onOpenChange(false)}
           >
             <X className="h-4 w-4" />
@@ -154,7 +154,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h2
     ref={ref}
-    className={cn("text-lg font-semibold text-text-primary", className)}
+    className={cn("text-lg font-semibold text-phosphor", className)}
     {...props}
   />
 ));
@@ -166,7 +166,7 @@ const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm text-text-secondary", className)}
+    className={cn("text-sm text-dim", className)}
     {...props}
   />
 ));

@@ -191,12 +191,13 @@ echo "=============================="
 echo "STEP 8: Start on-chain traffic injector"
 echo "=============================="
 cd /app/backend
-if [ "$CHAIN_NODE_UP" -eq 1 ] && [ "${ONCHAIN_INJECTOR_STARTUP:-0}" = "1" ] && [ -x /app/scripts/onchain_traffic_injector.py ]; then
-    python /app/scripts/onchain_traffic_injector.py --count 10000 --rate 20 2>&1 &
+if [ "$CHAIN_NODE_UP" -eq 1 ] && [ "${ONCHAIN_INJECTOR_STARTUP:-1}" = "1" ] && [ -f /app/scripts/onchain_traffic_injector.py ]; then
+    # Tự sinh tx trên chain: số lượng/rate/mix ngẫu nhiên (có logic), đọc env INJECTOR_*
+    python /app/scripts/onchain_traffic_injector.py 2>&1 &
     DTPID=$!
-    echo "On-Chain Injector (startup 10K) PID=$DTPID"
+    echo "On-Chain Traffic Injector PID=$DTPID"
 else
-    echo "ONCHAIN_INJECTOR_STARTUP not set (or no RPC node / no injector script) — skipping startup 10K on-chain injector. /trace + chain ingester still run when a node is up."
+    echo "On-Chain Traffic Injector disabled (ONCHAIN_INJECTOR_STARTUP=0) or no RPC node. /trace + chain ingester still run when a node is up."
     DTPID=""
 fi
 

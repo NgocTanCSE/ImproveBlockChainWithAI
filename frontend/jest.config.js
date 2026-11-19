@@ -12,7 +12,7 @@ module.exports = {
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transform: {
-    '^.+\\.(t|j)sx?$': ['babel-jest', { configFile: './babel.config.js' }],
+    '^.+\\.(t|j)sx?$': ['babel-jest', { configFile: './babel.jest.config.js' }],
   },
   transformIgnorePatterns: [
     '/node_modules/',

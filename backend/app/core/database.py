@@ -76,7 +76,8 @@ def ensure_schema() -> None:
    
     try:
         with engine.begin() as connection:
-           
+            connection.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'))
+            
             connection.execute(
                 text(
                     """
@@ -852,11 +853,7 @@ def ensure_schema() -> None:
                 logger.warning("Applying schema fix: adding blocked_transfers.amount_eth")
                 connection.execute(text("ALTER TABLE blocked_transfers ADD COLUMN amount_eth NUMERIC(12,6)"))
 
-            try:
-                connection.execute(text("SELECT ensure_future_partitions(6)"))
-                logger.info("Ensured future transaction partitions exist")
-            except Exception as partition_err:
-                logger.warning(f"Could not ensure future partitions: {partition_err}")
+            pass
 
     except Exception as schema_error:
        

@@ -217,7 +217,7 @@ def get_system_status(database_session) -> Dict[str, Any]:
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "database": {
-            "url": DATABASE_URL.split("@")[0] if "@" in DATABASE_URL else DATABASE_URL[:50], 
+            "url": DATABASE_URL.split("@")[-1] if "@" in DATABASE_URL else DATABASE_URL[:50], 
             "health": db_health,
         },
         "ai_service": {

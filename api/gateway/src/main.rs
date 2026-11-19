@@ -23,8 +23,8 @@ use tokio::net::TcpStream;
 const NEXT_URL: &str = "127.0.0.1:3001";
 const EVENT_URL: &str = "127.0.0.1:3007";
 const HEAD_TERM: [u8; 4] = [0x0d, 0x0a, 0x0d, 0x0a];
-const MAX_REQUEST: usize = 64 * 1024;
-const MAX_RESPONSE: usize = 64 * 1024;
+const MAX_REQUEST: usize = 8 * 1024 * 1024;
+const MAX_RESPONSE: usize = 32 * 1024 * 1024;
 const BUFFER: usize = 8 * 1024;
 
 #[tokio::main]
@@ -100,6 +100,7 @@ async fn handle_connection(mut stream: TcpStream) -> Result<(), Box<dyn std::err
     //    answer and the gateway knows the relay is complete.
     let mut request = request;
     if !ws_tunnel {
+        strip_accept_encoding(&mut request);
         ensure_connection_close(&mut request);
     }
     upstream.write_all(&request).await?;
@@ -119,6 +120,35 @@ async fn handle_connection(mut stream: TcpStream) -> Result<(), Box<dyn std::err
 
     stream.flush().await?;
     Ok(())
+}
+
+/// Remove any `Accept-Encoding` header from a raw request so the upstream
+/// returns an uncompressed response. The gateway decodes chunked framing as
+/// text, so compressed bodies must never reach it.
+fn strip_accept_encoding(request: &mut Vec<u8>) {
+    let Some(pos) = request.windows(4).position(|w| w == &HEAD_TERM) else {
+        return;
+    };
+    let mut out = Vec::new();
+    let mut start = 0;
+    while let Some(rel) = request[start..pos].windows(2).position(|w| w == b"\r\n") {
+        let line_end = start + rel;
+        let line = &request[start..line_end];
+        if !line.to_ascii_lowercase().starts_with(b"accept-encoding:") {
+            out.extend_from_slice(line);
+            out.extend_from_slice(b"\r\n");
+        }
+        start = line_end + 2;
+    }
+    if start < pos {
+        let line = &request[start..pos];
+        if !line.to_ascii_lowercase().starts_with(b"accept-encoding:") {
+            out.extend_from_slice(line);
+            out.extend_from_slice(b"\r\n");
+        }
+    }
+    out.extend_from_slice(&request[pos..]);
+    *request = out;
 }
 
 /// Given a raw request, ensure the forwarded request carries `Connection:
@@ -298,7 +328,7 @@ async fn read_response_after(
         // The framed body follows. Decode chunked frames into raw bytes and
         // replace the `Transfer-Encoding: chunked` header so the client sees a
         // consistent response.
-        let decoded = read_chunked(upstream).await?;
+        let decoded = read_chunked(partial, upstream).await?;
         let mut bytes = patch_transfer_encoding(headers, decoded.len());
         bytes.extend_from_slice(&decoded);
         return Ok(BackResp { bytes, trail: Vec::new() });
@@ -393,54 +423,49 @@ fn content_length(raw: &[u8]) -> u64 {
 
 /// Read a chunked body from the socket and decode it, returning the raw
 /// (unframed) bytes.
-async fn read_chunked(upstream: &mut TcpStream) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-    let mut out = Vec::new();
+async fn read_chunked(
+    partial: &[u8],
+    upstream: &mut TcpStream,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    // Read everything until the upstream closes (we force `Connection: close`).
+    let mut raw = Vec::from(partial);
     let mut frame = [0u8; BUFFER];
-    let mut line = Vec::new();
     loop {
-        // read the chunk-size line ("<size>\r\n")
-        loop {
-            let n = upstream.read(&mut frame).await?;
-            if n == 0 {
-                return Err("chunked response aborted".into());
-            }
-            let text = from_utf8(&frame[..n]).map_err(|_| {
-                std::io::Error::new(std::io::ErrorKind::InvalidData, "chunked response is not text")
-            })?;
-            line.extend_from_slice(text.as_bytes());
-            if line.ends_with(b"\r\n") {
-                break;
-            }
+        let n = upstream.read(&mut frame).await?;
+        if n == 0 {
+            break;
         }
-        let size = match u64::from_str_radix(from_utf8(&line)?, 16) {
-            Ok(n) => n,
-            Err(_) => return Err("bad chunk size".into()),
-        };
-        let size = size as usize;
+        if raw.len() + n > MAX_RESPONSE {
+            return Err("chunked response too long".into());
+        }
+        raw.extend_from_slice(&frame[..n]);
+    }
+
+    // Decode the chunked framing byte-wise (never assumes UTF-8).
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    loop {
+        let line_end = raw[pos..]
+            .windows(2)
+            .position(|w| w == b"\r\n")
+            .map(|i| pos + i)
+            .ok_or("malformed chunk size line")?;
+        let size_text = std::str::from_utf8(&raw[pos..line_end])?;
+        let size_text = size_text.split(';').next().unwrap_or("").trim();
+        let size = usize::from_str_radix(size_text, 16)?;
+        pos = line_end + 2;
         if size == 0 {
             break;
         }
-        if out.len() + size > MAX_RESPONSE {
-            return Err("chunked response too long".into());
+        if pos + size + 2 > raw.len() {
+            return Err("malformed chunked body".into());
         }
-        let mut pos = 0;
-        while pos < size {
-            let n = upstream.read(&mut frame).await?;
-            if n == 0 {
-                return Err("chunked body aborted".into());
-            }
-            if pos + n > size {
-                return Err("malformed chunked body".into());
-            }
-            out.extend_from_slice(&frame[..n]);
-            pos += n;
-        }
-        // skip the trailing CRLF
-        let n = upstream.read(&mut frame).await?;
-        if n != 2 || frame[0] != b'\r' || frame[1] != b'\n' {
+        out.extend_from_slice(&raw[pos..pos + size]);
+        pos += size;
+        if &raw[pos..pos + 2] != b"\r\n" {
             return Err("malformed chunk trailer".into());
         }
-        line.clear();
+        pos += 2;
     }
     Ok(out)
 }

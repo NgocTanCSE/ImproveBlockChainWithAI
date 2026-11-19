@@ -87,12 +87,12 @@ function formatDateTime(value: string | null): string {
 }
 
 function getRiskTierBadge(score: number | null | undefined): string {
-  if (score == null) return "border-border-weak text-text-muted bg-bg-panel";
+  if (score == null) return "border-hair text-ghost bg-panel";
   const pct = score <= 1 ? score * 100 : score;
-  if (pct >= 80) return "border-red-500/50 bg-red-500/15 text-red-300";
-  if (pct >= 50) return "border-amber-500/50 bg-amber-500/15 text-amber-300";
-  if (pct >= 20) return "border-yellow-500/50 bg-yellow-500/15 text-yellow-300";
-  return "border-emerald-500/50 bg-emerald-500/15 text-emerald-300";
+  if (pct >= 80) return "border-hazard/50 bg-hazard/15 text-hazard";
+  if (pct >= 50) return "border-hazard/50 bg-hazard/15 text-hazard";
+  if (pct >= 20) return "border-hazard/50 bg-hazard/15 text-hazard";
+  return "border-dim/50 bg-dim/15 text-dim";
 }
 
 function getRiskTierLabel(score: number | null | undefined): string {
@@ -107,14 +107,14 @@ function getRiskTierLabel(score: number | null | undefined): string {
 function getStatusBadge(status: string | null | undefined): string {
   switch ((status || "").toUpperCase()) {
     case "FRAUD":
-      return "border-red-500/50 bg-red-500/15 text-red-300";
+      return "border-hazard/50 bg-hazard/15 text-hazard";
     case "VERIFIED":
-      return "border-emerald-500/50 bg-emerald-500/15 text-emerald-300";
+      return "border-dim/50 bg-dim/15 text-dim";
     case "IGNORED":
-      return "border-border-weak bg-bg-elevated text-text-muted";
+      return "border-hair bg-elev text-ghost";
     case "PENDING":
     default:
-      return "border-amber-500/50 bg-amber-500/15 text-amber-300";
+      return "border-hazard/50 bg-hazard/15 text-hazard";
   }
 }
 
@@ -144,10 +144,9 @@ function CaseInsightContent() {
   });
 
   const searchParams = useSearchParams();
-  const role = searchParams.get("role");
   const feature = searchParams.get("feature");
   const chain = searchParams.get("chain") || "ethereum";
-  const backQuery = role || feature ? `?${new URLSearchParams({ role: role ?? "system_admin", feature: feature ?? "0", chain }).toString()}` : "";
+  const backQuery = feature ? `?${new URLSearchParams({ feature: feature ?? "0", chain }).toString()}` : "";
   const backHref = `/reporting/dashboard${backQuery}`;
 
   const handleCopy = () => {
@@ -175,13 +174,13 @@ function CaseInsightContent() {
   const txData = data?.transaction;
 
   return (
-    <div className="min-h-screen bg-bg-panel p-4 md:p-6">
+    <div className="min-h-screen bg-panel p-4 md:p-6">
       <div className="mx-auto max-w-5xl space-y-5">
         {}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-weak pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hair pb-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold text-text-primary">Case Drill-down</h1>
+              <h1 className="text-2xl font-semibold text-phosphor">Case Drill-down</h1>
               {data?.status && (
                 <span className={`px-2 py-0.5 text-xs font-mono font-medium border ${getStatusBadge(data.status)}`}>
                   {data.status}
@@ -189,27 +188,27 @@ function CaseInsightContent() {
               )}
             </div>
             <div className="flex items-center gap-2">
-              <p className="font-mono text-xs text-text-muted break-all">{txHash}</p>
+              <p className="font-mono text-xs text-ghost break-all">{txHash}</p>
               <button
                 type="button"
                 onClick={handleCopy}
                 title="Sao chép Tx Hash"
-                className="inline-flex items-center justify-center p-1 text-text-muted hover:text-text-primary"
+                className="inline-flex items-center justify-center p-1 text-ghost hover:text-phosphor"
               >
-                {copied ? <Check className="h-3.5 w-3.5 text-accent-green" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? <Check className="h-3.5 w-3.5 text-hazard" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </div>
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="text-xs text-text-primary hidden sm:block">
-              <Link href={backHref} className="hover:text-text-secondary">Dashboard</Link>
+            <div className="text-xs text-phosphor hidden sm:block">
+              <Link href={backHref} className="hover:text-dim">Dashboard</Link>
               <span className="mx-2">/</span>
-              <span className="text-text-secondary">Case insight</span>
+              <span className="text-dim">Case insight</span>
             </div>
             <Link
               href={backHref}
-              className="inline-flex items-center gap-2 rounded-none border border-border-weak bg-bg-elevated px-3 py-1.5 text-xs text-text-primary transition hover:border-white/20"
+              className="inline-flex items-center gap-2 rounded-none border border-hair bg-elev px-3 py-1.5 text-xs text-phosphor transition hover:border-white/20"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to context
@@ -237,27 +236,27 @@ function CaseInsightContent() {
         </div>
 
         {}
-        <section className="rounded-none border border-border-weak bg-bg-elevated/40 p-4">
+        <section className="rounded-none border border-hair bg-elev/40 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-text-primary">Xử lý điều tra (Analyst Actions)</h2>
-              <p className="text-xs text-text-muted">Phân loại hoặc chuyển trạng thái của vụ việc này</p>
+              <h2 className="text-sm font-semibold text-phosphor">Xử lý điều tra (Analyst Actions)</h2>
+              <p className="text-xs text-ghost">Phân loại hoặc chuyển trạng thái của vụ việc này</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={!!actingAction}
                 onClick={() => void handleAction("CONFIRM_FRAUD")}
-                className="inline-flex items-center gap-1.5 rounded-none border border-red-500/50 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-none border border-hazard/50 bg-hazard/10 px-3 py-1.5 text-xs font-medium text-hazard transition hover:bg-hazard/20 disabled:opacity-50"
               >
-                {actingAction === "CONFIRM_FRAUD" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5 text-accent-red" />}
+                {actingAction === "CONFIRM_FRAUD" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5 text-hazard" />}
                 Confirm Fraud
               </button>
               <button
                 type="button"
                 disabled={!!actingAction}
                 onClick={() => void handleAction("DISMISS")}
-                className="inline-flex items-center gap-1.5 rounded-none border border-border-weak bg-bg-elevated px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:text-text-primary disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-none border border-hair bg-elev px-3 py-1.5 text-xs font-medium text-dim transition hover:text-phosphor disabled:opacity-50"
               >
                 {actingAction === "DISMISS" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 Dismiss
@@ -266,9 +265,9 @@ function CaseInsightContent() {
                 type="button"
                 disabled={!!actingAction}
                 onClick={() => void handleAction("ESCALATE")}
-                className="inline-flex items-center gap-1.5 rounded-none border border-emerald-500/50 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-none border border-dim/50 bg-dim/10 px-3 py-1.5 text-xs font-medium text-dim transition hover:bg-dim/20 disabled:opacity-50"
               >
-                {actingAction === "ESCALATE" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldAlert className="h-3.5 w-3.5 text-accent-green" />}
+                {actingAction === "ESCALATE" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldAlert className="h-3.5 w-3.5 text-hazard" />}
                 Escalate
               </button>
             </div>
@@ -279,149 +278,149 @@ function CaseInsightContent() {
               value={actionNote}
               onChange={(e) => setActionNote(e.target.value)}
               placeholder="Ghi chú điều tra (tùy chọn, ví dụ: Ví đích tương tác Tornado Cash)..."
-              className="flex-1 rounded-none border border-border-weak bg-bg-panel px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-white/30 focus:outline-none"
+              className="flex-1 rounded-none border border-hair bg-panel px-3 py-1.5 text-xs text-phosphor placeholder:text-ghost focus:border-white/30 focus:outline-none"
             />
           </div>
         </section>
 
         {}
-        <section className="rounded-none border border-border-weak bg-bg-panel p-5">
-          <div className="flex items-center justify-between border-b border-border-weak pb-3 mb-4">
+        <section className="rounded-none border border-hair bg-panel p-5">
+          <div className="flex items-center justify-between border-b border-hair pb-3 mb-4">
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-text-secondary" />
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-text-primary">
+              <Layers className="h-4 w-4 text-dim" />
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-phosphor">
                 Chi tiết giao dịch (Transaction Overview)
               </h2>
             </div>
             {txData?.chain_id && (
-              <span className="rounded-none border border-border-weak bg-bg-elevated px-2 py-0.5 font-mono text-[11px] uppercase text-text-secondary">
+              <span className="rounded-none border border-hair bg-elev px-2 py-0.5 font-mono text-[11px] uppercase text-dim">
                 {txData.chain_id}
               </span>
             )}
           </div>
 
           {isLoading ? (
-            <div className="flex items-center justify-center p-8 text-text-muted gap-2 text-xs">
+            <div className="flex items-center justify-center p-8 text-ghost gap-2 text-xs">
               <Loader2 className="h-4 w-4 animate-spin" />
               Đang tải dữ liệu giao dịch...
             </div>
           ) : txData ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-text-muted">Ví gửi (From Address)</span>
-                <div className="font-mono text-xs text-text-primary break-all bg-bg-elevated p-2.5 border border-border-weak">
+                <span className="text-[11px] uppercase tracking-wider text-ghost">Ví gửi (From Address)</span>
+                <div className="font-mono text-xs text-phosphor break-all bg-elev p-2.5 border border-hair">
                   {txData.from_address || "-"}
                 </div>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-text-muted">Ví nhận (To Address)</span>
-                <div className="font-mono text-xs text-text-primary break-all bg-bg-elevated p-2.5 border border-border-weak">
+                <span className="text-[11px] uppercase tracking-wider text-ghost">Ví nhận (To Address)</span>
+                <div className="font-mono text-xs text-phosphor break-all bg-elev p-2.5 border border-hair">
                   {txData.to_address || "-"}
                 </div>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-text-muted">Giá trị giao dịch (Value)</span>
-                <div className="bg-bg-elevated p-2.5 border border-border-weak flex items-baseline justify-between">
-                  <div className="text-sm font-semibold text-text-primary">
+                <span className="text-[11px] uppercase tracking-wider text-ghost">Giá trị giao dịch (Value)</span>
+                <div className="bg-elev p-2.5 border border-hair flex items-baseline justify-between">
+                  <div className="text-sm font-semibold text-phosphor">
                     {txData.value_eth != null ? `${txData.value_eth.toFixed(4)} ETH` : "-"}
                   </div>
-                  <div className="font-mono text-[10px] text-text-muted truncate ml-2">
+                  <div className="font-mono text-[10px] text-ghost truncate ml-2">
                     {txData.value_wei ? `${txData.value_wei} Wei` : ""}
                   </div>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-text-muted">Khối & Thời gian (Block & Time)</span>
-                <div className="bg-bg-elevated p-2.5 border border-border-weak flex items-baseline justify-between text-xs">
-                  <span className="font-mono text-text-primary">
+                <span className="text-[11px] uppercase tracking-wider text-ghost">Khối & Thời gian (Block & Time)</span>
+                <div className="bg-elev p-2.5 border border-hair flex items-baseline justify-between text-xs">
+                  <span className="font-mono text-phosphor">
                     {txData.block_number != null ? `Block #${txData.block_number}` : "-"}
                   </span>
-                  <span className="text-[11px] text-text-secondary">{formatDateTime(txData.timestamp)}</span>
+                  <span className="text-[11px] text-dim">{formatDateTime(txData.timestamp)}</span>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-text-muted">Trạng thái rủi ro (Risk Status)</span>
-                <div className="bg-bg-elevated p-2.5 border border-border-weak flex items-center justify-between">
+                <span className="text-[11px] uppercase tracking-wider text-ghost">Trạng thái rủi ro (Risk Status)</span>
+                <div className="bg-elev p-2.5 border border-hair flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     {txData.is_flagged ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-accent-red font-medium">
+                      <span className="inline-flex items-center gap-1.5 text-xs text-hazard font-medium">
                         <AlertTriangle className="h-3.5 w-3.5" />
                         Gắn cờ nghi ngờ
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-accent-green font-medium">
+                      <span className="inline-flex items-center gap-1.5 text-xs text-hazard font-medium">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Chưa phát hiện bất thường
                       </span>
                     )}
                   </div>
                   {txData.flag_reason && (
-                    <span className="text-[11px] text-text-muted italic">({txData.flag_reason})</span>
+                    <span className="text-[11px] text-ghost italic">({txData.flag_reason})</span>
                   )}
                 </div>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-text-muted">Thực thi On-chain (Status)</span>
-                <div className="bg-bg-elevated p-2.5 border border-border-weak flex items-center justify-between text-xs">
-                  <span className="text-text-primary">
+                <span className="text-[11px] uppercase tracking-wider text-ghost">Thực thi On-chain (Status)</span>
+                <div className="bg-elev p-2.5 border border-hair flex items-center justify-between text-xs">
+                  <span className="text-phosphor">
                     {txData.status === 1 ? (
-                      <span className="text-accent-green">Thành công (Success)</span>
+                      <span className="text-hazard">Thành công (Success)</span>
                     ) : txData.status === 0 ? (
-                      <span className="text-accent-red">Thất bại (Failed)</span>
+                      <span className="text-hazard">Thất bại (Failed)</span>
                     ) : (
-                      <span className="text-text-muted">Đã xác nhận</span>
+                      <span className="text-ghost">Đã xác nhận</span>
                     )}
                   </span>
                   {txData.gas_used != null && (
-                    <span className="text-[10px] font-mono text-text-muted">Gas used: {txData.gas_used}</span>
+                    <span className="text-[10px] font-mono text-ghost">Gas used: {txData.gas_used}</span>
                   )}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="rounded-none border border-dashed border-border-weak bg-bg-elevated/20 p-6 text-center text-xs text-text-muted">
+            <div className="rounded-none border border-dashed border-hair bg-elev/20 p-6 text-center text-xs text-ghost">
               Không tìm thấy bản ghi giao dịch chi tiết cho mã hash này.
             </div>
           )}
         </section>
 
         {}
-        <section className="rounded-none border border-border-weak bg-bg-panel p-5">
-          <div className="flex items-center gap-2 border-b border-border-weak pb-3 mb-4">
-            <History className="h-4 w-4 text-text-secondary" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-text-primary">
+        <section className="rounded-none border border-hair bg-panel p-5">
+          <div className="flex items-center gap-2 border-b border-hair pb-3 mb-4">
+            <History className="h-4 w-4 text-dim" />
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-phosphor">
               Lịch sử xử lý vụ việc (Case Action Timeline)
             </h2>
           </div>
 
           {isLoading ? (
-            <div className="flex items-center justify-center p-6 text-text-muted gap-2 text-xs">
+            <div className="flex items-center justify-center p-6 text-ghost gap-2 text-xs">
               <Loader2 className="h-4 w-4 animate-spin" />
               Đang tải lịch sử vụ việc...
             </div>
           ) : null}
 
           {error ? (
-            <div className="p-4 text-xs text-accent-red bg-red-500/10 border border-red-500/30">
+            <div className="p-4 text-xs text-hazard bg-hazard/10 border border-hazard/30">
               Không thể tải lịch sử vụ việc. Vui lòng thử lại sau.
             </div>
           ) : null}
 
           {!isLoading && !error && (data?.history || []).length === 0 ? (
-            <div className="rounded-none border border-dashed border-border-weak bg-bg-panel/50 p-8 text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-none bg-bg-elevated text-text-muted border border-border-weak">
+            <div className="rounded-none border border-dashed border-hair bg-panel/50 p-8 text-center">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-none bg-elev text-ghost border border-hair">
                 <Clock className="h-5 w-5" />
               </div>
-              <h3 className="mt-3 text-sm font-medium text-text-primary">
+              <h3 className="mt-3 text-sm font-medium text-phosphor">
                 Chưa có lịch sử xử lý (No Action History)
               </h3>
-              <p className="mt-1 text-xs text-text-muted max-w-md mx-auto leading-relaxed">
-                Vụ việc này đang ở trạng thái <strong className="text-text-primary">{data?.status || "PENDING"}</strong>. Chưa có điều tra viên nào thực hiện phân loại. Bạn có thể sử dụng các nút thao tác phía trên (<strong>Confirm Fraud</strong>, <strong>Dismiss</strong>, <strong>Escalate</strong>) để ghi nhận hành động xử lý.
+              <p className="mt-1 text-xs text-ghost max-w-md mx-auto leading-relaxed">
+                Vụ việc này đang ở trạng thái <strong className="text-phosphor">{data?.status || "PENDING"}</strong>. Chưa có điều tra viên nào thực hiện phân loại. Bạn có thể sử dụng các nút thao tác phía trên (<strong>Confirm Fraud</strong>, <strong>Dismiss</strong>, <strong>Escalate</strong>) để ghi nhận hành động xử lý.
               </p>
             </div>
           ) : null}
@@ -429,22 +428,22 @@ function CaseInsightContent() {
           {!isLoading && !error && (data?.history || []).length > 0 ? (
             <div className="space-y-2.5">
               {(data?.history || []).map((entry) => (
-                <div key={entry.id} className="rounded-none border border-border-weak bg-bg-elevated/60 p-3.5 text-sm">
+                <div key={entry.id} className="rounded-none border border-hair bg-elev/60 p-3.5 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 font-medium text-text-primary">
-                      <History className="h-4 w-4 text-text-muted" />
+                    <span className="inline-flex items-center gap-2 font-medium text-phosphor">
+                      <History className="h-4 w-4 text-ghost" />
                       {entry.action}
                     </span>
                     <span className={`px-2 py-0.5 text-xs font-mono font-medium border ${getStatusBadge(entry.state)}`}>
                       {entry.state}
                     </span>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-text-secondary">
-                    <span>Điều tra viên: <strong className="font-mono text-text-primary">{entry.analyst_id || "System"}</strong></span>
+                  <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-dim">
+                    <span>Điều tra viên: <strong className="font-mono text-phosphor">{entry.analyst_id || "System"}</strong></span>
                     <span>Thời gian: {formatDateTime(entry.created_at)}</span>
                   </div>
                   {entry.note && (
-                    <div className="mt-2 text-xs bg-bg-panel p-2 border border-border-weak/50 text-text-primary">
+                    <div className="mt-2 text-xs bg-panel p-2 border border-hair/50 text-phosphor">
                       {entry.note}
                     </div>
                   )}
@@ -460,7 +459,7 @@ function CaseInsightContent() {
 
 function InsightFallback({ title }: { title: string }) {
   return (
-    <div className="min-h-screen bg-bg-panel p-4 md:p-6 text-text-muted flex items-center justify-center gap-2">
+    <div className="min-h-screen bg-panel p-4 md:p-6 text-ghost flex items-center justify-center gap-2">
       <Loader2 className="h-4 w-4 animate-spin" />
       <span>{title} đang tải...</span>
     </div>
@@ -479,12 +478,12 @@ function Metric({
   subtitle?: string;
 }) {
   return (
-    <div className="rounded-none border border-border-weak bg-bg-panel p-4">
-      <p className="text-xs uppercase tracking-[0.15em] text-text-muted">{title}</p>
+    <div className="rounded-none border border-hair bg-panel p-4">
+      <p className="text-xs uppercase tracking-[0.15em] text-ghost">{title}</p>
       <div className="mt-2 flex items-baseline justify-between gap-2">
-        <p className="text-lg font-semibold text-text-primary break-all">{value}</p>
+        <p className="text-lg font-semibold text-phosphor break-all">{value}</p>
         {subtitle && (
-          <span className={`px-1.5 py-0.5 text-[10px] font-mono uppercase border ${badgeClass || "border-border-weak text-text-muted"}`}>
+          <span className={`px-1.5 py-0.5 text-[10px] font-mono uppercase border ${badgeClass || "border-hair text-ghost"}`}>
             {subtitle}
           </span>
         )}

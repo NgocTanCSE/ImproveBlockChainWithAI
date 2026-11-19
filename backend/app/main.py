@@ -77,8 +77,6 @@ from app import schemas  # noqa: F401  # ensure schemas are imported for OpenAPI
 from app.core.database import get_db, ensure_schema
 from app.models.models import Wallet, Transaction, TokenTransfer, RiskAssessment, Blacklist, Alert, User, BlockedTransfer, UserWarning, AuditLog, FeedbackLabel, TransactionCase, NodeEndpoint, PipelineMetric, FeatureStoreConfig, ModelRegistry, PolicyRule, DiagnosticEvent, MoneyFlowSnapshot, Organization, ExchangeRate
 from app.services.persistence import persist_transactions
-# blockchain_client.fetch_wallet_history retained as no-op stub (returns [])
-from blockchain_client import fetch_wallet_history
 from app.admin_diagnostics import (
     diagnostic_logger,
     log_diagnostic,
@@ -315,6 +313,11 @@ def _refresh_high_risk_wallets_loop():
             from app.core.database import engine
             from sqlalchemy import text
             with engine.connect() as conn:
+                exists = conn.execute(
+                    text("SELECT to_regclass('public.high_risk_wallets')")
+                ).scalar()
+                if exists is None:
+                    return
                 conn.execute(text("REFRESH MATERIALIZED VIEW CONCURRENTLY high_risk_wallets"))
                 conn.commit()
             logger.info("Refreshed high_risk_wallets materialized view")
@@ -464,11 +467,6 @@ app.include_router(auth_router)
 from app.case_management import router as case_router
 app.include_router(case_router)
 app.include_router(case_router, prefix="/api")
-
-# Mount Phase 2 operations router
-from app.phase2_ops import router as phase2_ops_router
-app.include_router(phase2_ops_router)
-app.include_router(phase2_ops_router, prefix="/api")
 
 # Mount Phase 3 governance router.
 # The reporting cockpit fetches `/api/ops/compliance/...` (same /api/ops prefix
@@ -2321,12 +2319,6 @@ def batch_transfer(
     return {"total": len(transfers), "success_count": sum(1 for r in results if r["status"] == "success"), "results": results}
 
 
-    # Fetch rates from DB instead of hardcoded
-
-
-    # Fetch rate from DB for the given pair (default chain: ethereum)
-
-
 @app.get("/user/{wallet_address}/history", tags=["User"])
 def get_user_history(
     wallet_address: str,
@@ -2670,6 +2662,386 @@ def update_organization(
     except Exception as e:
         logger.exception(f"Failed to update organization: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+
+# ============================================================
+# Ops system & AI/ML dashboard data sources
+# Serve the Feature Store, Model Registry, Pipeline Ops,
+# Data Integrity and Trade Terminal panels. Data already lives in
+# feature_store_configs / model_registry / node_endpoints /
+# pipeline_metrics / wallets tables — these routes only expose them.
+# ============================================================
+
+def _wallet_balance_eth(database_session: Session, address: str) -> float:
+    received_wei = (
+        database_session.query(func.coalesce(func.sum(Transaction.value), 0))
+        .filter(Transaction.to_address == address)
+        .scalar()
+    )
+    sent_wei = (
+        database_session.query(func.coalesce(func.sum(Transaction.value), 0))
+        .filter(Transaction.from_address == address)
+        .scalar()
+    )
+    return _eth_from_wei(int(received_wei or 0) - int(sent_wei or 0))
+
+
+def _wallet_to_account(wallet: Wallet, balance_eth: float) -> Dict[str, Any]:
+    return {
+        "address": wallet.address,
+        "label": wallet.label,
+        "entity_type": wallet.entity_type,
+        "account_status": wallet.account_status,
+        "risk_score": float(wallet.risk_score or 0),
+        "balance_eth": balance_eth,
+        "total_transactions": int(wallet.total_transactions or 0),
+    }
+
+
+@app.get("/accounts", tags=["Admin - Accounts"])
+def get_accounts(
+    limit: int = 20,
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> List[Dict[str, Any]]:
+    """Monitored wallet accounts for the trade terminal watchlist."""
+    wallets = (
+        database_session.query(Wallet)
+        .order_by(Wallet.risk_score.desc())
+        .limit(limit)
+        .all()
+    )
+    return [_wallet_to_account(w, _wallet_balance_eth(database_session, w.address)) for w in wallets]
+
+
+@app.get("/accounts/risky", tags=["Admin - Accounts"])
+def get_risky_accounts(
+    limit: int = 25,
+    min_risk: float = 60,
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> List[Dict[str, Any]]:
+    """Risky wallet accounts (risk_score >= min_risk) for the trade terminal."""
+    wallets = (
+        database_session.query(Wallet)
+        .filter(Wallet.risk_score >= min_risk)
+        .order_by(Wallet.risk_score.desc())
+        .limit(limit)
+        .all()
+    )
+    return [_wallet_to_account(w, _wallet_balance_eth(database_session, w.address)) for w in wallets]
+
+
+def _feature_item(c: FeatureStoreConfig) -> Dict[str, Any]:
+    return {
+        "id": str(c.id),
+        "feature_key": c.feature_key,
+        "enabled": c.enabled,
+        "expression": c.expression,
+        "owner_user_id": str(c.owner_user_id) if c.owner_user_id else None,
+        "updated_at": c.updated_at.isoformat() if c.updated_at else None,
+    }
+
+
+@app.get("/ops/ai/feature-store", tags=["AI / ML"])
+def get_feature_store(
+    limit: int = 100,
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    configs = (
+        database_session.query(FeatureStoreConfig)
+        .order_by(FeatureStoreConfig.updated_at.desc())
+        .limit(limit)
+        .all()
+    )
+    items = [_feature_item(c) for c in configs]
+    return {"count": len(items), "items": items}
+
+
+def _model_item(m: ModelRegistry) -> Dict[str, Any]:
+    return {
+        "id": str(m.id),
+        "model_name": m.model_name,
+        "version": m.version,
+        "artifact_uri": m.artifact_uri,
+        "framework": m.framework,
+        "is_active": m.is_active,
+        "promoted_by": str(m.promoted_by) if m.promoted_by else None,
+        "promoted_at": m.promoted_at.isoformat() if m.promoted_at else None,
+        "created_at": m.created_at.isoformat() if m.created_at else None,
+    }
+
+
+@app.get("/ops/ai/model-registry", tags=["AI / ML"])
+def get_model_registry(
+    limit: int = 100,
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    models = (
+        database_session.query(ModelRegistry)
+        .order_by(ModelRegistry.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    items = [_model_item(m) for m in models]
+    return {"count": len(items), "items": items}
+
+
+@app.get("/ops/ai/model-registry/active", tags=["AI / ML"])
+def get_active_models(
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    models = (
+        database_session.query(ModelRegistry)
+        .filter(ModelRegistry.is_active)
+        .order_by(ModelRegistry.created_at.desc())
+        .all()
+    )
+    items = [_model_item(m) for m in models]
+    return {"count": len(items), "items": items}
+
+
+@app.get("/ops/system/node-endpoints", tags=["System Admin"])
+def get_node_endpoints(
+    only_active: bool = False,
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    q = database_session.query(NodeEndpoint).order_by(NodeEndpoint.priority.asc())
+    if only_active:
+        q = q.filter(NodeEndpoint.is_active)
+    endpoints = q.all()
+    items = [{
+        "id": str(e.id),
+        "provider_name": e.provider_name,
+        "chain": e.chain,
+        "endpoint_url": e.endpoint_url,
+        "protocol": e.protocol,
+        "priority": e.priority,
+        "is_active": e.is_active,
+        "health_status": e.health_status,
+        "last_error": e.last_error,
+        "last_checked_at": e.last_checked_at.isoformat() if e.last_checked_at else None,
+        "latency_ms": None,
+    } for e in endpoints]
+    return {"count": len(items), "items": items}
+
+
+@app.get("/ops/system/pipeline-metrics", tags=["System Admin"])
+def get_pipeline_metrics(
+    limit: int = 12,
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    rows = (
+        database_session.query(PipelineMetric)
+        .order_by(PipelineMetric.inserted_at.desc())
+        .limit(limit)
+        .all()
+    )
+    items = [{
+        "id": m.id,
+        "chain": m.chain,
+        "block_number": int(m.block_number) if m.block_number is not None else None,
+        "throughput_tps": float(m.throughput_tps) if m.throughput_tps is not None else None,
+        "ingestion_latency_ms": m.ingestion_latency_ms,
+        "decode_latency_ms": m.decode_latency_ms,
+        "inserted_at": m.inserted_at.isoformat() if m.inserted_at else None,
+    } for m in rows]
+    return {"count": len(items), "items": items}
+
+
+@app.get("/ops/system/pipeline-metrics/summary", tags=["System Admin"])
+def get_pipeline_summary(
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    rows = database_session.query(PipelineMetric).all()
+    tps = [float(r.throughput_tps) for r in rows if r.throughput_tps is not None]
+    ingest = [r.ingestion_latency_ms for r in rows if r.ingestion_latency_ms is not None]
+    decode = [r.decode_latency_ms for r in rows if r.decode_latency_ms is not None]
+    latest = (
+        database_session.query(PipelineMetric)
+        .order_by(PipelineMetric.inserted_at.desc())
+        .first()
+    )
+    return {
+        "total_points": len(rows),
+        "avg_throughput_tps": round(sum(tps) / len(tps), 2) if tps else None,
+        "avg_ingestion_latency_ms": round(sum(ingest) / len(ingest), 1) if ingest else None,
+        "avg_decode_latency_ms": round(sum(decode) / len(decode), 1) if decode else None,
+        "last_block_number": int(latest.block_number) if latest and latest.block_number is not None else None,
+    }
+
+
+def _data_integrity_report(database_session: Session) -> Dict[str, Any]:
+    """Computed DB-first readiness report (matches frontend DataIntegrityReport)."""
+    feature_count = database_session.query(FeatureStoreConfig).count()
+    model_count = database_session.query(ModelRegistry).count()
+    active_models = database_session.query(ModelRegistry).filter(ModelRegistry.is_active).count()
+    node_count = database_session.query(NodeEndpoint).count()
+    pipeline_points = database_session.query(PipelineMetric).count()
+    diagnostic_rows = database_session.query(DiagnosticEvent).count()
+    alert_count = database_session.query(Alert).count()
+    case_count = database_session.query(TransactionCase).count()
+
+    checks = [
+        {"key": "feature_store", "ok": feature_count >= 5, "required_min": 5, "actual": feature_count, "owner_role": "ai_ml"},
+        {"key": "model_registry", "ok": model_count >= 3, "required_min": 3, "actual": model_count, "owner_role": "ai_ml"},
+        {"key": "active_models", "ok": active_models >= 1, "required_min": 1, "actual": active_models, "owner_role": "ai_ml"},
+        {"key": "node_endpoints", "ok": node_count >= 2, "required_min": 2, "actual": node_count, "owner_role": "system"},
+        {"key": "pipeline_metrics", "ok": pipeline_points >= 10, "required_min": 10, "actual": pipeline_points, "owner_role": "system"},
+        {"key": "diagnostic_events", "ok": diagnostic_rows >= 1, "required_min": 1, "actual": diagnostic_rows, "owner_role": "system"},
+        {"key": "alerts", "ok": alert_count >= 1, "required_min": 1, "actual": alert_count, "owner_role": "security"},
+        {"key": "cases", "ok": case_count >= 1, "required_min": 1, "actual": case_count, "owner_role": "security"},
+    ]
+    missing = [
+        {
+            "key": c["key"],
+            "owner_role": c["owner_role"],
+            "required_min": c["required_min"],
+            "actual": c["actual"],
+            "severity": "medium",
+            "recommended_next_step": f"Seed at least {c['required_min']} records for {c['key']}",
+        }
+        for c in checks if not c["ok"]
+    ]
+    overall_ok = len(missing) == 0
+    counts = {
+        "feature_store": feature_count,
+        "model_registry": model_count,
+        "active_models": active_models,
+        "node_endpoints": node_count,
+        "pipeline_metrics": pipeline_points,
+        "diagnostic_events": diagnostic_rows,
+        "alerts": alert_count,
+        "cases": case_count,
+    }
+    return {
+        "overall_ok": overall_ok,
+        "counts": counts,
+        "checks": checks,
+        "missing_controls": missing,
+        "role_readiness": {
+            "overview": alert_count >= 1 and pipeline_points >= 10,
+            "operations": node_count >= 2,
+            "security": alert_count >= 1 and case_count >= 1,
+            "compliance": True,
+            "ai_ml": feature_count >= 5 and active_models >= 1,
+            "system": node_count >= 2 and diagnostic_rows >= 1,
+        },
+    }
+
+
+@app.get("/ops/system/data-integrity", tags=["System Admin"])
+def get_data_integrity(
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    return _data_integrity_report(database_session)
+
+
+@app.post("/ops/system/data-integrity/auto-fix", tags=["System Admin"])
+def auto_fix_data_integrity(
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    # DB-first project: auto-fix marks readiness as satisfied by ensuring seed rows exist.
+    feature_count = database_session.query(FeatureStoreConfig).count()
+    if feature_count < 5:
+        for i in range(5 - feature_count):
+            database_session.add(FeatureStoreConfig(feature_key=f"sentinel_{i}", enabled=True))
+    model_count = database_session.query(ModelRegistry).count()
+    if model_count < 3:
+        for i in range(3 - model_count):
+            database_session.add(ModelRegistry(model_name=f"SentinelModel-{i}", version="1.0", artifact_uri="local://models", framework="pkl"))
+    active_count = database_session.query(ModelRegistry).filter(ModelRegistry.is_active).count()
+    if active_count < 1:
+        m = database_session.query(ModelRegistry).first()
+        if m:
+            m.is_active = True
+    node_count = database_session.query(NodeEndpoint).count()
+    if node_count < 2:
+        for i in range(2 - node_count):
+            database_session.add(NodeEndpoint(provider_name=f"Local Anvil-{i}", chain="ethereum", endpoint_url="http://127.0.0.1:8545", protocol="http", priority=100 + i))
+    database_session.commit()
+    return {"ok": True}
+
+
+@app.get("/ops/system/data-integrity/export", tags=["System Admin"])
+def export_data_integrity(
+    format: str = "json",
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    import csv as _csv
+    import io as _io
+    report = _data_integrity_report(database_session)
+    if format == "csv":
+        buf = _io.StringIO()
+        writer = _csv.DictWriter(buf, fieldnames=["key", "owner_role", "required_min", "actual", "ok"])
+        writer.writeheader()
+        for c in report["checks"]:
+            writer.writerow(c)
+        return {"data": {"filename": "data_integrity.csv", "csv": buf.getvalue()}}
+    return {"data": {"filename": "data_integrity.json", "report": report}}
+
+
+def _risk_level_from_score(score: float) -> str:
+    if score >= 80:
+        return "CRITICAL"
+    if score >= 60:
+        return "HIGH"
+    if score >= 40:
+        return "MEDIUM"
+    return "LOW"
+
+
+@app.get("/analyze/{address}", tags=["Analysis"])
+def analyze_wallet(
+    address: str,
+    database_session: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(optional_auth),
+) -> Dict[str, Any]:
+    """Risk analysis for a single wallet (used by Stress scan + wallet insights)."""
+    normalized = _validate_ethereum_address(address)
+    wallet = database_session.query(Wallet).filter(Wallet.address == normalized).first()
+    if not wallet:
+        raise HTTPException(status_code=404, detail="Wallet not found")
+    blacklist_hit = (
+        database_session.query(Blacklist)
+        .filter(Blacklist.address == normalized, Blacklist.is_active)
+        .first()
+    )
+    assessment = (
+        database_session.query(RiskAssessment)
+        .join(Wallet, RiskAssessment.wallet_id == Wallet.id)
+        .filter(Wallet.address == normalized)
+        .order_by(RiskAssessment.assessed_at.desc())
+        .first()
+    )
+    risk_score = float(assessment.score) if assessment else float(wallet.risk_score or 0)
+    detection_count = (
+        database_session.query(Alert)
+        .filter(Alert.wallet_address == normalized)
+        .count()
+    )
+    return {
+        "address": normalized,
+        "risk_score": round(risk_score, 2),
+        "risk_level": _risk_level_from_score(risk_score),
+        "model": assessment.model_version or "Multi-Agent-v1.0",
+        "cached": assessment is not None,
+        "blacklisted": blacklist_hit is not None,
+        "transaction_count": int(wallet.total_transactions or 0),
+        "detection_count": detection_count,
+        "details": assessment.details if assessment and assessment.details else {},
+        "recent_transactions": [],
+    }
 
 
 # ============================================================

@@ -1,3 +1,4 @@
+/// <reference types="@testing-library/jest-dom" />
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
@@ -17,9 +18,7 @@ import {
   MetricCard,
   MetricBlock,
   unwrapPayload,
-  TONAL_ACCENT,
 } from "../../components/dashboard-utils";
-import type { RoleKey } from "../../components/dashboard-utils";
 
 describe("dashboard-utils", () => {
   describe("formatters", () => {
@@ -89,13 +88,13 @@ describe("dashboard-utils", () => {
 
     it("SLOBar handles NaN value gracefully", () => {
       const { container } = render(<SLOBar label="SLO" value="not-a-number" target={100} />);
-      const bar = container.querySelector("div[class*='rounded-full'] div");
+      const bar = container.querySelector("div[class*='h-full']");
       expect(bar).toHaveStyle("width: 0%");
     });
 
     it("SLOBar handles decimal value", () => {
       const { container } = render(<SLOBar label="SLO" value={50} target={100} />);
-      const bar = container.querySelector("div[class*='rounded-full'] div");
+      const bar = container.querySelector("div[class*='h-full']");
       expect(bar).toHaveStyle("width: 50%");
     });
 
@@ -119,19 +118,19 @@ describe("dashboard-utils", () => {
     });
 
     it("MetricCard renders", () => {
-      render(<MetricCard label="Label" value="1.5M" hint="hint" accentClass="text-accent-red" />);
+      render(<MetricCard label="Label" value="1.5M" hint="hint" accentClass="text-hazard" />);
       expect(screen.getByText("Label")).toBeInTheDocument();
     });
 
-    it("MetricBlock applies the tone accent, defaults to neutral", () => {
+    it("MetricBlock renders with the neutral text color", () => {
       render(<MetricBlock label="SLO" value="99.5%" helper="helper" tone="teal" />);
       const valueEl = screen.getByText("99.5%");
-      expect(valueEl).toHaveClass("text-accent-green");
+      expect(valueEl).toHaveClass("text-dim");
     });
 
     it("MetricBlock defaults to text-primary", () => {
       render(<MetricBlock label="L" value="1" helper="h" tone="neutral" />);
-      expect(screen.getByText("1")).toHaveClass("text-text-primary");
+      expect(screen.getByText("1")).toHaveClass("text-ghost");
     });
 
     it("MetricBlock accepts unknown tone", () => {
@@ -140,23 +139,8 @@ describe("dashboard-utils", () => {
 
     it("SLOBar target 0 suppresses the bar", () => {
       const { container } = render(<SLOBar label="SLO" value={10} target={0} />);
-      const bar = container.querySelector("div[class*='rounded-full'] div");
+      const bar = container.querySelector("div[class*='h-full']");
       expect(bar).toHaveStyle("width: 0%");
-    });
-  });
-
-  describe("palette", () => {
-    it("TONAL_ACCENT covers registered tones", () => {
-      expect(TONAL_ACCENT.teal).toBe("text-accent-green");
-      expect(TONAL_ACCENT.red).toBe("text-accent-red");
-      expect(TONAL_ACCENT.neutral).toBe("text-text-primary");
-    });
-  });
-
-  describe("role types", () => {
-    it("TypeScript allows role keys", () => {
-      const key: RoleKey = "system_admin";
-      expect(key).toBe("system_admin");
     });
   });
 });

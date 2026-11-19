@@ -17,7 +17,7 @@ COPY api/event-service/ /app/event-service/
 ENV CARGO_HOME=/usr/local/cargo
 RUN cargo build --release --manifest-path /app/gateway/Cargo.toml \
      && cargo build --release --manifest-path /app/event-service/Cargo.toml \
-     && ls -la /app/target/release/gateway /app/target/release/event-service
+     && ls -la /app/gateway/target/release/gateway /app/event-service/target/release/event-service
 
 FROM python:3.11-slim AS runtime
 
@@ -52,8 +52,8 @@ if [ -d /app/ai ]; then
 fi
 EOF
 
-COPY --from=rust-builder /app/target/release/gateway /app/gateway/gateway
-COPY --from=rust-builder /app/target/release/event-service /app/event-service/event-service
+COPY --from=rust-builder /app/gateway/target/release/gateway /app/gateway/gateway
+COPY --from=rust-builder /app/event-service/target/release/event-service /app/event-service/event-service
 
 COPY scripts/ ./scripts/
 

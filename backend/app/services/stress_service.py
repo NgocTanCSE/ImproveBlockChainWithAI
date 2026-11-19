@@ -329,7 +329,7 @@ class StressOrchestrator:
         self.tp = 0
         self.fp = 0
         self.fp_cases: Dict[str, int] = {}
-        self.events: deque = deque(maxlen=1000)
+        self._events: deque = deque(maxlen=1000)
 
    
     def start(self, rate: float = 5.0, case_mix: str = "mixed", seed: str = "sentinel-stress") -> None:
@@ -370,7 +370,7 @@ class StressOrchestrator:
 
     def events(self, limit: int = 50) -> List[Dict[str, Any]]:
         with self._lock:
-            items = list(self.events)
+            items = list(self._events)
         return items[-limit:][::-1] 
 
    
@@ -386,7 +386,7 @@ class StressOrchestrator:
         self.tp = 0
         self.fp = 0
         self.fp_cases = {}
-        self.events.clear()
+        self._events.clear()
 
     def _loop(self, rng: random.Random) -> None:
         interval = 1.0 / self._rate
@@ -449,7 +449,7 @@ class StressOrchestrator:
                         self.fp_cases[case_type] = self.fp_cases.get(case_type, 0) + 1
                     if event["blocked"]:
                         self.blocked += 1
-                    self.events.append(event)
+                    self._events.append(event)
 
                 time.sleep(interval)
             except Exception:
@@ -635,7 +635,7 @@ def stress_events(
     current_user: Optional[Any] = Depends(optional_auth),
 ) -> Dict[str, Any]:
     """Recent injected transaction events (newest first) for the FE log table."""
-    events = list(orchestrator.events)[:limit]
+    events = orchestrator.events(limit=limit)
     if case_type:
         events = [e for e in events if e.get("case_type") == case_type]
     return {"events": events, "count": len(events)}

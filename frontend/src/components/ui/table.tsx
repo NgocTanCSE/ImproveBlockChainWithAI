@@ -1,6 +1,10 @@
 import * as React from "react";
-
 import { cn } from "@/lib/utils";
+
+/*
+ * Razor data table — 1px hairline grid, mono, uppercase headers.
+ * API-compatible with the shadcn Table.
+ */
 
 const Table = React.forwardRef<
   HTMLTableElement,
@@ -9,7 +13,7 @@ const Table = React.forwardRef<
   <div className="relative w-full overflow-auto">
     <table
       ref={ref}
-      className={cn("w-full caption-bottom text-sm", className)}
+      className={cn("data-table", className)}
       {...props}
     />
   </div>
@@ -20,11 +24,7 @@ const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead
-    ref={ref}
-    className={cn("[&_tr]:border-b border-border-weak", className)}
-    {...props}
-  />
+  <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />
 ));
 TableHeader.displayName = "TableHeader";
 
@@ -32,11 +32,7 @@ const TableBody = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <tbody
-    ref={ref}
-    className={cn("[&_tr:last-child]:border-0", className)}
-    {...props}
-  />
+  <tbody ref={ref} className={cn("[&_tr:last-child]:border-0", className)} {...props} />
 ));
 TableBody.displayName = "TableBody";
 
@@ -47,7 +43,7 @@ const TableFooter = React.forwardRef<
   <tfoot
     ref={ref}
     className={cn(
-      "border-t border-border-weak bg-bg-elevated font-medium [&>tr]:last:border-b-0",
+      "border-t border-frame bg-elev font-mono font-bold uppercase tracking-[0.06em] text-[0.625rem] text-dim [&>tr]:last:border-b-0",
       className
     )}
     {...props}
@@ -61,10 +57,7 @@ const TableRow = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <tr
     ref={ref}
-    className={cn(
-      "border-b border-border-weak transition-colors hover:bg-bg-elevated data-[state=selected]:bg-bg-elevated",
-      className
-    )}
+    className={cn("border-b border-hair transition-colors hover:bg-elev/40", className)}
     {...props}
   />
 ));
@@ -77,7 +70,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-12 px-4 text-left align-middle font-medium text-text-secondary [&:has([role=checkbox])]:pr-0 bg-cyber-bg-darker",
+      "px-2.5 py-1.5 text-left font-mono font-bold uppercase tracking-[0.07em] text-dim whitespace-nowrap [&:has([role=checkbox])]:pr-0",
       className
     )}
     {...props}
@@ -91,7 +84,7 @@ const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn("p-4 align-middle [&:has([role=checkbox])]:pr-0", className)}
+    className={cn("px-2.5 py-1.5 align-middle [&:has([role=checkbox])]:pr-0", className)}
     {...props}
   />
 ));
@@ -103,7 +96,7 @@ const TableCaption = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <caption
     ref={ref}
-    className={cn("mt-4 text-sm text-text-muted", className)}
+    className={cn("mt-3 text-left font-mono text-[0.65rem] font-bold uppercase tracking-[0.08em] text-ghost", className)}
     {...props}
   />
 ));
@@ -119,5 +112,3 @@ export {
   TableCell,
   TableCaption,
 };
-
-

@@ -1,29 +1,28 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-
 import { cn } from "@/lib/utils";
 
+/*
+ * Phosphor tag — severity / status marker. Monochrome + hazard only.
+ * API-compatible with the shadcn Badge.
+ */
+
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider transition-colors focus:outline-none shrink-0",
+  "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono font-bold text-[0.625rem] uppercase tracking-[0.06em] border shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-bg-panel text-text-secondary",
-        secondary: "bg-bg-panel text-text-secondary",
-        
-
-        destructive:
-          "bg-[rgba(255,59,0,0.12)] text-[#FF3B00] border border-[rgba(255,59,0,0.25)]",
-        success: "bg-bg-panel text-text-secondary",
-        warning: "bg-bg-panel text-text-secondary",
-        info: "bg-bg-panel text-text-secondary",
-        outline: "text-text-primary border border-border-warm",
-
-        critical:
-          "bg-[rgba(255,59,0,0.12)] text-[#FF3B00] border border-[rgba(255,59,0,0.25)]",
-        high: "bg-bg-panel text-text-secondary",
-        medium: "bg-bg-panel text-text-secondary",
-        low: "bg-bg-panel text-text-secondary",
+        default: "tag-critical",
+        secondary: "tag-high",
+        outline: "tag-neutral",
+        destructive: "tag-critical",
+        critical: "tag-critical",
+        high: "tag-high",
+        medium: "tag-medium",
+        low: "tag-low",
+        safe: "tag-safe",
+        info: "tag-info",
+        live: "tag-live",
       },
     },
     defaultVariants: {
@@ -38,10 +37,8 @@ export interface BadgeProps
 
 function Badge({ className, variant, ...props }: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <div className={cn(badgeVariants({ variant, className }))} {...props} />
   );
 }
 
 export { Badge, badgeVariants };
-
-

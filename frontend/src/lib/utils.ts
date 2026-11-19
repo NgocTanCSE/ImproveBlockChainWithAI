@@ -33,17 +33,17 @@ export function formatNumber(num: number | undefined | null): string {
 }
 
 export function getRiskColor(score: number): string {
-  if (score >= 90) return "text-cyber-neon-red";
-  if (score >= 70) return "text-cyber-neon-orange";
-  if (score >= 50) return "text-cyber-neon-yellow";
-  return "text-cyber-neon-green";
+  if (score >= 90) return "text-hazard";
+  if (score >= 70) return "text-hazard-dim";
+  if (score >= 50) return "text-dim";
+  return "text-ghost";
 }
 
 export function getRiskBgColor(score: number): string {
-  if (score >= 90) return "bg-cyber-neon-red/20 border-cyber-neon-red/50";
-  if (score >= 70) return "bg-cyber-neon-orange/20 border-cyber-neon-orange/50";
-  if (score >= 50) return "bg-cyber-neon-yellow/20 border-cyber-neon-yellow/50";
-  return "bg-cyber-neon-green/20 border-cyber-neon-green/50";
+  if (score >= 90) return "bg-hazard-glass border-hazard-hair";
+  if (score >= 70) return "bg-hazard-glass/60 border-hazard-hair/60";
+  if (score >= 50) return "bg-hair border-frame";
+  return "bg-hair border-frame";
 }
 
 export function getRiskLevel(score: number): string {
@@ -55,16 +55,11 @@ export function getRiskLevel(score: number): string {
 
 export function getStatusColor(status: string): string {
   switch (status) {
-    case "active":
-      return "text-cyber-neon-green bg-cyber-neon-green/20 border-cyber-neon-green/50";
-    case "under_review":
-      return "text-cyber-neon-yellow bg-cyber-neon-yellow/20 border-cyber-neon-yellow/50";
-    case "suspended":
-      return "text-cyber-neon-orange bg-cyber-neon-orange/20 border-cyber-neon-orange/50";
-    case "frozen":
-      return "text-cyber-neon-red bg-cyber-neon-red/20 border-cyber-neon-red/50";
-    default:
-      return "text-cyber-text-muted bg-cyber-bg-card border-cyber-border";
+    case "active": return "text-dim bg-hair border-frame";
+    case "under_review": return "text-dim bg-hair border-frame";
+    case "suspended": return "text-hazard-dim bg-hazard-glass border-hazard-hair";
+    case "frozen": return "text-hazard bg-hazard-glass border-hazard-hair";
+    default: return "text-ghost bg-panel border-frame";
   }
 }
 

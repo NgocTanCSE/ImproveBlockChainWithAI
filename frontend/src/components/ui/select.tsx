@@ -19,7 +19,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between rounded-none border border-border-weak bg-bg-elevated px-3 py-2 text-sm text-text-primary ring-offset-background placeholder:text-text-primary focus:outline-none focus:ring-2 focus:ring-white/15 focus:border-white/15 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 transition-all ",
+      "flex h-10 w-full items-center justify-between rounded-none border border-hair bg-elev px-3 py-2 text-sm text-phosphor ring-offset-background placeholder:text-phosphor focus:outline-none focus:ring-2 focus:ring-hazard/30 focus:border-hazard/30 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 transition-all ",
       className
     )}
     {...props}
@@ -75,7 +75,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-[100] max-h-96 min-w-[8rem] overflow-hidden rounded-none border border-border-weak bg-bg-elevated text-text-primary   data-[state=open]: data-[state=closed]:animate-out data-[state=closed]:-0 data-[state=open]:-0 data-[state=closed]: data-[state=open]: data-[side=bottom]: data-[side=left]: data-[side=right]: data-[side=top]:",
+        "relative z-[100] max-h-96 min-w-[8rem] overflow-hidden rounded-none border border-hair bg-elev text-phosphor   data-[state=open]: data-[state=closed]:animate-out data-[state=closed]:-0 data-[state=open]:-0 data-[state=closed]: data-[state=open]: data-[side=bottom]: data-[side=left]: data-[side=right]: data-[side=top]:",
         position === "popper" &&
         "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className
@@ -118,14 +118,14 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-none py-2 pl-8 pr-2 text-sm outline-none bg-bg-elevated hover:bg-bg-elevated focus:bg-bg-elevated focus:text-text-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-default select-none items-center rounded-none py-2 pl-8 pr-2 text-sm outline-none bg-elev hover:bg-elev focus:bg-elev focus:text-phosphor data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
   >
     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
-        <Check className="h-4 w-4 text-text-primary" />
+        <Check className="h-4 w-4 text-phosphor" />
       </SelectPrimitive.ItemIndicator>
     </span>
 
@@ -140,7 +140,7 @@ const SelectSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Separator
     ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-bg-elevated", className)}
+    className={cn("-mx-1 my-1 h-px bg-elev", className)}
     {...props}
   />
 ));

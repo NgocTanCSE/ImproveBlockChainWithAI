@@ -5,23 +5,18 @@ import { cn } from "@/lib/utils";
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & {
-    glow?: "cyan" | "red" | "green" | "purple" | "orange" | "none";
+    glow?: "none";
   }
 >(({ className, glow = "none", ...props }, ref) => {
   const glowClasses = {
-    cyan: "border-cyber-neon-cyan/20 hover:border-cyber-neon-cyan/20 hover:",
-    red: "border-cyber-neon-red/20 hover:border-cyber-neon-red/20 hover:",
-    green: "border-cyber-neon-green/20 hover:border-cyber-neon-green/20 hover:",
-    purple: "border-cyber-neon-purple/20 hover:border-cyber-neon-purple/20 hover:",
-    orange: "border-cyber-neon-orange/20 hover:border-cyber-neon-orange/20 hover:",
-    none: "border-border-weak",
+    none: "border-hair",
   };
 
   return (
     <div
       ref={ref}
       className={cn(
-        "rounded-xl border border-border-weak bg-bg-panel text-text-primary shadow-panel transition-all",
+        "rounded-none border border-hair bg-panel text-phosphor shadow-none transition-all",
         glowClasses[glow],
         className
       )}
@@ -64,7 +59,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm text-text-secondary", className)}
+    className={cn("text-sm text-dim", className)}
     {...props}
   />
 ));

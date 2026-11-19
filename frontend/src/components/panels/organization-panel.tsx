@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { unwrapPayload } from "../dashboard-utils";
 import { useToast } from "@/lib/toast-context";
+import { Zone, ZoneBody } from "@/components/ui/zone";
 import { fetchAPI } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -199,47 +200,49 @@ function OrganizationPanel() {
   };
 
   return (
+    <Zone label="ORGANIZATION">
+      <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
     <div className="space-y-4">
       {}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="p-3 rounded-lg bg-bg-elevated/70 border border-border-weak">
-          <div className="flex items-center justify-between text-text-muted mb-1 text-[11px]">
+        <div className="p-3 rounded-none bg-elev/70 border border-hair">
+          <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
             <span>Total Multi-Tenants</span>
                       </div>
-          <div className="text-xl font-bold font-mono text-text-primary">
-            {allOrgs.length} <span className="text-xs font-normal text-text-muted">Partners</span>
+          <div className="text-xl font-bold font-mono text-phosphor">
+            {allOrgs.length} <span className="text-xs font-normal text-ghost">Partners</span>
           </div>
-          <p className="text-[10px] text-text-muted mt-1">● {allOrgs.filter(o => o.status === "ACTIVE").length} Active Gateways</p>
+          <p className="text-[10px] text-ghost mt-1">● {allOrgs.filter(o => o.status === "ACTIVE").length} Active Gateways</p>
         </div>
 
-        <div className="p-3 rounded-lg bg-bg-elevated/70 border border-border-weak">
-          <div className="flex items-center justify-between text-text-muted mb-1 text-[11px]">
+        <div className="p-3 rounded-none bg-elev/70 border border-hair">
+          <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
             <span>30-Day Aggregated API</span>
                       </div>
-          <div className="text-xl font-bold font-mono text-text-primary">
-            {allOrgs.reduce((sum, o) => sum + (o.api_calls || 0), 0).toLocaleString()} <span className="text-xs font-normal text-text-muted">calls</span>
+          <div className="text-xl font-bold font-mono text-phosphor">
+            {allOrgs.reduce((sum, o) => sum + (o.api_calls || 0), 0).toLocaleString()} <span className="text-xs font-normal text-ghost">calls</span>
           </div>
-          <p className="text-[10px] text-text-muted mt-1">+18.4% vs last cycle</p>
+          <p className="text-[10px] text-ghost mt-1">+18.4% vs last cycle</p>
         </div>
 
-        <div className="p-3 rounded-lg bg-bg-elevated/70 border border-border-weak">
-          <div className="flex items-center justify-between text-text-muted mb-1 text-[11px]">
+        <div className="p-3 rounded-none bg-elev/70 border border-hair">
+          <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
             <span>Enterprise SLA</span>
                       </div>
-          <div className="text-xl font-bold font-mono text-text-primary">
-            99.98% <span className="text-xs font-normal text-text-muted">Passing</span>
+          <div className="text-xl font-bold font-mono text-phosphor">
+            99.98% <span className="text-xs font-normal text-ghost">Passing</span>
           </div>
-          <p className="text-[10px] text-text-muted mt-1">Zero latency breaches</p>
+          <p className="text-[10px] text-ghost mt-1">Zero latency breaches</p>
         </div>
 
-        <div className="p-3 rounded-lg bg-bg-elevated/70 border border-border-weak">
-          <div className="flex items-center justify-between text-text-muted mb-1 text-[11px]">
+        <div className="p-3 rounded-none bg-elev/70 border border-hair">
+          <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
             <span>Cross-Chain Rails</span>
                       </div>
-          <div className="text-xl font-bold font-mono text-text-primary">
-            3 Chains <span className="text-xs font-normal text-text-muted">Synced</span>
+          <div className="text-xl font-bold font-mono text-phosphor">
+            3 Chains <span className="text-xs font-normal text-ghost">Synced</span>
           </div>
-          <p className="text-[10px] text-text-muted mt-1">Ethereum · BSC · Arbitrum</p>
+          <p className="text-[10px] text-ghost mt-1">Ethereum · BSC · Arbitrum</p>
         </div>
       </div>
 
@@ -252,7 +255,7 @@ function OrganizationPanel() {
               placeholder="Filter by name, slug, or tier..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-bg-elevated border border-border-weak rounded-md px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-green/50 font-sans"
+              className="w-full bg-elev border border-hair rounded-none px-3 py-1.5 text-xs text-phosphor placeholder:text-ghost focus:outline-none focus:border-hazard-hair/50 font-sans"
             />
           </div>
 
@@ -263,10 +266,10 @@ function OrganizationPanel() {
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
                 className={cn(
-                  "px-2.5 py-1 rounded text-[11px] font-mono transition-colors",
+                  "px-2.5 py-1 rounded-none text-[11px] font-mono transition-colors",
                   categoryFilter === cat
-                    ? "bg-accent-green/20 text-accent-green border border-accent-green/30 font-semibold"
-                    : "bg-bg-elevated/60 text-text-muted hover:text-text-primary border border-border-weak"
+                    ? "bg-hazard-glass/20 text-hazard border border-hazard-hair/30 font-semibold"
+                    : "bg-elev/60 text-ghost hover:text-phosphor border border-hair"
                 )}
               >
                 {cat}
@@ -278,17 +281,17 @@ function OrganizationPanel() {
         <button
           type="button"
           onClick={handleCreateOrg}
-          className="inline-flex items-center gap-1.5 bg-accent-green hover:bg-accent-green/90 text-bg-primary px-3 py-1.5 text-xs font-bold rounded-md shadow-sm transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 bg-hazard-glass hover:bg-hazard-glass/90 text-canvas px-3 py-1.5 text-xs font-bold rounded-none shadow-none transition-colors cursor-pointer"
         >
           Create New Organization
         </button>
       </div>
 
       {}
-      <div className="overflow-hidden rounded-xl border border-border-weak bg-bg-panel/80">
+      <div className="overflow-hidden rounded-none border border-hair bg-panel/80">
         <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
           <table className="min-w-full text-left text-xs font-mono">
-            <thead className="bg-bg-elevated/90 text-text-muted uppercase text-[10px] tracking-wider sticky top-0 z-10 border-b border-border-weak">
+            <thead className="bg-elev/90 text-ghost uppercase text-[10px] tracking-wider sticky top-0 z-10 border-b border-hair">
               <tr>
                 <th className="px-4 py-3">Organization & Tier</th>
                 <th className="px-4 py-3">Slug / Tenant ID</th>
@@ -303,16 +306,16 @@ function OrganizationPanel() {
               {filteredOrgs.map((org) => (
                 <tr
                   key={org.id}
-                  className="hover:bg-white/[0.02] transition-colors group"
+                  className="hover:bg-elev/40 transition-colors group"
                 >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
                                             <div>
-                        <div className="font-semibold text-text-primary text-xs font-sans group-hover:text-accent-green transition-colors">
+                        <div className="font-semibold text-phosphor text-xs font-sans group-hover:text-hazard transition-colors">
                           {org.name}
                         </div>
-                        <div className="text-[10px] text-text-muted font-mono flex items-center gap-1.5 mt-0.5">
-                          <span className="px-1.5 py-0.2 rounded bg-white/[0.04] border border-border-weak text-text-secondary">
+                        <div className="text-[10px] text-ghost font-mono flex items-center gap-1.5 mt-0.5">
+                          <span className="px-1.5 py-0.2 rounded-none bg-hair border border-hair text-dim">
                             {org.tier}
                           </span>
                           <span>·</span>
@@ -322,37 +325,37 @@ function OrganizationPanel() {
                     </div>
                   </td>
 
-                  <td className="px-4 py-3 text-text-muted text-[11px]">
-                    <span className="bg-bg-elevated px-2 py-0.5 rounded border border-border-weak/60">
+                  <td className="px-4 py-3 text-ghost text-[11px]">
+                    <span className="bg-elev px-2 py-0.5 rounded-none border border-hair/60">
                       {org.slug}
                     </span>
                   </td>
 
                   <td className="px-4 py-3">
-                    <span className="text-[11px] text-text-secondary font-sans font-medium">
+                    <span className="text-[11px] text-dim font-sans font-medium">
                       {org.category}
                     </span>
                   </td>
 
-                  <td className="px-4 py-3 text-right font-bold text-text-primary text-[11px]">
+                  <td className="px-4 py-3 text-right font-bold text-phosphor text-[11px]">
                     {org.api_calls.toLocaleString()}
                   </td>
 
                   <td className="px-4 py-3 text-center">
-                    <span className="text-accent-green font-semibold text-[11px]">
+                    <span className="text-hazard font-semibold text-[11px]">
                       {org.sla}
                     </span>
                   </td>
 
                   <td className="px-4 py-3 text-center">
                     {org.status === "MAINTENANCE" ? (
-                      <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[2px] bg-[rgba(255,59,0,0.12)] border border-[rgba(255,59,0,0.25)] text-[#FF3B00] text-[9px] font-mono font-bold uppercase tracking-wider">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#FF3B00]" />
+                      <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-none bg-hazard-glass border border-hazard-hair text-hazard text-[9px] font-mono font-bold uppercase tracking-wider">
+                        <span className="h-1.5 w-1.5 rounded-none bg-hazard" />
                         {org.status}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[2px] bg-[#171A21] border border-[#6B7685]/25 text-[#6B7685] text-[9px] font-mono font-bold uppercase tracking-wider">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#6B7685]" />
+                      <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-none bg-panel border border-frame text-dim text-[9px] font-mono font-bold uppercase tracking-wider">
+                        <span className="h-1.5 w-1.5 rounded-none bg-dim" />
                         {org.status}
                       </span>
                     )}
@@ -363,15 +366,15 @@ function OrganizationPanel() {
                       <button
                         type="button"
                         onClick={() => setConfigOrg(org)}
-                        className="text-[11px] text-accent-green hover:underline cursor-pointer"
+                        className="text-[11px] text-hazard hover:underline cursor-pointer"
                       >
                         Config
                       </button>
-                      <span className="text-border-weak">·</span>
+                      <span className="text-hair">·</span>
                       <button
                         type="button"
                         onClick={() => { setEditOrg(org); setEditDraft({ ...org }); }}
-                        className="text-[11px] text-text-muted hover:text-text-primary cursor-pointer"
+                        className="text-[11px] text-ghost hover:text-phosphor cursor-pointer"
                       >
                         Edit
                       </button>
@@ -390,38 +393,38 @@ function OrganizationPanel() {
           className="fixed inset-0 z-50 flex items-center justify-center"
           style={{ backgroundColor: "rgba(9,10,12,0.75)" }}
         >
-          <div className="bg-[#171A21] border border-[#6B7685]/30 rounded-xl w-full max-w-lg p-5 text-[#F0F3F6]">
-            <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#6B7685] mb-3">
+          <div className="bg-panel border border-frame rounded-none w-full max-w-lg p-5 text-phosphor">
+            <h3 className="text-[11px] font-mono uppercase tracking-wider text-dim mb-3">
               Tenant Configuration
             </h3>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
               <div>
-                <span className="text-[#6B7685]">Name</span>
-                <div className="font-semibold text-[#F0F3F6]">{configOrg.name}</div>
+                <span className="text-dim">Name</span>
+                <div className="font-semibold text-phosphor">{configOrg.name}</div>
               </div>
               <div>
-                <span className="text-[#6B7685]">Slug</span>
-                <div className="font-mono text-[#F0F3F6]">{configOrg.slug}</div>
+                <span className="text-dim">Slug</span>
+                <div className="font-mono text-phosphor">{configOrg.slug}</div>
               </div>
               <div>
-                <span className="text-[#6B7685]">Tier</span>
-                <div className="text-[#F0F3F6]">{configOrg.tier}</div>
+                <span className="text-dim">Tier</span>
+                <div className="text-phosphor">{configOrg.tier}</div>
               </div>
               <div>
-                <span className="text-[#6B7685]">Status</span>
-                <div className="text-[#F0F3F6]">{configOrg.status}</div>
+                <span className="text-dim">Status</span>
+                <div className="text-phosphor">{configOrg.status}</div>
               </div>
               <div>
-                <span className="text-[#6B7685]">SLA</span>
-                <div className="text-[#F0F3F6]">{configOrg.sla}</div>
+                <span className="text-dim">SLA</span>
+                <div className="text-phosphor">{configOrg.sla}</div>
               </div>
               <div>
-                <span className="text-[#6B7685]">Chains</span>
-                <div className="text-[#F0F3F6]">{configOrg.chains.join(", ")}</div>
+                <span className="text-dim">Chains</span>
+                <div className="text-phosphor">{configOrg.chains.join(", ")}</div>
               </div>
               <div className="col-span-2">
-                <span className="text-[#6B7685]">API Calls (30d)</span>
-                <div className="font-mono text-[#F0F3F6]">
+                <span className="text-dim">API Calls (30d)</span>
+                <div className="font-mono text-phosphor">
                   {configOrg.api_calls.toLocaleString()}
                 </div>
               </div>
@@ -430,7 +433,7 @@ function OrganizationPanel() {
               <button
                 type="button"
                 onClick={() => setConfigOrg(null)}
-                className="px-3 py-1.5 text-xs font-bold rounded bg-[#FF3B00] text-[#171A21] hover:bg-[#FF3B00]/90"
+                className="px-3 py-1.5 text-xs font-bold rounded-none bg-hazard text-canvas hover:bg-hazard/90"
               >
                 Close
               </button>
@@ -445,31 +448,31 @@ function OrganizationPanel() {
           className="fixed inset-0 z-50 flex items-center justify-center"
           style={{ backgroundColor: "rgba(9,10,12,0.75)" }}
         >
-          <div className="bg-[#171A21] border border-[#6B7685]/30 rounded-xl w-full max-w-lg p-5 text-[#F0F3F6]">
-            <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#6B7685] mb-3">
+          <div className="bg-panel border border-frame rounded-none w-full max-w-lg p-5 text-phosphor">
+            <h3 className="text-[11px] font-mono uppercase tracking-wider text-dim mb-3">
               Edit Organization
             </h3>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="col-span-2">
-                <label className="text-[#6B7685]">Name</label>
+                <label className="text-dim">Name</label>
                 <input
-                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  className="mt-1 w-full bg-canvas border border-frame rounded-none px-2 py-1 text-phosphor font-mono"
                   value={editDraft.name ?? ""}
                   onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
                 />
               </div>
               <div className="col-span-2">
-                <label className="text-[#6B7685]">Slug</label>
+                <label className="text-dim">Slug</label>
                 <input
-                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  className="mt-1 w-full bg-canvas border border-frame rounded-none px-2 py-1 text-phosphor font-mono"
                   value={editDraft.slug ?? ""}
                   onChange={(e) => setEditDraft({ ...editDraft, slug: e.target.value })}
                 />
               </div>
               <div>
-                <label className="text-[#6B7685]">Tier</label>
+                <label className="text-dim">Tier</label>
                 <select
-                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  className="mt-1 w-full bg-canvas border border-frame rounded-none px-2 py-1 text-phosphor font-mono"
                   value={editDraft.tier ?? ""}
                   onChange={(e) =>
                     setEditDraft({ ...editDraft, tier: e.target.value as OrgItem["tier"] })
@@ -485,9 +488,9 @@ function OrganizationPanel() {
                 </select>
               </div>
               <div>
-                <label className="text-[#6B7685]">Status</label>
+                <label className="text-dim">Status</label>
                 <select
-                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  className="mt-1 w-full bg-canvas border border-frame rounded-none px-2 py-1 text-phosphor font-mono"
                   value={editDraft.status ?? ""}
                   onChange={(e) =>
                     setEditDraft({
@@ -506,9 +509,9 @@ function OrganizationPanel() {
                 </select>
               </div>
               <div className="col-span-2">
-                <label className="text-[#6B7685]">SLA</label>
+                <label className="text-dim">SLA</label>
                 <input
-                  className="mt-1 w-full bg-[#090A0C] border border-[#6B7685]/30 rounded px-2 py-1 text-[#F0F3F6] font-mono"
+                  className="mt-1 w-full bg-canvas border border-frame rounded-none px-2 py-1 text-phosphor font-mono"
                   value={editDraft.sla ?? ""}
                   onChange={(e) => setEditDraft({ ...editDraft, sla: e.target.value })}
                 />
@@ -518,7 +521,7 @@ function OrganizationPanel() {
               <button
                 type="button"
                 onClick={() => setEditOrg(null)}
-                className="px-3 py-1.5 text-xs font-semibold rounded border border-[#6B7685]/30 text-[#F0F3F6] hover:bg-[#171A21]"
+                className="px-3 py-1.5 text-xs font-semibold rounded-none border border-frame text-phosphor hover:bg-panel"
               >
                 Cancel
               </button>
@@ -542,7 +545,7 @@ function OrganizationPanel() {
                   notify(`Organization "${updated.name}" updated`, "success");
                   setEditOrg(null);
                 }}
-                className="px-3 py-1.5 text-xs font-bold rounded bg-[#FF3B00] text-[#171A21] hover:bg-[#FF3B00]/90"
+                className="px-3 py-1.5 text-xs font-bold rounded-none bg-hazard text-canvas hover:bg-hazard/90"
               >
                 Save
               </button>
@@ -551,6 +554,8 @@ function OrganizationPanel() {
         </div>
       )}
     </div>
+      </ZoneBody>
+    </Zone>
   );
 }
 

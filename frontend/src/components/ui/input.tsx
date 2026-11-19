@@ -1,6 +1,10 @@
 import * as React from "react";
-
 import { cn } from "@/lib/utils";
+
+/*
+ * Terminal input — mono, 0 radius, hazard focus ring.
+ * API-compatible with the shadcn Input.
+ */
 
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> { }
@@ -11,7 +15,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          "flex h-9 w-full rounded-md border border-border-weak bg-bg-elevated px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:border-accent-green/50 focus-visible:ring-1 focus-visible:ring-accent-green/30 disabled:cursor-not-allowed disabled:opacity-50 transition-all",
+          "terminal-input w-full disabled:opacity-35 disabled:cursor-not-allowed",
           className
         )}
         ref={ref}
@@ -23,5 +27,3 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 Input.displayName = "Input";
 
 export { Input };
-
-

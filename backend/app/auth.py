@@ -18,12 +18,12 @@ from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 import bcrypt 
 import hashlib
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, text
 
 from app.core.database import get_db
-from app.models.models import User, Wallet, Transaction, Alert, BlockedTransfer, UserProfile
+from app.models.models import Organization, User, Wallet, Transaction, Alert, BlockedTransfer, UserProfile
 
 
 
@@ -69,11 +69,6 @@ cache = None
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-
-
-def _ensure_auth_enabled() -> None:
-    if AUTH_DISABLED:
-        return
 
 
 def _safe_parse_user_id(user_id: str) -> uuid.UUID:
@@ -393,13 +388,33 @@ SPAM_SCORE_THRESHOLD = 50
 
 
 class UserCreate(BaseModel):
-    """Schema for user registration."""
-    username: str
-    email: EmailStr
-    password: str
-    wallet_address: Optional[str] = None
+    username: str = Field(..., min_length=3, max_length=50)
+    email: EmailStr = Field(..., max_length=255)
+    password: str = Field(..., min_length=8)
+    wallet_address: Optional[str] = Field(default=None, max_length=255)
     organization_id: Optional[str] = None
     organization_name: Optional[str] = None
+
+    @field_validator("password")
+    @classmethod
+    def password_complexity(cls, value: str) -> str:
+        if not any(char.isupper() for char in value):
+            raise ValueError("Password must contain an uppercase letter")
+        if not any(char.islower() for char in value):
+            raise ValueError("Password must contain a lowercase letter")
+        if not any(char.isdigit() for char in value):
+            raise ValueError("Password must contain a digit")
+        return value
+
+    @field_validator("wallet_address")
+    @classmethod
+    def wallet_address_format(cls, value: Optional[str]) -> Optional[str]:
+        if value:
+            normalized = value.lower().strip()
+            if not re.match(r"^0x[a-f0-9]{40}$", normalized):
+                raise ValueError("Invalid Ethereum wallet address")
+            return normalized
+        return None
 
     @field_validator('username')
     @classmethod
@@ -499,20 +514,14 @@ def _record_login_attempt(username: str, success: bool) -> None:
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a plain password against its bcrypt hash."""
-    try:
-        if not hashed_password:
-            return False
-        try:
-            return bool(bcrypt.checkpw(plain_password.encode("utf-8"),
-                                       hashed_password.encode("utf-8")))
-        except (ValueError, TypeError):
-            return False
-    except Exception as e:
-        logger.error(f"Password verification error (bcrypt/passlib incompatibility?): {e}")
+    if not hashed_password:
         return False
-    except Exception as e:
-        logger.error(f"Unexpected error during password verification: {e}")
+    try:
+        return bool(bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8")))
+    except (ValueError, TypeError):
+        return False
+    except Exception as error:
+        logger.error("Password verification failed: %s", error)
         return False
 
 
@@ -865,7 +874,7 @@ def forgot_password(
     return {
         "success": True,
         "message": "Reset token generated",
-        "reset_token": reset_token if os.getenv("DEV_MODE", "false").lower() == "true" else None
+        "reset_token": None
     }
 
 
@@ -967,3 +976,140 @@ def list_users(limit: int = 50, db: Session = Depends(get_db)):
             for u in users
         ]
     }
+
+
+def _register_user(payload: UserCreate, request: Request, db: Session) -> Dict[str, Any]:
+    ip_address = request.client.host if request.client else "unknown"
+    allowed, error_message, retry_after = registration_limiter.check_rate_limit(ip_address)
+    if not allowed:
+        raise HTTPException(status_code=429, detail=error_message, headers={"Retry-After": str(retry_after)} if retry_after else None)
+
+    username = payload.username.lower().strip()
+    email = payload.email.lower().strip()
+
+    if db.query(User).filter(User.username == username).first():
+        raise HTTPException(status_code=400, detail="Username already registered")
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    spam_score, spam_reasons = SpamAccountDetector.analyze_registration(username, email, payload.wallet_address)
+    if spam_score >= SPAM_SCORE_THRESHOLD:
+        raise HTTPException(status_code=400, detail="Registration rejected: " + "; ".join(spam_reasons))
+
+    organization_id = None
+    if payload.organization_id:
+        try:
+            organization_id = uuid.UUID(payload.organization_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid organization_id") from exc
+        if not db.query(Organization).filter(Organization.id == organization_id).first():
+            raise HTTPException(status_code=404, detail="Organization not found")
+    elif payload.organization_name:
+        organization = db.query(Organization).filter(Organization.name == payload.organization_name).first()
+        if organization is None:
+            organization = Organization(name=payload.organization_name, slug=payload.organization_name.lower().replace(" ", "-"), contact_email=email, is_active=True)
+            db.add(organization)
+            db.flush()
+        organization_id = organization.id
+
+    user = User(
+        username=username,
+        email=email,
+        password_hash=get_password_hash(payload.password),
+        role="user",
+        organization_id=organization_id,
+        wallet_address=payload.wallet_address,
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    if payload.wallet_address:
+        _link_registered_user_wallet(db, user)
+
+    registration_limiter.record_registration(ip_address)
+
+    return {
+        "id": str(user.id),
+        "username": user.username,
+        "email": user.email,
+        "wallet_address": user.wallet_address,
+        "created_at": user.created_at,
+    }
+
+
+@router.post("/register", status_code=201, tags=["Authentication"])
+@router.post("/_legacy_/register", status_code=201, tags=["Authentication"], include_in_schema=False)
+def register(payload: UserCreate, request: Request, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    return _register_user(payload, request, db)
+
+
+@router.post("/login", tags=["Authentication"])
+def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)) -> Dict[str, Any]:
+    username = form_data.username.lower().strip()
+    _check_login_lockout(username)
+
+    user = db.query(User).filter((User.username == username) | (User.email == username)).first()
+    if user is None or not verify_password(form_data.password, user.password_hash):
+        _record_login_attempt(username, False)
+        raise HTTPException(status_code=401, detail="Invalid username or password", headers={"WWW-Authenticate": "Bearer"})
+
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="User account is disabled")
+
+    _record_login_attempt(username, True)
+    user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+
+    access_token = create_access_token({"sub": str(user.id), "username": user.username, "role": user.role})
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "user": {
+            "id": str(user.id),
+            "username": user.username,
+            "email": user.email,
+            "role": user.role,
+            "wallet_address": user.wallet_address,
+        },
+    }
+
+
+@router.get("/me", tags=["Authentication"])
+def get_me(current_user: Optional[User] = Depends(get_current_user), db: Session = Depends(get_db)) -> Dict[str, Any]:
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
+    return {
+        "id": str(current_user.id),
+        "username": current_user.username,
+        "email": current_user.email,
+        "role": current_user.role,
+        "wallet_address": current_user.wallet_address,
+        "warning_count": int(current_user.warning_count or 0),
+        "is_active": bool(current_user.is_active),
+        "created_at": current_user.created_at,
+    }
+
+
+@router.post("/refresh", tags=["Authentication"])
+def refresh_token(current_user: Optional[User] = Depends(get_current_user)) -> Dict[str, Any]:
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
+    access_token = create_access_token({"sub": str(current_user.id), "username": current_user.username, "role": current_user.role})
+    return {"access_token": access_token, "token_type": "bearer", "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60}
+
+
+@router.post("/validate", tags=["Authentication"])
+def validate_token(current_user: Optional[User] = Depends(get_current_user)) -> Dict[str, Any]:
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
+    return {"valid": True, "user": {"id": str(current_user.id), "username": current_user.username, "role": current_user.role}}
+
+
+@router.post("/logout", tags=["Authentication"])
+def logout(current_user: Optional[User] = Depends(get_current_user)) -> Dict[str, Any]:
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
+    return {"success": True, "message": "Logged out successfully"}

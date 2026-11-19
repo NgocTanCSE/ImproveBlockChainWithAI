@@ -1,37 +1,44 @@
+"use client";
+
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-
 import { cn } from "@/lib/utils";
 
+/*
+ * Mechanical button — 0 radius, uppercase mono, tactile press.
+ * API-compatible with the shadcn Button (variant / size / asChild).
+ */
+
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-mono font-bold uppercase tracking-[0.05em] transition-all active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hazard/40 disabled:pointer-events-none disabled:opacity-35 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-accent-green text-bg-primary hover:bg-accent-green-hover font-bold border border-emerald-400/40",
+          "btn-primary border border-hazard-dim",
         destructive:
-          "bg-red-600 text-[#F0F3F6] hover:bg-red-700 border border-red-500",
+          "btn-hazard border border-hazard-hair",
         outline:
-          "border border-border-weak bg-transparent hover:bg-white/[0.04] hover:border-border-warm text-text-primary",
+          "btn-ghost border border-frame hover:border-frame/60",
         secondary:
-          "bg-zinc-900 text-zinc-300 hover:text-[#F0F3F6] hover:border-zinc-500 border border-zinc-700",
+          "btn-ghost border border-frame/60",
         ghost:
-          "hover:bg-white/[0.04] hover:text-text-primary text-text-secondary",
-        link: "text-accent-green underline-offset-4 hover:underline",
+          "btn-ghost border border-transparent",
+        link:
+          "text-hazard underline-offset-4 hover:underline bg-transparent border border-transparent",
         neon:
-          "bg-zinc-900 border border-zinc-700 text-zinc-300 hover:text-[#F0F3F6] hover:border-zinc-500",
+          "btn-ghost border border-frame text-dim hover:text-phosphor",
         "neon-red":
-          "bg-zinc-900 text-rose-300 hover:text-[#F0F3F6] hover:bg-rose-950/60 border border-rose-800/80 hover:border-rose-500",
+          "btn-ghost border border-frame text-hazard hover:bg-hazard-glass",
         "neon-green":
-          "bg-zinc-900 text-emerald-300 hover:text-[#F0F3F6] hover:bg-emerald-950/60 border border-emerald-800/80 hover:border-emerald-500",
+          "btn-ghost border border-frame text-dim hover:text-phosphor",
       },
       size: {
-        default: "h-8 px-3 py-1.5 rounded-[2px]",
-        sm: "h-7 rounded-[2px] px-2.5 text-xs",
-        lg: "h-10 rounded-lg px-6",
-        icon: "h-9 w-9",
+        default: "btn-md",
+        sm: "btn-sm",
+        lg: "btn-lg",
+        icon: "btn-md aspect-square",
       },
     },
     defaultVariants: {
@@ -62,5 +69,3 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = "Button";
 
 export { Button, buttonVariants };
-
-
