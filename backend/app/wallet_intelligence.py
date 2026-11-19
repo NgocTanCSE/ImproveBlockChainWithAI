@@ -1,0 +1,1280 @@
+"""Wallet intelligence: AI risk scanning + multi-hop criminal-network mapping.
+
+This module is the single source of truth for the wallet drill-down page:
+
+* ``GET  /wallets/{address}/risk``            latest persisted assessment
+* ``POST /wallets/{address}/scan``            run the local AI engine and persist
+* ``GET  /wallets/{address}/risk/history``    assessment timeline (sparkline)
+* ``GET  /wallets/{address}/network``         multi-hop graph + network findings
+
+Design notes
+------------
+* Offline-first: uses the existing ``MultiAgentDetectionEngine`` (heuristics +
+  local RandomForest + DeepScanService). No external LLM call.
+* Additive API: old endpoints (``/analyze``, ``/wallet/{addr}/connections``,
+  ``/wallet/{addr}/transactions``) keep working and are upgraded separately.
+* Truthful data: every number is traceable to a DB row or a model output.
+  ``Decimal`` / numpy values are normalised before they reach JSON.
+* Headline policy (product decision): ``headline_score = max(model, stored)`` so
+  a stale-but-severe stored score is never silently downgraded. A divergence
+  flag is returned for the UI.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+import threading
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from app.auth import admin_or_analyst
+from app.core.database import get_db
+from app.models.models import Blacklist, RiskAssessment, Transaction, Wallet
+from app.utils.api_response import api_success
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["Wallet Intelligence"])
+
+ADDRESS_RE = re.compile(r"^0x[a-f0-9]{40}$")
+BURN_ADDRESSES = {
+    "0x0000000000000000000000000000000000000000",
+    "0x000000000000000000000000000000000000dead",
+}
+SCAN_TTL_SECONDS = int(os.getenv("WALLET_SCAN_TTL_SECONDS", "600") or 600)
+HISTORY_KEEP = int(os.getenv("WALLET_HISTORY_KEEP", "50") or 50)
+MAX_DEPTH = 3
+MAX_NODES = 200
+MAX_ROWS_PER_LEVEL = 2000
+
+_SCAN_LOCKS: Dict[str, threading.Lock] = {}
+_SCAN_LOCKS_GUARD = threading.Lock()
+
+
+# ---------------------------------------------------------------------------
+# Primitive helpers
+# ---------------------------------------------------------------------------
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _num(value: Any, default: float = 0.0) -> float:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return float(value)
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, (int, float)):
+        return float(value)
+    if hasattr(value, "item"):
+        try:
+            return float(value.item())
+        except (TypeError, ValueError):
+            return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _jsonable(value: Any) -> Any:
+    """Recursively convert Decimal / numpy / datetimes into JSON-safe values."""
+    if isinstance(value, dict):
+        return {str(key): _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_jsonable(item) for item in value]
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return float(value)
+    if value is None or isinstance(value, (str, bool)):
+        return value
+    # numpy scalars (np.float64, np.int64, np.bool_) expose .item()
+    item = getattr(value, "item", None)
+    if callable(item):
+        try:
+            return _jsonable(item())
+        except (TypeError, ValueError):
+            pass
+    tolist = getattr(value, "tolist", None)
+    if callable(tolist):
+        try:
+            return _jsonable(tolist())
+        except (TypeError, ValueError):
+            pass
+    if isinstance(value, (int, float)):
+        return value
+    return str(value)
+
+
+def _eth(value: Any) -> float:
+    return round(_num(value) / 1_000_000_000_000_000_000, 8)
+
+
+def _validate_address(address: str) -> str:
+    normalized = (address or "").strip().lower()
+    if not ADDRESS_RE.match(normalized):
+        raise HTTPException(status_code=400, detail="Invalid Ethereum address format")
+    return normalized
+
+
+def _risk_level(score: float) -> str:
+    """Same bands as the detection engine (90/70/50) so API and UI agree."""
+    if score >= 90:
+        return "CRITICAL"
+    if score >= 70:
+        return "HIGH"
+    if score >= 50:
+        return "MEDIUM"
+    return "LOW"
+
+
+def _recommended_action(headline_level: str, blacklisted: bool) -> str:
+    if blacklisted or headline_level in ("HIGH", "CRITICAL"):
+        return "BLOCK_WALLET"
+    if headline_level == "MEDIUM":
+        return "ESCALATE"
+    return "MONITOR"
+
+
+def _lock_for(address: str) -> threading.Lock:
+    with _SCAN_LOCKS_GUARD:
+        return _SCAN_LOCKS.setdefault(address, threading.Lock())
+
+
+def _short(address: str) -> str:
+    if not address:
+        return ""
+    if len(address) <= 14:
+        return address
+    return f"{address[:8]}...{address[-6:]}"
+
+
+# ---------------------------------------------------------------------------
+# Transactions <-> engine payload
+# ---------------------------------------------------------------------------
+
+
+def _tx_payload(tx: Transaction) -> Dict[str, Any]:
+    return {
+        "tx_hash": tx.tx_hash,
+        "from_address": (tx.from_address or "").lower(),
+        "to_address": (tx.to_address or "").lower(),
+        "value": float(tx.value or 0),
+        "timestamp": tx.timestamp,
+        "chain_id": tx.chain_id or "ethereum",
+        "is_flagged": bool(tx.is_flagged),
+        "flag_reason": tx.flag_reason,
+    }
+
+
+def _load_transactions(
+    session: Session,
+    address: str,
+    *,
+    chain: str = "ethereum",
+    limit: int = 500,
+    window_days: int = 365,
+) -> List[Transaction]:
+    cutoff = _utcnow() - timedelta(days=max(1, window_days))
+    query = session.query(Transaction).filter(
+        Transaction.chain_id == chain,
+        or_(
+            Transaction.from_address == address,
+            Transaction.to_address == address,
+        ),
+    )
+    query = query.filter(
+        or_(Transaction.timestamp.is_(None), Transaction.timestamp >= cutoff)
+    )
+    return (
+        query.order_by(Transaction.timestamp.desc().nullslast())
+        .limit(max(1, min(limit, 1000)))
+        .all()
+    )
+
+
+def _confidence(result: Dict[str, Any], tx_count: int) -> float:
+    breakdown = result.get("breakdown") or {}
+    ml = breakdown.get("ml_prediction") or {}
+    if ml.get("ml_available"):
+        return round(max(0.0, min(1.0, _num(ml.get("ml_confidence")))), 4)
+    detected = sum(
+        1
+        for key in ("money_laundering", "wash_trading", "scam")
+        if (breakdown.get(key) or {}).get("detected")
+    )
+    return round(min(0.9, 0.3 + 0.15 * detected + min(tx_count, 50) / 250), 4)
+
+
+def _english_insight(
+    score: float,
+    level: str,
+    breakdown: Dict[str, Any],
+    deep_scan: Optional[Dict[str, Any]],
+    detection_count: int,
+) -> str:
+    parts: List[str] = []
+    labels = (
+        ("money_laundering", "money laundering"),
+        ("wash_trading", "wash trading"),
+        ("scam", "scam behavior"),
+    )
+    for key, label in labels:
+        info = breakdown.get(key) or {}
+        if info.get("detected"):
+            parts.append(f"{label} ({_num(info.get('confidence')) * 100:.0f}% confidence)")
+
+    ml = breakdown.get("ml_prediction") or {}
+    if ml.get("ml_available"):
+        parts.append(f"ML fraud probability {_num(ml.get('ml_score')):.1f}%")
+
+    if deep_scan:
+        indicators = deep_scan.get("risk_indicators") or {}
+        if indicators.get("high_frequency_cycles"):
+            parts.append("rapid transaction cycles")
+        if indicators.get("centralized_funding"):
+            parts.append("centralized funding source")
+        cycles = deep_scan.get("cycles") or []
+        if cycles:
+            parts.append(f"{len(cycles)} return cycle(s)")
+
+    if not parts:
+        return (
+            f"Risk {score:.1f}% ({level}). No detection agent exceeded its "
+            "threshold in the analysed window."
+        )
+    return (
+        f"Risk {score:.1f}% ({level}) from {max(detection_count, 1)} signal(s): "
+        + "; ".join(parts)
+        + "."
+    )
+
+
+def _build_details(
+    result: Dict[str, Any],
+    transactions: Sequence[Dict[str, Any]],
+    *,
+    model_health: Dict[str, Any],
+) -> Dict[str, Any]:
+    timestamps = [tx.get("timestamp") for tx in transactions if tx.get("timestamp")]
+    return {
+        "breakdown": result.get("breakdown") or {},
+        "deep_scan": result.get("deep_scan"),
+        "contributions": {
+            "ml": _num(result.get("ml_contribution")),
+            "heuristic": _num(result.get("heuristic_contribution")),
+        },
+        "engine_actions": result.get("suggested_actions") or [],
+        "raw_insight": result.get("ai_insight"),
+        "model_health": model_health,
+        "window": {
+            "tx_count": len(transactions),
+            "from": min(timestamps).isoformat() if timestamps else None,
+            "to": max(timestamps).isoformat() if timestamps else None,
+            "chain": transactions[0].get("chain_id") if transactions else "ethereum",
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# Persistence & payloads
+# ---------------------------------------------------------------------------
+
+
+def build_details(
+    result: Dict[str, Any],
+    transactions: Sequence[Dict[str, Any]],
+    model_health: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Public wrapper used by the background scanner."""
+    return _build_details(result, transactions, model_health=model_health or {})
+
+
+def confidence_for(result: Dict[str, Any], tx_count: int) -> float:
+    """Public wrapper used by the background scanner."""
+    return _confidence(result, tx_count)
+
+
+def persist_scan_result(
+    session: Session,
+    wallet: Wallet,
+    result: Dict[str, Any],
+    details: Dict[str, Any],
+    *,
+    confidence: float,
+    feature_count: Optional[int] = None,
+) -> RiskAssessment:
+    """Store one assessment and keep the per-wallet history bounded."""
+    now = _utcnow()
+    row = RiskAssessment(
+        wallet_id=wallet.id,
+        score=float(_num(result.get("total_score"))),
+        risk_level=str(result.get("risk_level") or "LOW"),
+        details=_jsonable(details),
+        model_version=str(result.get("model") or "Multi-Agent-v1.1"),
+        feature_count=int(feature_count or 0),
+        confidence_score=float(confidence or 0.0),
+        assessed_at=now,
+    )
+    session.add(row)
+
+    # Never downgrade the operational score, but never hide a higher model score.
+    model_score = float(_num(result.get("total_score")))
+    wallet.risk_score = max(float(_num(wallet.risk_score)), model_score)
+    wallet.last_scanned_at = now
+    wallet.updated_at = now
+    session.commit()
+    session.refresh(row)
+
+    old_ids = [
+        item[0]
+        for item in (
+            session.query(RiskAssessment.id)
+            .filter(RiskAssessment.wallet_id == wallet.id)
+            .order_by(RiskAssessment.assessed_at.desc())
+            .offset(HISTORY_KEEP)
+            .all()
+        )
+    ]
+    if old_ids:
+        session.query(RiskAssessment).filter(RiskAssessment.id.in_(old_ids)).delete(
+            synchronize_session=False
+        )
+        session.commit()
+
+    return row
+
+
+def _latest_assessment(session: Session, wallet_id: Any) -> Optional[RiskAssessment]:
+    return (
+        session.query(RiskAssessment)
+        .filter(RiskAssessment.wallet_id == wallet_id)
+        .order_by(RiskAssessment.assessed_at.desc())
+        .first()
+    )
+
+
+def _is_blacklisted(session: Session, address: str) -> bool:
+    return (
+        session.query(Blacklist.id)
+        .filter(Blacklist.address == address, Blacklist.is_active.is_(True))
+        .first()
+        is not None
+    )
+
+
+def _assessment_payload(
+    session: Session,
+    wallet: Wallet,
+    row: Optional[RiskAssessment],
+    *,
+    cached: bool = False,
+) -> Dict[str, Any]:
+    stored_score = float(_num(wallet.risk_score))
+    blacklisted = _is_blacklisted(session, wallet.address)
+
+    if row is None:
+        headline = stored_score
+        headline_level = _risk_level(headline)
+        return _jsonable(
+            {
+                "address": wallet.address,
+                "status": "never_scanned",
+                "risk_score": 0.0,
+                "stored_risk_score": stored_score,
+                "headline_score": headline,
+                "headline_level": headline_level,
+                "score_delta": round(stored_score - 0.0, 2),
+                "risk_level": "LOW",
+                "confidence": 0.0,
+                "blacklisted": blacklisted,
+                "model": None,
+                "model_health": None,
+                "detection_count": 0,
+                "transaction_count": int(wallet.total_transactions or 0),
+                "feature_count": 0,
+                "assessed_at": None,
+                "stale": False,
+                "cached": False,
+                "details": {},
+                "ai_insight": None,
+                "suggested_actions": [],
+                "recommended_action": _recommended_action(headline_level, blacklisted),
+            }
+        )
+
+    details = row.details or {}
+    breakdown = details.get("breakdown") or {}
+    model_score = float(_num(row.score))
+    headline = max(model_score, stored_score)
+    headline_level = _risk_level(headline)
+    assessed_at = row.assessed_at
+    stale = bool(
+        assessed_at
+        and (_utcnow() - assessed_at) > timedelta(seconds=SCAN_TTL_SECONDS)
+    )
+    detection_count = 0
+    for key in ("money_laundering", "wash_trading", "scam"):
+        if (breakdown.get(key) or {}).get("detected"):
+            detection_count += 1
+
+    return _jsonable(
+        {
+            "address": wallet.address,
+            "status": "ok",
+            "risk_score": model_score,
+            "stored_risk_score": stored_score,
+            "headline_score": headline,
+            "headline_level": headline_level,
+            "score_delta": round(stored_score - model_score, 2),
+            "risk_level": str(row.risk_level or _risk_level(model_score)),
+            "confidence": float(_num(row.confidence_score)),
+            "blacklisted": blacklisted,
+            "model": row.model_version,
+            "model_health": details.get("model_health"),
+            "detection_count": detection_count,
+            "transaction_count": int((details.get("window") or {}).get("tx_count") or wallet.total_transactions or 0),
+            "feature_count": int(row.feature_count or 0),
+            "assessed_at": assessed_at.isoformat() if assessed_at else None,
+            "stale": stale,
+            "cached": bool(cached),
+            "details": {
+                "breakdown": breakdown,
+                "deep_scan": details.get("deep_scan"),
+                "contributions": details.get("contributions") or {},
+                "window": details.get("window") or {},
+                "raw_insight": details.get("raw_insight"),
+            },
+            "ai_insight": _english_insight(
+                model_score,
+                str(row.risk_level or "LOW"),
+                breakdown,
+                details.get("deep_scan"),
+                detection_count,
+            ),
+            "suggested_actions": details.get("engine_actions") or [],
+            "recommended_action": _recommended_action(headline_level, blacklisted),
+        }
+    )
+
+
+def get_risk_payload(session: Session, address: str) -> Dict[str, Any]:
+    normalized = _validate_address(address)
+    wallet = session.query(Wallet).filter(Wallet.address == normalized).first()
+    if wallet is None:
+        raise HTTPException(status_code=404, detail="Wallet not found")
+    row = _latest_assessment(session, wallet.id)
+    return _assessment_payload(session, wallet, row)
+
+
+def scan_wallet(
+    session: Session,
+    address: str,
+    *,
+    persist: bool = True,
+    force: bool = False,
+    tx_limit: int = 500,
+    window_days: int = 365,
+    chain: str = "ethereum",
+) -> Dict[str, Any]:
+    """Run the local AI pipeline and (optionally) persist the assessment."""
+    normalized = _validate_address(address)
+
+    with _lock_for(normalized):
+        wallet = session.query(Wallet).filter(Wallet.address == normalized).first()
+        if wallet is None:
+            raise HTTPException(status_code=404, detail="Wallet not found")
+
+        # Burn / zero addresses receive many transfers by design. Scoring them
+        # with heuristics produces a false HIGH (observed: 0x...dead -> 85).
+        # Keep the graph node (flagged `is_sink`) but do not score or persist.
+        if normalized in BURN_ADDRESSES:
+            stored_score = float(_num(wallet.risk_score))
+            return _jsonable(
+                {
+                    "address": wallet.address,
+                    "status": "ok",
+                    "risk_score": 0.0,
+                    "stored_risk_score": stored_score,
+                    "headline_score": max(0.0, stored_score),
+                    "headline_level": _risk_level(max(0.0, stored_score)),
+                    "score_delta": round(stored_score, 2),
+                    "risk_level": "LOW",
+                    "confidence": 0.0,
+                    "blacklisted": False,
+                    "model": "Sink-Address-Excluded",
+                    "model_health": None,
+                    "detection_count": 0,
+                    "transaction_count": int(wallet.total_transactions or 0),
+                    "feature_count": 0,
+                    "assessed_at": None,
+                    "stale": False,
+                    "cached": False,
+                    "sink_address": True,
+                    "details": {
+                        "sink_address": True,
+                        "window": {
+                            "tx_count": int(wallet.total_transactions or 0),
+                            "chain": chain,
+                        },
+                        "raw_insight": "Burn/zero address: risk scoring skipped.",
+                    },
+                    "ai_insight": (
+                        "Sink address (burn/zero). Incoming transfers are expected, "
+                        "so behavioural risk scoring is not applicable."
+                    ),
+                    "suggested_actions": ["MONITOR"],
+                    "recommended_action": "MONITOR",
+                }
+            )
+
+        if not force:
+            latest = _latest_assessment(session, wallet.id)
+            if latest and latest.assessed_at:
+                age = _utcnow() - latest.assessed_at
+                if age < timedelta(seconds=SCAN_TTL_SECONDS):
+                    return _assessment_payload(session, wallet, latest, cached=True)
+
+        db_txs = _load_transactions(
+            session,
+            normalized,
+            chain=chain,
+            limit=tx_limit,
+            window_days=window_days,
+        )
+        transactions = [_tx_payload(tx) for tx in db_txs]
+
+        # Imported lazily: keeps app boot cheap and avoids a circular import.
+        from ai.ai_engine import MultiAgentDetectionEngine
+
+        engine = MultiAgentDetectionEngine(database_session=session)
+        result = _jsonable(
+            engine.analyze_wallet(
+                wallet_address=normalized,
+                transactions=transactions,
+            )
+        )
+
+        try:
+            model_health = _jsonable(engine.ml_predictor.health())
+        except Exception:  # pragma: no cover - health must never break a scan
+            model_health = {"available": False}
+
+        confidence = _confidence(result, len(transactions))
+        details = _build_details(result, transactions, model_health=model_health)
+        feature_count = int((model_health or {}).get("n_features") or 0)
+
+        if persist:
+            row = persist_scan_result(
+                session,
+                wallet,
+                result,
+                details,
+                confidence=confidence,
+                feature_count=feature_count,
+            )
+            payload = _assessment_payload(session, wallet, row)
+            payload["cached"] = False
+            return payload
+
+        # Non-persisting mode (legacy /analyze compatibility)
+        payload = _assessment_payload(session, wallet, None)
+        model_score = float(_num(result.get("total_score")))
+        stored_score = float(_num(wallet.risk_score))
+        headline = max(model_score, stored_score)
+        breakdown = result.get("breakdown") or {}
+        detection_count = sum(
+            1
+            for key in ("money_laundering", "wash_trading", "scam")
+            if (breakdown.get(key) or {}).get("detected")
+        )
+        payload.update(
+            _jsonable(
+                {
+                    "status": "ok",
+                    "risk_score": model_score,
+                    "stored_risk_score": stored_score,
+                    "headline_score": headline,
+                    "headline_level": _risk_level(headline),
+                    "score_delta": round(stored_score - model_score, 2),
+                    "risk_level": result.get("risk_level") or _risk_level(model_score),
+                    "confidence": confidence,
+                    "model": result.get("model"),
+                    "model_health": model_health,
+                    "detection_count": detection_count,
+                    "transaction_count": len(transactions),
+                    "feature_count": feature_count,
+                    "assessed_at": _utcnow().isoformat(),
+                    "stale": False,
+                    "cached": False,
+                    "details": {
+                        "breakdown": breakdown,
+                        "deep_scan": result.get("deep_scan"),
+                        "contributions": {
+                            "ml": _num(result.get("ml_contribution")),
+                            "heuristic": _num(result.get("heuristic_contribution")),
+                        },
+                        "window": details.get("window"),
+                        "raw_insight": result.get("ai_insight"),
+                    },
+                    "ai_insight": _english_insight(
+                        model_score,
+                        str(result.get("risk_level") or "LOW"),
+                        breakdown,
+                        result.get("deep_scan"),
+                        detection_count,
+                    ),
+                    "suggested_actions": result.get("suggested_actions") or [],
+                    "recommended_action": _recommended_action(
+                        _risk_level(headline), _is_blacklisted(session, normalized)
+                    ),
+                }
+            )
+        )
+        return payload
+
+
+# ---------------------------------------------------------------------------
+# Multi-hop network graph
+# ---------------------------------------------------------------------------
+
+
+def _stub_node(address: str, hop: int) -> Dict[str, Any]:
+    return {
+        "id": address,
+        "label": None,
+        "entity_type": "Unknown",
+        "risk_score": 0.0,
+        "account_status": None,
+        "is_blacklisted": False,
+        "is_sink": address in BURN_ADDRESSES,
+        "invalid_address": not bool(ADDRESS_RE.match(address)),
+        "hop": hop,
+    }
+
+
+def _edge_accumulator(
+    source: str,
+    target: str,
+    tx: Transaction,
+    current: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    value_wei = float(tx.value or 0)
+    if current is None:
+        current = {
+            "source": source,
+            "target": target,
+            "tx_count": 0,
+            "total_value_wei": 0.0,
+            "first_seen": None,
+            "last_seen": None,
+            "flagged_count": 0,
+        }
+    current["tx_count"] += 1
+    current["total_value_wei"] += value_wei
+    if tx.is_flagged:
+        current["flagged_count"] += 1
+    timestamp = tx.timestamp
+    if timestamp is not None:
+        if current["first_seen"] is None or timestamp < current["first_seen"]:
+            current["first_seen"] = timestamp
+        if current["last_seen"] is None or timestamp > current["last_seen"]:
+            current["last_seen"] = timestamp
+    return current
+
+
+def _level_edges(
+    session: Session,
+    frontier: Set[str],
+    *,
+    direction: str,
+    chain: str,
+    min_value_wei: float,
+) -> Dict[Tuple[str, str], Dict[str, Any]]:
+    if not frontier:
+        return {}
+
+    conditions = []
+    if direction in ("both", "out"):
+        conditions.append(Transaction.from_address.in_(frontier))
+    if direction in ("both", "in"):
+        conditions.append(Transaction.to_address.in_(frontier))
+
+    rows = (
+        session.query(Transaction)
+        .filter(Transaction.chain_id == chain, or_(*conditions))
+        .order_by(Transaction.value.desc().nullslast())
+        .limit(MAX_ROWS_PER_LEVEL)
+        .all()
+    )
+
+    edges: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for tx in rows:
+        source = (tx.from_address or "").lower()
+        target = (tx.to_address or "").lower()
+        if not source or not target or source == target:
+            continue
+
+        traversable = False
+        if direction == "out":
+            traversable = source in frontier
+        elif direction == "in":
+            traversable = target in frontier
+        else:
+            traversable = source in frontier or target in frontier
+        if not traversable:
+            continue
+        if min_value_wei and float(tx.value or 0) < min_value_wei:
+            continue
+
+        key = (source, target)
+        edges[key] = _edge_accumulator(source, target, tx, edges.get(key))
+    return edges
+
+
+def _enrich_nodes(
+    session: Session, nodes: Dict[str, Dict[str, Any]]
+) -> Tuple[Dict[str, Wallet], Set[str]]:
+    addresses = list(nodes.keys())
+    wallets = (
+        session.query(Wallet).filter(Wallet.address.in_(addresses)).all()
+        if addresses
+        else []
+    )
+    wallet_map = {wallet.address: wallet for wallet in wallets}
+    blacklisted = {
+        row[0]
+        for row in (
+            session.query(Blacklist.address)
+            .filter(
+                Blacklist.address.in_(addresses),
+                Blacklist.is_active.is_(True),
+            )
+            .all()
+        )
+    }
+    return wallet_map, blacklisted
+
+
+def _apply_node_metadata(
+    nodes: Dict[str, Dict[str, Any]],
+    wallet_map: Dict[str, Wallet],
+    blacklisted: Set[str],
+) -> None:
+    for address, node in nodes.items():
+        wallet = wallet_map.get(address)
+        node["label"] = wallet.label if wallet else None
+        node["entity_type"] = wallet.entity_type if wallet else "Unknown"
+        node["risk_score"] = float(_num(wallet.risk_score)) if wallet else 0.0
+        node["account_status"] = wallet.account_status if wallet else None
+        node["is_blacklisted"] = address in blacklisted
+        node["is_sink"] = address in BURN_ADDRESSES
+        node["invalid_address"] = not bool(ADDRESS_RE.match(address))
+
+
+def _compute_node_stats(
+    nodes: Dict[str, Dict[str, Any]],
+    edges: Dict[Tuple[str, str], Dict[str, Any]],
+) -> None:
+    for node in nodes.values():
+        node.update(
+            {
+                "in_tx_count": 0,
+                "out_tx_count": 0,
+                "in_value_eth": 0.0,
+                "out_value_eth": 0.0,
+                "degree": 0,
+            }
+        )
+    neighbors: Dict[str, Set[str]] = {address: set() for address in nodes}
+
+    for (source, target), edge in edges.items():
+        if source in nodes:
+            nodes[source]["out_tx_count"] += int(edge["tx_count"])
+            nodes[source]["out_value_eth"] += _eth(edge["total_value_wei"])
+        if target in nodes:
+            nodes[target]["in_tx_count"] += int(edge["tx_count"])
+            nodes[target]["in_value_eth"] += _eth(edge["total_value_wei"])
+        neighbors.setdefault(source, set()).add(target)
+        neighbors.setdefault(target, set()).add(source)
+
+    for address, node in nodes.items():
+        node["degree"] = len(neighbors.get(address, set()))
+        node["in_value_eth"] = round(float(node["in_value_eth"]), 8)
+        node["out_value_eth"] = round(float(node["out_value_eth"]), 8)
+        node["tx_count"] = int(node["in_tx_count"]) + int(node["out_tx_count"])
+
+
+def _find_clusters(
+    nodes: Dict[str, Dict[str, Any]],
+    edges: Dict[Tuple[str, str], Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    parent = {address: address for address in nodes}
+
+    def find(item: str) -> str:
+        while parent[item] != item:
+            parent[item] = parent[parent[item]]
+            item = parent[item]
+        return item
+
+    def union(left: str, right: str) -> None:
+        root_left, root_right = find(left), find(right)
+        if root_left != root_right:
+            parent[root_right] = root_left
+
+    for source, target in edges:
+        if source in parent and target in parent:
+            union(source, target)
+
+    grouped: Dict[str, List[str]] = {}
+    for address in nodes:
+        grouped.setdefault(find(address), []).append(address)
+
+    clusters: List[Dict[str, Any]] = []
+    for index, members in enumerate(sorted(grouped.values(), key=len, reverse=True)):
+        clusters.append(
+            {
+                "id": index,
+                "size": len(members),
+                "members": members[:60],
+                "max_risk": max(float(nodes[m]["risk_score"]) for m in members),
+                "blacklisted_count": sum(
+                    1 for m in members if nodes[m].get("is_blacklisted")
+                ),
+            }
+        )
+    return clusters
+
+
+def _find_cycles(
+    nodes: Dict[str, Dict[str, Any]],
+    edges: Dict[Tuple[str, str], Dict[str, Any]],
+    *,
+    limit: int = 20,
+) -> List[Dict[str, Any]]:
+    adjacency: Dict[str, Set[str]] = {address: set() for address in nodes}
+    for source, target in edges:
+        if source in adjacency and target in adjacency:
+            adjacency[source].add(target)
+
+    found: Dict[Tuple[str, ...], Dict[str, Any]] = {}
+
+    def canonical(cycle: List[str]) -> Tuple[str, ...]:
+        # Rotate so the smallest address is first; direction is preserved.
+        if not cycle:
+            return tuple()
+        pivot = min(range(len(cycle)), key=lambda index: cycle[index])
+        rotated = cycle[pivot:] + cycle[:pivot]
+        return tuple(rotated)
+
+    # 2-cycles (A -> B -> A)
+    for source, targets in adjacency.items():
+        for target in targets:
+            if source < target and source in adjacency.get(target, set()):
+                key = canonical([source, target])
+                found[key] = {
+                    "path": list(key),
+                    "hop_count": 2,
+                    "total_value_eth": round(
+                        _eth(edges[(source, target)]["total_value_wei"])
+                        + _eth(edges[(target, source)]["total_value_wei"]),
+                        8,
+                    ),
+                }
+
+    # 3-cycles (A -> B -> C -> A)
+    if len(found) < limit:
+        for a, first_hops in adjacency.items():
+            for b in first_hops:
+                if b == a:
+                    continue
+                for c in adjacency.get(b, set()):
+                    if c in (a, b) or a not in adjacency.get(c, set()):
+                        continue
+                    key = canonical([a, b, c])
+                    if key in found:
+                        continue
+                    total = 0.0
+                    for source, target in ((a, b), (b, c), (c, a)):
+                        edge = edges.get((source, target))
+                        if edge:
+                            total += _eth(edge["total_value_wei"])
+                    found[key] = {
+                        "path": list(key),
+                        "hop_count": 3,
+                        "total_value_eth": round(total, 8),
+                    }
+                    if len(found) >= limit:
+                        break
+                if len(found) >= limit:
+                    break
+            if len(found) >= limit:
+                break
+
+    return list(found.values())[:limit]
+
+
+def _find_hubs(
+    nodes: Dict[str, Dict[str, Any]],
+    edges: Dict[Tuple[str, str], Dict[str, Any]],
+    *,
+    limit: int = 10,
+) -> List[Dict[str, Any]]:
+    inbound: Dict[str, Set[str]] = {address: set() for address in nodes}
+    outbound: Dict[str, Set[str]] = {address: set() for address in nodes}
+    values: Dict[str, float] = {address: 0.0 for address in nodes}
+    for (source, target), edge in edges.items():
+        if target in inbound:
+            inbound[target].add(source)
+        if source in outbound:
+            outbound[source].add(target)
+        if source in values:
+            values[source] += _eth(edge["total_value_wei"])
+        if target in values:
+            values[target] += _eth(edge["total_value_wei"])
+
+    hubs = []
+    for address in nodes:
+        in_degree = len(inbound[address])
+        out_degree = len(outbound[address])
+        if max(in_degree, out_degree) >= 3:
+            hubs.append(
+                {
+                    "address": address,
+                    "inbound_from": in_degree,
+                    "outbound_to": out_degree,
+                    "total_value_eth": round(values[address], 8),
+                }
+            )
+    hubs.sort(key=lambda item: (item["inbound_from"], item["outbound_to"]), reverse=True)
+    return hubs[:limit]
+
+
+def _find_bridges(
+    nodes: Dict[str, Dict[str, Any]],
+    edges: Dict[Tuple[str, str], Dict[str, Any]],
+    root: str,
+    *,
+    limit: int = 10,
+) -> List[Dict[str, Any]]:
+    if len(nodes) > 120:
+        return []
+
+    adjacency: Dict[str, Set[str]] = {address: set() for address in nodes}
+    for source, target in edges:
+        if source in adjacency and target in adjacency:
+            adjacency[source].add(target)
+            adjacency[target].add(source)
+
+    def reachable(blocked: Optional[str]) -> Set[str]:
+        if root == blocked:
+            return set()
+        seen = {root}
+        stack = [root]
+        while stack:
+            current = stack.pop()
+            for neighbor in adjacency.get(current, set()):
+                if neighbor == blocked or neighbor in seen:
+                    continue
+                seen.add(neighbor)
+                stack.append(neighbor)
+        return seen
+
+    baseline = reachable(None)
+    bridges = []
+    for address in nodes:
+        if address == root or len(adjacency.get(address, set())) < 2:
+            continue
+        lost = len(baseline) - len(reachable(address))
+        if lost >= 2:
+            bridges.append({"address": address, "disconnects": lost})
+    bridges.sort(key=lambda item: item["disconnects"], reverse=True)
+    return bridges[:limit]
+
+
+def _find_pass_through(
+    nodes: Dict[str, Dict[str, Any]],
+    *,
+    limit: int = 10,
+) -> List[Dict[str, Any]]:
+    rows = []
+    for address, node in nodes.items():
+        incoming = float(node.get("in_value_eth") or 0)
+        outgoing = float(node.get("out_value_eth") or 0)
+        if incoming <= 0 or outgoing <= 0:
+            continue
+        ratio = min(incoming, outgoing) / max(incoming, outgoing)
+        if ratio >= 0.9 and (incoming + outgoing) >= 1.0:
+            rows.append(
+                {
+                    "address": address,
+                    "in_eth": round(incoming, 8),
+                    "out_eth": round(outgoing, 8),
+                    "ratio": round(ratio, 4),
+                }
+            )
+    rows.sort(key=lambda item: item["in_eth"] + item["out_eth"], reverse=True)
+    return rows[:limit]
+
+
+def _analyse_network(
+    nodes: Dict[str, Dict[str, Any]],
+    edges: Dict[Tuple[str, str], Dict[str, Any]],
+    root: str,
+) -> Dict[str, Any]:
+    return {
+        "clusters": _find_clusters(nodes, edges),
+        "cycles": _find_cycles(nodes, edges),
+        "hubs": _find_hubs(nodes, edges),
+        "bridges": _find_bridges(nodes, edges, root),
+        "pass_through": _find_pass_through(nodes),
+    }
+
+
+def build_network(
+    session: Session,
+    address: str,
+    *,
+    depth: int = 2,
+    limit_nodes: int = 60,
+    min_value_eth: float = 0.0,
+    direction: str = "both",
+    chain: str = "ethereum",
+) -> Dict[str, Any]:
+    root = _validate_address(address)
+    depth = max(1, min(int(depth), MAX_DEPTH))
+    limit_nodes = max(5, min(int(limit_nodes), MAX_NODES))
+    if direction not in ("both", "in", "out"):
+        raise HTTPException(status_code=400, detail="direction must be both|in|out")
+
+    min_value_wei = max(0.0, float(min_value_eth)) * 1_000_000_000_000_000_000
+
+    nodes: Dict[str, Dict[str, Any]] = {root: _stub_node(root, 0)}
+    nodes[root]["is_root"] = True
+    edges: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    frontier: Set[str] = {root}
+    hidden: Set[str] = set()
+    truncated = False
+
+    for hop in range(1, depth + 1):
+        if not frontier:
+            break
+        level = _level_edges(
+            session,
+            frontier,
+            direction=direction,
+            chain=chain,
+            min_value_wei=min_value_wei,
+        )
+        if not level:
+            break
+
+        next_frontier: Set[str] = set()
+        for (source, target), edge in sorted(
+            level.items(),
+            key=lambda item: item[1]["total_value_wei"],
+            reverse=True,
+        ):
+            endpoints = (source, target)
+            new_endpoints = [item for item in endpoints if item not in nodes]
+            if len(nodes) + len(new_endpoints) > limit_nodes:
+                truncated = True
+                hidden.update(new_endpoints)
+                continue
+
+            for item in new_endpoints:
+                nodes[item] = _stub_node(item, hop)
+                next_frontier.add(item)
+
+            # Merge if the same directed edge was already observed at a prior level.
+            existing = edges.get((source, target))
+            if existing:
+                existing["tx_count"] += edge["tx_count"]
+                existing["total_value_wei"] += edge["total_value_wei"]
+                existing["flagged_count"] += edge["flagged_count"]
+                for bound in ("first_seen", "last_seen"):
+                    current, candidate = existing.get(bound), edge.get(bound)
+                    if candidate and (current is None or (bound == "first_seen" and candidate < current) or (bound == "last_seen" and candidate > current)):
+                        existing[bound] = candidate
+            else:
+                edges[(source, target)] = dict(edge)
+
+        frontier = next_frontier
+
+    wallet_map, blacklisted = _enrich_nodes(session, nodes)
+    _apply_node_metadata(nodes, wallet_map, blacklisted)
+    _compute_node_stats(nodes, edges)
+
+    edge_rows = []
+    for (source, target), edge in edges.items():
+        if source not in nodes or target not in nodes:
+            continue
+        edge_rows.append(
+            {
+                "source": source,
+                "target": target,
+                "tx_count": int(edge["tx_count"]),
+                "total_value_eth": _eth(edge["total_value_wei"]),
+                "first_seen": edge["first_seen"].isoformat() if edge["first_seen"] else None,
+                "last_seen": edge["last_seen"].isoformat() if edge["last_seen"] else None,
+                "flagged_count": int(edge["flagged_count"]),
+                "risk_score": max(
+                    float(nodes[source]["risk_score"]),
+                    float(nodes[target]["risk_score"]),
+                ),
+            }
+        )
+    edge_rows.sort(key=lambda item: item["total_value_eth"], reverse=True)
+
+    node_rows = sorted(
+        nodes.values(),
+        key=lambda item: (
+            0 if item.get("is_root") else 1,
+            int(item.get("hop") or 0),
+            -float(item.get("risk_score") or 0),
+            -float(item.get("out_value_eth") or 0) - float(item.get("in_value_eth") or 0),
+        ),
+    )
+
+    total_value = sum(edge["total_value_eth"] for edge in edge_rows)
+    risky_nodes = sum(
+        1
+        for node in node_rows
+        if float(node.get("risk_score") or 0) >= 60 or node.get("is_blacklisted")
+    )
+
+    return _jsonable(
+        {
+            "root": root,
+            "chain": chain,
+            "depth": depth,
+            "direction": direction,
+            "truncated": truncated,
+            "hidden_nodes": len(hidden),
+            "nodes": node_rows,
+            "edges": edge_rows,
+            "stats": {
+                "nodes": len(node_rows),
+                "edges": len(edge_rows),
+                "total_edge_value_eth": round(total_value, 8),
+                "risky_nodes": risky_nodes,
+                "blacklisted_nodes": sum(1 for node in node_rows if node.get("is_blacklisted")),
+                "max_hop": max((int(node.get("hop") or 0) for node in node_rows), default=0),
+                "sink_nodes": sum(1 for node in node_rows if node.get("is_sink")),
+            },
+            "analysis": _analyse_network(nodes, edges, root),
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+
+
+class ScanRequest(BaseModel):
+    tx_limit: int = Field(default=500, ge=1, le=1000)
+    window_days: int = Field(default=365, ge=1, le=3650)
+    chain: str = Field(default="ethereum")
+    force: bool = Field(default=False)
+
+
+@router.get("/wallets/{wallet_address}/risk")
+def get_wallet_risk(
+    wallet_address: str,
+    session: Session = Depends(get_db),
+    _: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    return api_success(
+        data=get_risk_payload(session, wallet_address),
+        message="Wallet risk assessment fetched",
+    )
+
+
+@router.post("/wallets/{wallet_address}/scan")
+def post_wallet_scan(
+    wallet_address: str,
+    payload: Optional[ScanRequest] = None,
+    session: Session = Depends(get_db),
+    _: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    body = payload or ScanRequest()
+    result = scan_wallet(
+        session,
+        wallet_address,
+        persist=True,
+        force=body.force,
+        tx_limit=body.tx_limit,
+        window_days=body.window_days,
+        chain=body.chain,
+    )
+    return api_success(data=result, message="Wallet scan completed")
+
+
+@router.get("/wallets/{wallet_address}/risk/history")
+def get_wallet_risk_history(
+    wallet_address: str,
+    limit: int = Query(default=20, ge=1, le=HISTORY_KEEP),
+    session: Session = Depends(get_db),
+    _: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    normalized = _validate_address(wallet_address)
+    wallet = session.query(Wallet).filter(Wallet.address == normalized).first()
+    if wallet is None:
+        raise HTTPException(status_code=404, detail="Wallet not found")
+
+    rows = (
+        session.query(RiskAssessment)
+        .filter(RiskAssessment.wallet_id == wallet.id)
+        .order_by(RiskAssessment.assessed_at.desc())
+        .limit(limit)
+        .all()
+    )
+    history = [
+        {
+            "score": float(_num(row.score)),
+            "risk_level": row.risk_level,
+            "model": row.model_version,
+            "confidence": float(_num(row.confidence_score)),
+            "assessed_at": row.assessed_at.isoformat() if row.assessed_at else None,
+        }
+        for row in reversed(rows)
+    ]
+    return api_success(
+        data={"address": normalized, "history": history},
+        message="Wallet risk history fetched",
+    )
+
+
+@router.get("/wallets/{wallet_address}/network")
+def get_wallet_network(
+    wallet_address: str,
+    depth: int = Query(default=2, ge=1, le=MAX_DEPTH),
+    limit_nodes: int = Query(default=60, ge=5, le=MAX_NODES),
+    min_value_eth: float = Query(default=0.0, ge=0.0),
+    direction: str = Query(default="both"),
+    chain: str = Query(default="ethereum"),
+    session: Session = Depends(get_db),
+    _: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    data = build_network(
+        session,
+        wallet_address,
+        depth=depth,
+        limit_nodes=limit_nodes,
+        min_value_eth=min_value_eth,
+        direction=direction,
+        chain=chain,
+    )
+    return api_success(data=data, message="Wallet network graph fetched")

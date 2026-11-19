@@ -108,7 +108,7 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-phosphor">Data integrity controls</p>
-            <p className="mt-1 text-xs text-ghost">DB-first readiness for role modules and controls</p>
+            <p className="mt-1 text-xs text-ghost">Database readiness per module: verifies every role has the seed data it needs. Auto-fix fills gaps; export downloads the report.</p>
           </div>
           <span className={cn("rounded-none border px-2.5 py-1 text-xs font-mono font-bold uppercase tracking-wider", report.overall_ok ? "bg-hair/40 text-dim border-frame" : "bg-hazard-glass text-hazard border-hazard-hair")}>
             {report.overall_ok ? "ALL OK" : `${missing.length} GAPS`}

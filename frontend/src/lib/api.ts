@@ -103,9 +103,13 @@ export interface Wallet {
 
 export interface WalletConnection {
   address: string;
-  direction: "incoming" | "outgoing";
+  direction: "incoming" | "outgoing" | "both";
   tx_count: number;
   total_value_eth: number;
+  in_tx_count?: number;
+  out_tx_count?: number;
+  in_value_eth?: number;
+  out_value_eth?: number;
   label: string | null;
   entity_type: string;
   risk_score: number;
@@ -339,6 +343,7 @@ export interface WalletStats {
   eth_sent: number;
   eth_received: number;
   eth_balance: number;
+  net_flow_eth?: number;
   sent_count: number;
   received_count: number;
   total_transactions: number;
@@ -402,12 +407,17 @@ export async function fetchWalletTransactionHistory(
 export async function updateWalletStatus(
   address: string,
   status: string,
-  notes?: string
+  reason?: string
 ): Promise<Wallet> {
-  const res = await fetchAPI(`${API_BASE}/wallet/${address}/status`, {
+  const normalized = address.toLowerCase().trim();
+  const res = await fetchAPI(`${API_BASE}/wallet/${normalized}/status`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ status, notes }),
+    body: JSON.stringify({
+      status,
+      reason: reason || "Manual status change",
+    }),
+    retry: 0,
   });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
@@ -728,30 +738,6 @@ export async function fetchOrganizations(): Promise<{ count: number; items: Orga
 
 
 
-export interface Account {
-  address: string;
-  label: string | null;
-  entity_type: string;
-  account_status: string;
-  risk_score: number;
-  balance_eth: number;
-  total_transactions: number;
-}
-
-export interface DemoTransferResult {
-  status: "success" | "warning" | "blocked";
-  tx_hash?: string;
-  risk_score: number;
-  risk_level: string;
-  risk_categories?: Record<string, unknown>;
-  allowed: boolean;
-  message: string;
-  sender_balance_eth: number;
-  sender_balance_wei?: string;
-  receiver_risk_score?: number;
-  receiver_risk_level?: string;
-}
-
 export interface StressCommand {
   action: "start" | "stop";
   rate?: number;
@@ -793,52 +779,6 @@ export interface StressEvent {
 }
 
 
-export async function fetchAccounts(limit = 20): Promise<Account[]> {
-  const res = await fetchAPI(`${API_BASE}/accounts?limit=${limit}`);
-  if (!res.ok) return [];
-  const data = await res.json();
-  return Array.isArray(data) ? data : data.accounts || [];
-}
-
-
-export async function fetchRiskyAccounts(limit = 25, minRisk = 60): Promise<Account[]> {
-  const res = await fetchAPI(`${API_BASE}/accounts/risky?limit=${limit}&min_risk=${minRisk}`);
-  if (!res.ok) return [];
-  const data = await res.json();
-  return Array.isArray(data) ? data : [];
-}
-
-
-export async function sendTransfer(
-  sender: string,
-  receiver: string,
-  amount: number,
-  chain = "ethereum",
-  asset = "ETH",
-): Promise<DemoTransferResult> {
-  const res = await fetchAPI(`${API_BASE}/send`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sender, receiver, amount, chain, asset }),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    throw new Error(extractErrorMessage(body, `Transfer failed (${res.status})`));
-  }
-  const payload = await res.json();
-  const data = unwrapApiResponse<DemoTransferResult>(payload);
-
-  return {
-    status: data.status === "success" ? "success" : /block/i.test(String(data.status)) ? "blocked" : "warning",
-    tx_hash: data.tx_hash,
-    risk_score: typeof data.receiver_risk_score === "number" ? data.receiver_risk_score : data.risk_score || 0,
-    risk_level: data.receiver_risk_level || data.risk_level || "LOW",
-    allowed: data.status === "success",
-    message: data.message || (data.status === "success" ? "Transfer completed" : "Transfer blocked"),
-    sender_balance_eth: data.sender_balance_eth ?? 0,
-  };
-}
-
 export async function controlStressTest(cmd: StressCommand): Promise<{ ok: boolean; running: boolean; message: string }> {
   const res = await fetchAPI(`${API_BASE}/admin/stress`, {
     method: "POST",
@@ -868,4 +808,267 @@ export async function fetchStressEvents(limit = 50): Promise<StressEvent[]> {
   if (!res.ok) return [];
   const data = await res.json();
   return data.events || [];
+}
+
+/* ------------------------------------------------------------------ *
+ * Wallet Intelligence — AI risk assessment + multi-hop network graph
+ * ------------------------------------------------------------------ */
+
+export type WalletRiskSignal = {
+  detected: boolean;
+  confidence: number;
+  reasons: string[];
+};
+
+export type WalletMlPrediction = {
+  ml_score: number;
+  ml_confidence: number;
+  ml_probability?: number;
+  ml_threshold?: number;
+  ml_available: boolean;
+  ml_reason?: string;
+};
+
+export type WalletRiskBreakdown = {
+  money_laundering: WalletRiskSignal;
+  wash_trading: WalletRiskSignal;
+  scam: WalletRiskSignal;
+  ml_prediction: WalletMlPrediction;
+};
+
+export type WalletDeepScanCycle = {
+  type?: string;
+  counterparty?: string;
+  out_tx?: string;
+  in_tx?: string;
+  time_diff_seconds?: number;
+  value?: number | string;
+};
+
+export type WalletDeepScan = {
+  wallet?: string;
+  scan_timestamp?: string;
+  cycle_detected?: boolean;
+  cycles?: WalletDeepScanCycle[];
+  trace_back?: {
+    address?: string;
+    primary_sources?: Array<[string, number]>;
+    total_traced_value?: number;
+  };
+  risk_indicators?: Record<string, boolean>;
+  summary?: string;
+} | null;
+
+export type WalletModelHealth = {
+  available: boolean;
+  model_version?: string | null;
+  trained_at?: string | null;
+  runtime_sklearn?: string | null;
+  artifact_sklearn?: string | null;
+  version_mismatch?: boolean;
+  artifact_warnings?: string[];
+  n_features?: number;
+  decision_threshold?: number;
+  metrics?: {
+    accuracy?: number;
+    precision?: number;
+    recall?: number;
+    f1_score?: number;
+    cv_f1?: number;
+  };
+};
+
+export type WalletScanResult = {
+  address: string;
+  status: "ok" | "never_scanned" | string;
+  risk_score: number;
+  stored_risk_score: number;
+  headline_score: number;
+  headline_level: string;
+  score_delta: number;
+  risk_level: string;
+  confidence: number;
+  blacklisted: boolean;
+  model: string | null;
+  model_health: WalletModelHealth | null;
+  detection_count: number;
+  transaction_count: number;
+  feature_count: number;
+  assessed_at: string | null;
+  stale: boolean;
+  cached: boolean;
+  details: {
+    breakdown?: WalletRiskBreakdown;
+    deep_scan?: WalletDeepScan;
+    contributions?: { ml?: number; heuristic?: number };
+    window?: { tx_count?: number; from?: string | null; to?: string | null; chain?: string };
+    raw_insight?: string | null;
+  };
+  ai_insight: string | null;
+  suggested_actions: string[];
+  recommended_action: string;
+};
+
+export type WalletRiskHistoryItem = {
+  score: number;
+  risk_level: string;
+  model: string | null;
+  confidence: number;
+  assessed_at: string | null;
+};
+
+export type WalletNetworkNode = {
+  id: string;
+  label: string | null;
+  entity_type: string;
+  risk_score: number;
+  account_status: string | null;
+  is_blacklisted: boolean;
+  is_sink: boolean;
+  invalid_address: boolean;
+  hop: number;
+  is_root?: boolean;
+  in_tx_count: number;
+  out_tx_count: number;
+  in_value_eth: number;
+  out_value_eth: number;
+  tx_count: number;
+  degree: number;
+};
+
+export type WalletNetworkEdge = {
+  source: string;
+  target: string;
+  tx_count: number;
+  total_value_eth: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  flagged_count: number;
+  risk_score: number;
+};
+
+export type WalletNetworkAnalysis = {
+  clusters: Array<{
+    id: number;
+    size: number;
+    members: string[];
+    max_risk: number;
+    blacklisted_count: number;
+  }>;
+  cycles: Array<{ path: string[]; hop_count: number; total_value_eth: number }>;
+  hubs: Array<{
+    address: string;
+    inbound_from: number;
+    outbound_to: number;
+    total_value_eth: number;
+  }>;
+  bridges: Array<{ address: string; disconnects: number }>;
+  pass_through: Array<{
+    address: string;
+    in_eth: number;
+    out_eth: number;
+    ratio: number;
+  }>;
+};
+
+export type WalletNetwork = {
+  root: string;
+  chain: string;
+  depth: number;
+  direction: string;
+  truncated: boolean;
+  hidden_nodes: number;
+  nodes: WalletNetworkNode[];
+  edges: WalletNetworkEdge[];
+  stats: {
+    nodes: number;
+    edges: number;
+    total_edge_value_eth: number;
+    risky_nodes: number;
+    blacklisted_nodes: number;
+    max_hop: number;
+    sink_nodes: number;
+  };
+  analysis: WalletNetworkAnalysis;
+};
+
+export type WalletNetworkParams = {
+  depth?: number;
+  limitNodes?: number;
+  minValueEth?: number;
+  direction?: "both" | "in" | "out";
+  chain?: string;
+};
+
+export async function fetchWalletRisk(address: string): Promise<WalletScanResult> {
+  const normalized = address.toLowerCase().trim();
+  const res = await fetchAPI(`${API_BASE}/wallets/${normalized}/risk`, {
+    timeout: 20000,
+    retry: 1,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(extractErrorMessage(body, `Failed to fetch wallet risk (${res.status})`));
+  }
+  return unwrapApiResponse<WalletScanResult>(await res.json());
+}
+
+export async function scanWallet(
+  address: string,
+  options: { force?: boolean; txLimit?: number; windowDays?: number; chain?: string } = {}
+): Promise<WalletScanResult> {
+  const normalized = address.toLowerCase().trim();
+  const res = await fetchAPI(`${API_BASE}/wallets/${normalized}/scan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      force: options.force ?? false,
+      tx_limit: options.txLimit ?? 500,
+      window_days: options.windowDays ?? 365,
+      chain: options.chain ?? "ethereum",
+    }),
+    timeout: 60000,
+    retry: 0,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(extractErrorMessage(body, `Wallet scan failed (${res.status})`));
+  }
+  return unwrapApiResponse<WalletScanResult>(await res.json());
+}
+
+export async function fetchWalletRiskHistory(
+  address: string,
+  limit = 20
+): Promise<WalletRiskHistoryItem[]> {
+  const normalized = address.toLowerCase().trim();
+  const res = await fetchAPI(
+    `${API_BASE}/wallets/${normalized}/risk/history?limit=${limit}`,
+    { timeout: 15000, retry: 1 }
+  );
+  if (!res.ok) return [];
+  const data = unwrapApiResponse<{ history: WalletRiskHistoryItem[] }>(await res.json());
+  return data.history || [];
+}
+
+export async function fetchWalletNetwork(
+  address: string,
+  params: WalletNetworkParams = {}
+): Promise<WalletNetwork> {
+  const normalized = address.toLowerCase().trim();
+  const search = new URLSearchParams();
+  if (params.depth) search.set("depth", String(params.depth));
+  if (params.limitNodes) search.set("limit_nodes", String(params.limitNodes));
+  if (params.minValueEth !== undefined) search.set("min_value_eth", String(params.minValueEth));
+  if (params.direction) search.set("direction", params.direction);
+  search.set("chain", params.chain || "ethereum");
+  const res = await fetchAPI(
+    `${API_BASE}/wallets/${normalized}/network?${search.toString()}`,
+    { timeout: 30000, retry: 1 }
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(extractErrorMessage(body, `Failed to fetch wallet network (${res.status})`));
+  }
+  return unwrapApiResponse<WalletNetwork>(await res.json());
 }

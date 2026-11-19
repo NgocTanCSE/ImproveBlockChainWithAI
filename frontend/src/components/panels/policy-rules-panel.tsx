@@ -289,7 +289,7 @@ export default function PolicyRulesPanel({
           </Button>
         </div>
 
-        <div className="overflow-hidden border border-frame rounded-none">
+        <div className="shrink-0 border border-frame rounded-none">
           <Table>
             <TableHeader>
               <TableRow>

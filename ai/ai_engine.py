@@ -3,7 +3,9 @@
 import logging
 import os
 import json
+import re
 import threading
+import warnings
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Any, Tuple, Optional
 from collections import defaultdict
@@ -11,6 +13,7 @@ from collections import defaultdict
 import pandas as pd
 import numpy as np
 import joblib
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ai.feature_extractor import extract_transaction_features
@@ -23,6 +26,31 @@ from app.core.config import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _num(value: Any, default: float = 0.0) -> float:
+    """Coerce SQLAlchemy ``Decimal`` / numpy scalars / strings to a native float.
+
+    SQLAlchemy returns ``DECIMAL`` columns as :class:`decimal.Decimal`, and the
+    detection heuristics used to reject those with ``isinstance(v, (int, float))``
+    — silently disabling structuring and honeypot detection in production. This
+    helper is the single conversion point so every detector sees a float.
+    """
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return float(value)
+    if isinstance(value, (int, float)):
+        return float(value)
+    if hasattr(value, "item"):  # numpy scalar (np.float64, np.int64, ...)
+        try:
+            return float(value.item())
+        except (TypeError, ValueError):
+            return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
 
 
 class MLRiskPredictor:
@@ -55,7 +83,47 @@ class MLRiskPredictor:
         self.feature_names = None
         self.decision_threshold = 0.5
         self.is_available = False
+        self.model_dir = None
+        self.model_metrics: Dict[str, Any] = {}
+        self.artifact_sklearn = None
+        self.artifact_warnings: List[str] = []
         self._load_model_artifacts()
+
+    def health(self) -> Dict[str, Any]:
+        """Expose model provenance so the UI can show honest scoring metadata."""
+        try:
+            import sklearn as _sk
+            runtime_version = getattr(_sk, "__version__", None)
+        except Exception:
+            runtime_version = None
+
+        artifact_version = (
+            self.artifact_sklearn
+            or self.model_metrics.get("sklearn_version")
+            or self.model_metrics.get("runtime_sklearn")
+            or None
+        )
+        metrics = self.model_metrics or {}
+        return {
+            "available": bool(self.is_available),
+            "model_dir": self.model_dir,
+            "model_version": metrics.get("version") or metrics.get("timestamp"),
+            "trained_at": metrics.get("timestamp"),
+            "runtime_sklearn": runtime_version,
+            "artifact_sklearn": artifact_version,
+            "version_mismatch": bool(
+                (artifact_version and runtime_version and str(artifact_version) != str(runtime_version))
+                or any("InconsistentVersionWarning" in message for message in self.artifact_warnings)
+            ),
+            "artifact_warnings": self.artifact_warnings,
+            "decision_threshold": float(self.decision_threshold or 0.0),
+            "n_features": int(metrics.get("n_features") or (len(self.feature_names) if self.feature_names else 0)),
+            "metrics": {
+                key: metrics.get(key)
+                for key in ("accuracy", "precision", "recall", "f1_score", "cv_f1")
+                if key in metrics
+            },
+        }
 
     def reload(self) -> None:
         """Atomically reload model artifacts (thread-safe). Safe to call after retrain."""
@@ -83,12 +151,31 @@ class MLRiskPredictor:
                 logger.warning(f"Model artifacts not found in {model_dir}. ML predictions disabled.")
                 return
 
-            self.model = joblib.load(model_path)
-            self.scaler = joblib.load(scaler_path)
-            self.feature_names = joblib.load(features_path)
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                self.model = joblib.load(model_path)
+                self.scaler = joblib.load(scaler_path)
+                self.feature_names = joblib.load(features_path)
+
+            self.artifact_warnings = [str(item.message) for item in caught]
+            for message in self.artifact_warnings:
+                match = re.search(r"from version ([\d.]+)", message)
+                if match:
+                    self.artifact_sklearn = match.group(1)
+                    break
+
             self.is_available = True
+            self.model_dir = model_dir
             if os.path.exists(threshold_path):
                 self.decision_threshold = joblib.load(threshold_path)
+
+            metrics_path = os.path.join(model_dir, "model_metrics.json")
+            if os.path.exists(metrics_path):
+                try:
+                    with open(metrics_path, "r", encoding="utf-8") as fh:
+                        self.model_metrics = json.load(fh) or {}
+                except Exception as metrics_error:
+                    logger.warning("Could not read model metrics from %s: %s", metrics_path, metrics_error)
 
             logger.info(f"ML model loaded successfully from {model_dir}")
             logger.info(f"Model expects {len(self.feature_names)} features, threshold={self.decision_threshold}")
@@ -199,6 +286,8 @@ class MLRiskPredictor:
             return {
                 'ml_score': 0.0,
                 'ml_confidence': 0.0,
+                'ml_probability': 0.0,
+                'ml_threshold': float(self.decision_threshold or 0.0),
                 'ml_available': False,
                 'ml_reason': 'Model not available or no transactions'
             }
@@ -222,15 +311,21 @@ class MLRiskPredictor:
             # Convert to 0-100 score
             ml_score = fraud_probability * 100.0
 
-            # Confidence based on how far from the decision threshold
+            # Confidence based on how far from the decision threshold. A floor
+            # keeps a near-threshold but genuinely elevated prediction from
+            # being erased by the ensemble (the old code let confidence -> 0
+            # swallow the entire ML signal).
             norm = max(self.decision_threshold, 1.0 - self.decision_threshold)
-            confidence = abs(fraud_probability - self.decision_threshold) / norm if norm > 0 else 0.0
+            raw_confidence = abs(fraud_probability - self.decision_threshold) / norm if norm > 0 else 0.0
+            confidence = max(float(raw_confidence), 0.35)
 
             logger.info(f"ML prediction for {wallet_address[:10]}...: score={ml_score:.1f}, conf={confidence:.2f}")
 
             return {
-                'ml_score': ml_score,
-                'ml_confidence': confidence,
+                'ml_score': float(ml_score),
+                'ml_confidence': float(confidence),
+                'ml_probability': float(fraud_probability),
+                'ml_threshold': float(self.decision_threshold),
                 'ml_available': True,
                 'ml_reason': f'Random Forest prediction: {fraud_probability:.2%} fraud probability'
             }
@@ -240,6 +335,8 @@ class MLRiskPredictor:
             return {
                 'ml_score': 0.0,
                 'ml_confidence': 0.0,
+                'ml_probability': 0.0,
+                'ml_threshold': float(self.decision_threshold or 0.0),
                 'ml_available': False,
                 'ml_reason': f'Prediction error: {str(e)}'
             }
@@ -395,6 +492,17 @@ class MultiAgentDetectionEngine:
         else:
             final_risk['ai_insight'] = "Vòng ngoài chưa phát hiện dấu hiệu rủi ro đáng kể. Ví có vẻ an toàn."
 
+        # Always return an actionable recommendation. Previously LOW-risk
+        # wallets came back with suggested_actions=[] because only the insight
+        # branch (score >= 20) populated it.
+        if not final_risk.get('suggested_actions'):
+            _level = str(final_risk.get('risk_level', 'LOW'))
+            final_risk['suggested_actions'] = (
+                ['BLOCK_WALLET'] if _level in ('HIGH', 'CRITICAL')
+                else ['ESCALATE'] if _level == 'MEDIUM'
+                else ['MONITOR']
+            )
+
         logger.info(
             f"Risk analysis complete for {normalized_address[:10]}... "
             f"Score: {final_risk['total_score']} | Actions: {final_risk['suggested_actions']}"
@@ -416,8 +524,10 @@ class MultiAgentDetectionEngine:
             if not isinstance(info, dict):
                 continue
             if cat == 'ml_prediction':
-                if info.get('ml_available') and float(info.get('ml_score', 0) or 0) > 0:
-                    reasons.append(f"dự đoán ML ({float(info.get('ml_score',0))*100:.0f}%)")
+                # ml_score is already a 0-100 score (probability * 100).
+                # The old code multiplied by 100 again -> "3069%".
+                if info.get('ml_available') and _num(info.get('ml_score', 0)) > 0:
+                    reasons.append(f"ML fraud probability ({_num(info.get('ml_score', 0)):.1f}%)")
             elif info.get('detected'):
                 conf = float(info.get('confidence', 0) or 0) * 100
                 reasons.append(f"{cat.replace('_', ' ')} ({conf:.0f}%)")
@@ -610,10 +720,14 @@ class MultiAgentDetectionEngine:
         """
         Aggregate results from all detection agents and ML model.
 
-        Hybrid scoring strategy:
-        - If ML available: 60% ML score + 40% heuristic score
-        - If ML unavailable: 100% heuristic score
-        - Blacklist always overrides to 99
+        Hybrid scoring strategy (v2.1):
+        - If ML available: 55% ML + 45% heuristic, with a standalone ML path
+          (``ml_score * 0.9``) when the model is confident — otherwise a strong
+          ML signal was diluted to near-zero and never crossed a threshold.
+        - If ML unavailable: 100% heuristic score.
+        - Signal weights are calibrated: mixer 95, scam 85, structuring 78,
+          wash-trading 72 (structuring alone is suspicious but not conclusive).
+        - Blacklist always overrides to 99.
 
         Args:
             laundering_result: Money laundering detection result
@@ -646,44 +760,50 @@ class MultiAgentDetectionEngine:
                 'heuristic_contribution': 99.0
             }
 
-        # Calculate heuristic score
-        if laundering_result['detected']:
-            heuristic_score = max(heuristic_score, 90)
+        # Calculate heuristic score with calibrated per-signal weights.
+        laundering_reasons = laundering_result.get('reasons') or []
+        laundering_weight = 95.0 if any('Mixer' in r for r in laundering_reasons) else 78.0
+
+        if laundering_result.get('detected'):
+            heuristic_score = max(heuristic_score, laundering_weight)
             detection_count += 1
 
-        if wt_result['detected']:
-            heuristic_score = max(heuristic_score, 70)
+        if wt_result.get('detected'):
+            heuristic_score = max(heuristic_score, 72.0)
             detection_count += 1
 
-        if scam_result['detected']:
-            heuristic_score = max(heuristic_score, 85)
+        if scam_result.get('detected'):
+            heuristic_score = max(heuristic_score, 85.0)
             detection_count += 1
 
         # Bonus for multiple flags
         if detection_count >= 2:
-            heuristic_score = min(99, heuristic_score + 5)
+            heuristic_score = min(99.0, heuristic_score + 5.0)
 
-        # Blend ML and heuristic scores
-        ml_available = ml_prediction.get('ml_available', False)
-        ml_score = ml_prediction.get('ml_score', 0.0)
-        ml_confidence = ml_prediction.get('ml_confidence', 0.0)
+        heuristic_score = float(heuristic_score)
 
-        if ml_available and ml_confidence > 0.2:
-            # Weighted blend: 60% ML + 40% heuristic
-            # Adjust weights based on ML confidence
-            ml_weight = 0.6 * ml_confidence
-            heuristic_weight = 1.0 - ml_weight
-            total_score = (ml_score * ml_weight) + (heuristic_score * heuristic_weight)
-            model_name = 'Hybrid-ML-v2.0'
+        # Blend ML and heuristic scores.
+        ml_available = bool(ml_prediction.get('ml_available'))
+        ml_score = _num(ml_prediction.get('ml_score', 0))
+        ml_confidence = _num(ml_prediction.get('ml_confidence', 0))
+
+        if ml_available and ml_score > 0:
+            # Ensemble v2.1: weighted blend plus a standalone path so a strong
+            # ML signal is not diluted to zero when heuristics are quiet.
+            blended = (0.55 * ml_score) + (0.45 * heuristic_score)
+            ml_standalone = ml_score * 0.9 if ml_score >= 60 else 0.0
+            total_score = max(blended, ml_standalone, heuristic_score)
+            model_name = 'Hybrid-ML-v2.1'
+            ml_contribution = round(0.55 * ml_score, 2)
+            heuristic_contribution = round(0.45 * heuristic_score, 2)
         else:
-            # Fallback to pure heuristic
-            total_score = float(heuristic_score)
-            ml_weight = 0.0
-            heuristic_weight = 1.0
-            model_name = 'Multi-Agent-v1.0'
+            total_score = heuristic_score
+            model_name = 'Multi-Agent-v1.1'
+            ml_contribution = 0.0
+            heuristic_contribution = heuristic_score
 
-        # Ensure score is in valid range
-        total_score = max(0.0, min(99.0, total_score))
+        # Ensure score is in valid range and native Python float (never numpy).
+        total_score = float(max(0.0, min(99.0, total_score)))
 
         # Determine risk level
         if total_score >= RISK_THRESHOLD_CRITICAL:
@@ -706,8 +826,10 @@ class MultiAgentDetectionEngine:
             },
             'detection_count': detection_count,
             'model': model_name,
-            'ml_contribution': round(ml_score * ml_weight, 2) if ml_available else 0.0,
-            'heuristic_contribution': round(heuristic_score * heuristic_weight, 2)
+            'ml_contribution': ml_contribution,
+            'heuristic_contribution': heuristic_contribution,
+            'ml_score': ml_score,
+            'ml_confidence': ml_confidence,
         }
 
     # ==================== PRIVATE HELPER METHODS ====================
@@ -722,9 +844,9 @@ class MultiAgentDetectionEngine:
         for tx in outgoing_txs:
             timestamp = self._parse_timestamp(tx.get('timestamp'))
             hour_key = timestamp.replace(minute=0, second=0, microsecond=0)
-            value = tx.get('value', 0)
-            if isinstance(value, (int, float)):
-                time_windows[hour_key].append(float(value))
+            # SQLAlchemy DECIMAL -> Decimal; numpy scalars from pandas. Coerce
+            # everything through _num() or structuring detection silently dies.
+            time_windows[hour_key].append(_num(tx.get('value', 0)))
 
         # Check each window for similar amounts
         for window_txs in time_windows.values():
@@ -741,12 +863,42 @@ class MultiAgentDetectionEngine:
         return False
 
     def _detect_mixer_usage(self, outgoing_txs: List[Dict[str, Any]]) -> bool:
-        """Check for transactions to known mixer addresses."""
+        """Check for transactions to known mixer addresses.
+
+        Uses the hardcoded Tornado set as a fast path, then falls back to the
+        ``blacklist`` table (category contains mixer/tornado) so seeded mixer
+        wallets are detected instead of only four hardcoded addresses.
+        """
+        candidates = set()
         for tx in outgoing_txs:
-            to_addr = tx.get('to_address', '').lower()
+            to_addr = (tx.get('to_address') or '').lower()
+            if not to_addr:
+                continue
             if to_addr in KNOWN_MIXERS:
                 return True
-        return False
+            candidates.add(to_addr)
+
+        if not candidates or not self.db_session:
+            return False
+
+        try:
+            from app.models.models import Blacklist
+            hit = (
+                self.db_session.query(Blacklist)
+                .filter(
+                    Blacklist.address.in_(candidates),
+                    Blacklist.is_active.is_(True),
+                    or_(
+                        Blacklist.category.ilike('%mixer%'),
+                        Blacklist.category.ilike('%tornado%'),
+                    ),
+                )
+                .first()
+            )
+            return hit is not None
+        except Exception as e:
+            logger.warning(f"Mixer DB lookup failed: {e}")
+            return False
 
     def _detect_cycles(
         self,
@@ -815,10 +967,8 @@ class MultiAgentDetectionEngine:
         # Calculate total received
         total_received = 0
         for tx in transactions:
-            if tx.get('to_address', '').lower() == target_address:
-                value = tx.get('value', 0)
-                if isinstance(value, (int, float)):
-                    total_received += float(value)
+            if (tx.get('to_address') or '').lower() == target_address:
+                total_received += _num(tx.get('value', 0))
 
         # Convert Wei to ETH (if needed)
         eth_received = total_received / 10**18 if total_received > 1000 else total_received
@@ -834,7 +984,8 @@ class MultiAgentDetectionEngine:
         try:
             from app.models.models import Blacklist
             result = self.db_session.query(Blacklist).filter(
-                Blacklist.address == target_address
+                Blacklist.address == (target_address or "").lower(),
+                Blacklist.is_active.is_(True),
             ).first()
             return result is not None
         except Exception as e:

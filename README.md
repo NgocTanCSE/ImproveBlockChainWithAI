@@ -50,13 +50,12 @@ Một **bảng điều khiển sàn giao dịch blockchain phong cách dark-tech
 
 ---
 
-## 🖥️ Hệ thống gồm 3 bảng điều khiển (direct-URL, chạy trên cùng host)
+## 🖥️ Hệ thống gồm 2 bảng điều khiển (direct-URL, chạy trên cùng host)
 
 > Không đăng nhập, không thanh navbar, không chuyển đổi giữa ứng dụng — cả hệ thống chạy trên một máy chủ (container Docker monolith), chia sẻ `http://localhost:3000` cho Frontend và `http://localhost:8000` cho Backend API.
 
 | URL | Vai trò | Truy cập |
 | --- | --- | --- |
-| `http://localhost:3000/trade` | **Exchange Trading Terminal** — sàn giao dịch dark-tech: biểu đồ giá thời gian thực, sổ lệnh (order book), 20 ví trader được cấp vốn sẵn, đặt lệnh chuyển tiền & quyết định AI Sentinel chặn gian lận ngay tại frontend. | Công cộng / không xác thực |
 | `http://localhost:3000/reporting/dashboard` (hoặc `http://localhost:3000/`) | **Live Operations Dashboard** — báo cáo & giám sật vận hành: chỉ số thời gian thực, luồng giao dịch, danh sách cảnh báo, ví bị chặn. | Công cộng / không xác thực |
 | `scripts/onchain_traffic_injector.py` (CLI) | **Operator Stress Console (Terminal)** — bơm lưu lượng giao dịch on-chain thật lên node Anvil local theo các "case archetype" (structuring, tumbling, round-number, blacklisted, normal-flow...) và ghi ground truth JSONL để đo độ chính xác. | Terminal / CLI Console |
 | `http://localhost:8000/docs` | **Backend API Docs** — FastAPI Swagger UI, tương tác & kiểm thử trực tiếp. | Công cộng |
@@ -193,6 +192,26 @@ GET  /api/blocked-transfers                                ─ (shared) Blocked 
 
 ---
 
+## 🕵️ Wallet Intelligence (`/insights/wallet/[address]`)
+
+Trang drill-down ví dùng engine local thật (heuristics + RandomForest + deep scan), không gọi LLM và không hiển thị số bịa:
+
+- **Risk**: `GET /wallets/{addr}/risk`, `POST /wallets/{addr}/scan` (cache 10 phút), `GET /wallets/{addr}/risk/history`. `headline = max(model, stored)`; lệch > 20 hiện badge `DATA DIVERGENCE`.
+- **Graph**: `GET /wallets/{addr}/network?depth=1..3` — BFS nhiều hop, phát hiện cluster/cycle/hub/bridge/pass-through; SVG thuần, zoom/pan, keyboard, hide sinks, highlight findings.
+- **Counterparty mix**: tổng vào/ra/net, Top-1/Top-5 share, HHI, risk exposure, entity composition, bảng sort/filter/search.
+- **AI deep scan**: radar lấy từ confidence agent + ML score + graph thật (risky nodes, cycles, hubs, bridges, pass-through, blacklisted); cycles, trace-back, model health, lịch sử assessment.
+- **Neural verdict**: ranked factors, narrative tiếng Anh, action MONITOR/ESCALATE/BLOCK có confirm; ESCALATE/BLOCK ghi AuditLog qua `PUT /wallet/{addr}/status`.
+
+Burn address (`0x...dead`, zero address) không được chấm điểm để tránh false HIGH, nhưng vẫn hiện trong graph với cờ `SINK`.
+
+Rollout an toàn: `SCANNER_WRITE_ENABLED` và `AUTO_STATUS_ENABLED` mặc định **tắt** (scanner chỉ log). Chạy backfill dry-run trước khi apply, rồi mới bật gate:
+
+```bash
+docker exec -it blockchain-ai python /app/scripts/backfill_wallet_scores.py --dry-run --limit 100
+```
+
+Chi tiết API, công thức scoring v2.1 và checklist kiểm thử: [`docs/wallet-intelligence.md`](docs/wallet-intelligence.md).
+
 ## 🧱 Stack
 
 - **Backend**: FastAPI (Python) trên `:8000` — `backend/app/main.py`.
@@ -213,7 +232,6 @@ GET  /api/blocked-transfers                                ─ (shared) Blocked 
 
 ```bash
 docker compose up --build
-# mở http://localhost:3000/trade
 # mở http://localhost:3000/reporting/dashboard
 ```
 

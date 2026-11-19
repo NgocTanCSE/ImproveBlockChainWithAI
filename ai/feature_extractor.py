@@ -2,6 +2,7 @@
 
 import logging
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import List, Dict, Any
 
 import pandas as pd
@@ -105,14 +106,32 @@ def _normalize_value(value: Any) -> float:
     """
     Normalize transaction value from various formats to float.
 
-    Handles: int, float, hex strings, None, and already normalized values.
+    Handles: Decimal (SQLAlchemy DECIMAL), numpy scalars, int, float, hex
+    strings, None, and already normalized values.
     """
     if value is None:
         return 0.0
+    if isinstance(value, bool):
+        return float(value)
+    if isinstance(value, Decimal):
+        return float(value)
     if isinstance(value, (int, float)):
         return float(value)
-    elif isinstance(value, str) and value.startswith('0x'):
-        return float(int(value, 16))
+    if hasattr(value, "item"):  # numpy scalar from pandas/numpy
+        try:
+            return float(value.item())
+        except (TypeError, ValueError):
+            return 0.0
+    if isinstance(value, str):
+        if value.startswith('0x'):
+            try:
+                return float(int(value, 16))
+            except ValueError:
+                return 0.0
+        try:
+            return float(value)
+        except ValueError:
+            return 0.0
     return 0.0
 
 

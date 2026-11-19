@@ -2,7 +2,6 @@
 
 import type { DashboardData } from "./fetch-helpers";
 import OverviewPanel from "@/components/panels/overview-panel";
-import SendTransferPanel from "@/components/panels/send-transfer-panel";
 import AlertQueuePanel from "@/components/panels/alert-queue-panel";
 import CaseQueuePanel from "@/components/panels/case-queue-panel";
 import NotificationTable from "@/components/panels/notification-table";
@@ -18,6 +17,7 @@ import PipelineTable from "@/components/panels/pipeline-table-panel";
 import DiagnosticsLogsPanel from "@/components/panels/diagnostics-logs-panel";
 import SloPanel from "@/components/panels/slo-panel";
 import DataIntegrityPanel from "@/components/panels/data-integrity-panel";
+import WalletIntelligencePanel from "@/components/panels/wallet-intelligence-panel";
 import Link from "next/link";
 
 export type PanelInfo = {
@@ -28,12 +28,11 @@ export type PanelInfo = {
 export function getPanelInfo(featureId: number): PanelInfo {
   const titles: Record<number, PanelInfo> = {
     0: { title: "Live Overview", subtitle: "Wallet population, flow, alerts and transfer interventions" },
-    1: { title: "Trade Terminal", subtitle: "External trade application" },
-    2: { title: "Send Transfer", subtitle: "Transfer via the protected gateway" },
     3: { title: "Sentinel Wallet", subtitle: "External wallet application" },
     4: { title: "Alert Queue", subtitle: "Real-time threat alarms with risk-level segregation" },
     5: { title: "Case Queue", subtitle: "Active security tickets requiring analyst attention" },
     6: { title: "Notifications", subtitle: "Delivery trail for sent security notifications" },
+    21: { title: "Wallet Intelligence", subtitle: "Criminal-network mapping and AI risk scoring" },
     7: { title: "Policy Rules", subtitle: "Active detection triggers and AML guardrails" },
     8: { title: "Audit", subtitle: "Audit completeness and assurance gap analysis" },
     9: { title: "Batch Upload", subtitle: "Bulk CSV ingestion for ML scoring" },
@@ -70,8 +69,6 @@ export function getPanel(featureId: number, data: DashboardData): JSX.Element | 
           sloMetrics={data.sloMetrics}
         />
       );
-    case 2:
-      return <SendTransferPanel />;
     case 4:
       return <AlertQueuePanel alerts={data.recentAlerts} totalCount={data.totalAlertCount} alertsSummary={data.alertsSummary} contextQuery={contextQuery} />;
     case 5:
@@ -102,6 +99,8 @@ export function getPanel(featureId: number, data: DashboardData): JSX.Element | 
       return <SloPanel sloMetrics={data.sloMetrics} />;
     case 18:
       return <DataIntegrityPanel report={data.dataIntegrity} onRefresh={refresh} />;
+    case 21:
+      return <WalletIntelligencePanel alerts={data.recentAlerts} contextQuery={contextQuery} />;
     default:
       return null;
   }

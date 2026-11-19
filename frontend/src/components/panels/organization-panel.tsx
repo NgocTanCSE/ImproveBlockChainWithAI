@@ -285,7 +285,7 @@ function OrganizationPanel() {
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-none border border-hair bg-panel/80">
+      <div className="shrink-0 rounded-none border border-hair bg-panel/80">
         <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
           <table className="min-w-full text-left text-xs font-mono">
             <thead className="bg-elev/90 text-ghost uppercase text-[10px] tracking-wider sticky top-0 z-10 border-b border-hair">
@@ -365,7 +365,7 @@ function OrganizationPanel() {
                         onClick={() => setConfigOrg(org)}
                         className="text-[11px] text-hazard hover:underline cursor-pointer"
                       >
-                        Config
+                        View
                       </button>
                       <span className="text-hair">·</span>
                       <button
@@ -389,9 +389,9 @@ function OrganizationPanel() {
           className="fixed inset-0 z-50 flex items-center justify-center"
           style={{ backgroundColor: "rgba(9,10,12,0.75)" }}
         >
-          <div className="bg-panel border border-frame rounded-none w-full max-w-lg p-5 text-phosphor">
+          <div className="bg-panel border border-frame rounded-none w-full max-w-3xl p-5 text-phosphor mx-4 max-h-[85vh] overflow-y-auto">
             <h3 className="text-[11px] font-mono uppercase tracking-wider text-dim mb-3">
-              Tenant Configuration
+              Organization Overview
             </h3>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
               <div>
@@ -443,7 +443,7 @@ function OrganizationPanel() {
           className="fixed inset-0 z-50 flex items-center justify-center"
           style={{ backgroundColor: "rgba(9,10,12,0.75)" }}
         >
-          <div className="bg-panel border border-frame rounded-none w-full max-w-lg p-5 text-phosphor">
+          <div className="bg-panel border border-frame rounded-none w-full max-w-2xl p-5 text-phosphor mx-4 max-h-[85vh] overflow-y-auto">
             <h3 className="text-[11px] font-mono uppercase tracking-wider text-dim mb-3">
               Edit Organization
             </h3>

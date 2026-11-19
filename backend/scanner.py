@@ -37,6 +37,16 @@ logger = logging.getLogger('scanner')
 
 SCAN_INTERVAL_SECONDS = 3
 ALERT_RISK_THRESHOLD = 80
+# Safety gates for the score-calibration rollout. The Decimal/ensemble fixes
+# can move many wallets from LOW to HIGH, so writes are OFF by default: the
+# scanner only logs until an operator reviews the backfill distribution and
+# explicitly sets these env vars to true.
+SCANNER_WRITE_ENABLED = os.getenv("SCANNER_WRITE_ENABLED", "false").lower() in (
+    "1", "true", "yes", "on",
+)
+AUTO_STATUS_ENABLED = os.getenv("AUTO_STATUS_ENABLED", "false").lower() in (
+    "1", "true", "yes", "on",
+)
 MAX_RETRIES = 3
 INITIAL_RETRY_DELAY = 1.0
 MAX_RETRY_DELAY = 30.0
@@ -130,7 +140,12 @@ def create_alert(session: Session, wallet_address: str, risk_score: float, risk_
     Create alert record in database for high-risk wallet detection.
     Also notifies the Alert Microservice for real-time broadcasting.
     """
-   
+    if not SCANNER_WRITE_ENABLED:
+        logger.info(
+            f"SCANNER_WRITE_DISABLED | address={wallet_address} | risk={risk_score}%"
+        )
+        return
+
     wallet = session.query(Wallet).filter(Wallet.address == wallet_address).first()
     if not wallet:
         wallet = Wallet(address=wallet_address)
@@ -141,21 +156,22 @@ def create_alert(session: Session, wallet_address: str, risk_score: float, risk_
     wallet.updated_at = datetime.now(timezone.utc)
 
    
-    if risk_score >= 90:
-        wallet.account_status = 'frozen'
-        wallet.flagged_at = datetime.now(timezone.utc)
-        wallet.flagged_by = 'SCANNER_AUTO_FREEZE'
-        logger.warning(f"WALLET_FROZEN | address={wallet_address} | risk={risk_score}%")
-    elif risk_score >= 80:
-        if wallet.account_status not in ['frozen']:
-            wallet.account_status = 'suspended'
+    if AUTO_STATUS_ENABLED:
+        if risk_score >= 90:
+            wallet.account_status = 'frozen'
             wallet.flagged_at = datetime.now(timezone.utc)
-            wallet.flagged_by = 'SCANNER_AUTO_SUSPEND'
-            logger.warning(f"WALLET_SUSPENDED | address={wallet_address} | risk={risk_score}%")
-    elif risk_score >= 50:
-        if wallet.account_status not in ['frozen', 'suspended']:
-            wallet.account_status = 'under_review'
-            logger.info(f"WALLET_REVIEW | address={wallet_address} | risk={risk_score}%")
+            wallet.flagged_by = 'SCANNER_AUTO_FREEZE'
+            logger.warning(f"WALLET_FROZEN | address={wallet_address} | risk={risk_score}%")
+        elif risk_score >= 80:
+            if wallet.account_status not in ['frozen']:
+                wallet.account_status = 'suspended'
+                wallet.flagged_at = datetime.now(timezone.utc)
+                wallet.flagged_by = 'SCANNER_AUTO_SUSPEND'
+                logger.warning(f"WALLET_SUSPENDED | address={wallet_address} | risk={risk_score}%")
+        elif risk_score >= 50:
+            if wallet.account_status not in ['frozen', 'suspended']:
+                wallet.account_status = 'under_review'
+                logger.info(f"WALLET_REVIEW | address={wallet_address} | risk={risk_score}%")
 
     session.commit()
     logger.info(f"WALLET_STATUS_UPDATED | address={wallet_address} | risk={risk_score}%")
@@ -207,13 +223,17 @@ def scan_wallet(session: Session, wallet_address: str) -> Optional[dict]:
         from app.models.models import Transaction
         db_txs = session.query(Transaction).filter(
             (Transaction.from_address == wallet_address) | (Transaction.to_address == wallet_address)
-        ).order_by(Transaction.timestamp.desc()).limit(100).all()
+        ).order_by(Transaction.timestamp.desc()).limit(500).all()
         
         if db_txs:
             transactions = [
-                {"tx_hash": tx.tx_hash, "from_address": tx.from_address, "to_address": tx.to_address,
-                 "value": int(tx.value or 0), "block_number": tx.block_number, "timestamp": tx.timestamp,
-                 "chain": tx.chain_id or "ethereum"}
+                {"tx_hash": tx.tx_hash,
+                 "from_address": (tx.from_address or "").lower(),
+                 "to_address": (tx.to_address or "").lower(),
+                 "value": float(tx.value or 0), "block_number": tx.block_number,
+                 "timestamp": tx.timestamp, "chain": tx.chain_id or "ethereum",
+                 "chain_id": tx.chain_id or "ethereum",
+                 "is_flagged": bool(tx.is_flagged), "flag_reason": tx.flag_reason}
                 for tx in db_txs
             ]
         else:
@@ -248,6 +268,44 @@ def scan_wallet(session: Session, wallet_address: str) -> Optional[dict]:
         risk_score = risk_result["total_score"]
         risk_level = risk_result["risk_level"]
         model_used = risk_result.get("model", "unknown")
+
+        # Persist the assessment so the wallet drill-down has a real history
+        # (risk_assessments was previously never written to).
+        if SCANNER_WRITE_ENABLED:
+            try:
+                from app.wallet_intelligence import (
+                    build_details,
+                    confidence_for,
+                    persist_scan_result,
+                )
+
+                wallet_row = (
+                    session.query(Wallet)
+                    .filter(Wallet.address == wallet_address)
+                    .first()
+                )
+                if wallet_row is not None:
+                    model_health = {}
+                    try:
+                        model_health = ai_engine.ml_predictor.health()
+                    except Exception:
+                        model_health = {}
+                    details = build_details(risk_result, transactions, model_health)
+                    persist_scan_result(
+                        session,
+                        wallet_row,
+                        risk_result,
+                        details,
+                        confidence=confidence_for(risk_result, len(transactions)),
+                        feature_count=int((model_health or {}).get("n_features") or 0),
+                    )
+                    logger.info(
+                        f"ASSESSMENT_PERSISTED | address={wallet_address[:10]}... | "
+                        f"score={risk_score}%"
+                    )
+            except Exception as persist_error:
+                logger.warning(f"ASSESSMENT_PERSIST_FAILED | {persist_error}")
+                session.rollback()
 
         total_time = time.time() - start_time
         logger.info(

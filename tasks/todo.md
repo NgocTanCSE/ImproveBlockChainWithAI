@@ -16,7 +16,6 @@
 
 ## Phase 3 — UI clean & global (Agent C)
 - [ ] T11: `src/app/stress/page.tsx` — link from sidebar; small polish
-- [ ] T12: `src/app/trade/page.tsx` — link from sidebar
 - [ ] T13: `src/app/mock-app/test-env/page.tsx` — remove (duplicate)
 - [ ] T14: global assistant widget — reuse, no role dependency
 - [ ] T15: `src/app/*/page.tsx` — add sidebar nav to user pages

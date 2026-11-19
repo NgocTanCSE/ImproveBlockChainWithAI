@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { ShieldAlert, Activity, ListFilter, Search } from "lucide-react";
 import { DetailDialog, DetailRow } from "@/components/ui/detail-dialog";
+import Link from "next/link";
 
 export default function AlertQueuePanel({
   alerts,
@@ -37,7 +38,7 @@ export default function AlertQueuePanel({
 
   const sortedAlerts = useMemo(() => {
     const filtered = alerts.filter((alert) => {
-      const matchesSeverity = severityFilter === "all" || alert.severity === severityFilter;
+      const matchesSeverity = severityFilter === "all" || String(alert.severity).toLowerCase() === severityFilter.toLowerCase();
       const keyword = searchTerm.trim().toLowerCase();
       const matchesKeyword =
         keyword.length === 0 ||
@@ -178,7 +179,7 @@ export default function AlertQueuePanel({
         </div>
 
         {/* — Charts — */}
-        <div className="grid gap-[var(--zone-gap)] xl:grid-cols-12">
+        <div className="grid shrink-0 gap-[var(--zone-gap)] xl:grid-cols-12">
           {activeTab === "severity" && (
             <div className="xl:col-span-7 flex flex-col min-h-0">
               <Zone framed={false} className="flex flex-col min-h-0">
@@ -267,7 +268,7 @@ export default function AlertQueuePanel({
         </div>
 
         {/* — Alert table — */}
-        <div className="overflow-hidden border border-frame rounded-none">
+        <div className="shrink-0 border border-frame rounded-none">
           <Table>
             <TableHeader>
               <TableRow>
@@ -326,6 +327,12 @@ export default function AlertQueuePanel({
             <DetailRow label="Detected" value={formatDateTime(selectedAlert.detected_at)} />
             <DetailRow label="Risk score" value={selectedAlert.risk_score != null ? `${selectedAlert.risk_score}` : "—"} />
             <DetailRow label="Message" value={selectedAlert.message} />
+            <Link
+              href={`/insights/wallet/${selectedAlert.wallet_address}${contextQuery}`}
+              className="mt-3 inline-flex items-center gap-1.5 border border-hair px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-wider text-dim transition-colors hover:bg-elev/40 hover:text-phosphor"
+            >
+              Open Wallet Intelligence
+            </Link>
           </div>
         ) : null}
       </DetailDialog>

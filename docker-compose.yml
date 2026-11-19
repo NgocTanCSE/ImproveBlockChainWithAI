@@ -37,6 +37,8 @@ services:
       - FORCE_SEED=${FORCE_SEED:-0}
       - RESET_DB=${RESET_DB:-0}
       - ONCHAIN_INJECTOR_STARTUP=${ONCHAIN_INJECTOR_STARTUP:-1}
+      - SCANNER_WRITE_ENABLED=${SCANNER_WRITE_ENABLED:-false}
+      - AUTO_STATUS_ENABLED=${AUTO_STATUS_ENABLED:-false}
     volumes:
       - blockchain_data:/data
       - blockchain_logs:/app/logs

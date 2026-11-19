@@ -7,13 +7,13 @@ import { cn } from "@/lib/utils";
 import { getPanel, getPanelInfo } from "@/components/live/panel-registry";
 import Sidebar from "@/components/navigation/sidebar";
 import { useDashboardData } from "@/components/live/fetch-helpers";
-import { TOTAL_FEATURES, getFeatureById } from "@/lib/features";
+import { getFeatureById } from "@/lib/features";
 import GlobalAssistantWidget from "@/components/global-assistant-widget";
 
 function parseActiveFeature(searchParams: URLSearchParams | null): number {
   const raw = searchParams?.get("feature");
   const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed >= 0 && parsed < TOTAL_FEATURES ? parsed : 0;
+  return Number.isInteger(parsed) && parsed >= 0 && getFeatureById(parsed) ? parsed : 0;
 }
 
 export const dynamic = "force-dynamic";

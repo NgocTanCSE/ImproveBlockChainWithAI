@@ -7,5 +7,5 @@
 ## Lưu ý
 
 - Giao diện đã được hợp nhất thành một console duy nhất — không phân vai (không có SYS / AI / SEC / CMP), không nút chuyển vai, không badge vai, và dữ liệu được tải một lần cho mọi miền.
-- Thanh bên trái liệt kê 20 tính năng theo thứ tự cố định: Overview → Operations → Security → Compliance → AI / ML → System → Settings.
-- `/trade` và `/stress` là trang riêng, được liên kết từ thanh bên.
+- Thanh bên trái liệt kê các tính năng theo thứ tự cố định: Overview → Operations → Security → Compliance → AI / ML → System → Settings.
+- `/stress` là trang riêng, được liên kết từ thanh bên.

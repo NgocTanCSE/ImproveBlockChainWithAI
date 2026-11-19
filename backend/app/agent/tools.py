@@ -34,15 +34,42 @@ def _wallet_column(table) -> Optional[Any]:
 
 
 def _fetch_transactions(session: Any, wallet_address: str) -> List[Dict[str, Any]]:
-    """Best-effort fetch of a wallet's outbound transactions (for the ML feature extractor)."""
+    """Best-effort fetch of a wallet's transactions (in + out) for the ML extractor.
+
+    The previous version only fetched outbound rows, which starves the feature
+    extractor of received-value, counterparty and cycle features. Both
+    directions are required for an accurate ML score.
+    """
     try:
+        from sqlalchemy import or_
+
         from app.models.models import Transaction
-        col = _wallet_column(Transaction.__table__)
-        if col is None:
-            return []
-        rows = session.query(Transaction).filter(col == wallet_address).limit(200).all()
+
+        address = (wallet_address or "").lower()
+        rows = (
+            session.query(Transaction)
+            .filter(
+                or_(
+                    Transaction.from_address == address,
+                    Transaction.to_address == address,
+                )
+            )
+            .order_by(Transaction.timestamp.desc().nullslast())
+            .limit(500)
+            .all()
+        )
         cols = [c.name for c in Transaction.__table__.c]
-        return [{c: getattr(r, c) for c in cols} for r in rows]
+        payload: List[Dict[str, Any]] = []
+        for row in rows:
+            item = {c: getattr(row, c) for c in cols}
+            item["from_address"] = (item.get("from_address") or "").lower()
+            item["to_address"] = (item.get("to_address") or "").lower()
+            value = item.get("value")
+            if value is not None:
+                # Coerce SQLAlchemy DECIMAL to float once, at the boundary.
+                item["value"] = float(value)
+            payload.append(item)
+        return payload
     except Exception as e: 
         logger.warning(f"_fetch_transactions failed for {wallet_address}: {e}")
         return []

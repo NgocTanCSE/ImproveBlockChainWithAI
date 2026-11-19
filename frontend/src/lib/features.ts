@@ -1,4 +1,4 @@
-import { Activity, BarChart, Bell, Box, Cpu, Database, FileCheck, Key, Layers, Mail, Monitor, Send, Server, Settings, Shield, SquareTerminal, Upload, Users, Wallet, Zap } from "lucide-react";
+import { Activity, BarChart, Bell, Box, Cpu, Database, FileCheck, Key, Layers, Mail, Monitor, Network, Server, Settings, Shield, SquareTerminal, Upload, Users, Wallet } from "lucide-react";
 
 export type FeatureGroup = "overview" | "operations" | "security" | "compliance" | "ai-ml" | "system" | "settings" | "utilities";
 
@@ -31,12 +31,11 @@ export function getDefaultFeature() {
 
 export const FEATURES: FeatureDefinition[] = [
   { id: 0, label: "Live Overview", group: "overview", icon: "Layers" },
-  { id: 1, label: "Trade Terminal", group: "operations", href: "/trade", icon: "Zap" },
-  { id: 2, label: "Send Transfer", group: "operations", icon: "Send" },
   { id: 3, label: "Sentinel Wallet", group: "operations", href: "/user/exchange", icon: "Wallet" },
   { id: 4, label: "Alert Queue", group: "security", icon: "Bell" },
   { id: 5, label: "Case Queue", group: "security", icon: "Shield" },
   { id: 6, label: "Notifications", group: "security", icon: "Mail" },
+  { id: 21, label: "Wallet Intelligence", group: "security", icon: "Network" },
   { id: 7, label: "Policy Rules", group: "compliance", icon: "FileCheck" },
   { id: 8, label: "Audit", group: "compliance", icon: "Monitor" },
   { id: 9, label: "Batch Upload", group: "compliance", icon: "Upload" },
@@ -55,14 +54,13 @@ export const FEATURES: FeatureDefinition[] = [
 
 export const FEATURE_ICONS: Record<string, any> = {
   Layers,
-  Zap,
-  Send,
   Wallet,
   Bell,
   Shield,
   Mail,
   FileCheck,
   Monitor,
+  Network,
   Upload,
   BarChart,
   Cpu,

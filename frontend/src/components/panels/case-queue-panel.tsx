@@ -170,7 +170,7 @@ export default function CaseQueuePanel({
           </select>
         </div>
 
-        <div className="grid gap-[var(--zone-gap)] xl:grid-cols-2">
+        <div className="grid shrink-0 gap-[var(--zone-gap)] xl:grid-cols-2">
 
           {/* — Case status mix — */}
           <div className="flex flex-col min-h-0">
@@ -219,7 +219,7 @@ export default function CaseQueuePanel({
         </div>
 
         {/* — Case table — */}
-        <div className="overflow-hidden border border-frame rounded-none">
+        <div className="shrink-0 border border-frame rounded-none">
           <Table>
             <TableHeader>
               <TableRow>

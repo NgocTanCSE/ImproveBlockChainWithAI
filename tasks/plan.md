@@ -10,7 +10,7 @@ Merge all role-based divisions (SYS / AI / SEC / CMP) into a single unified prog
 - Header: brand / live / chain toggle / refresh / and a Settings entry (no role switcher)
 - Data load: all domains at once (no role-based filter)
 - Panels: fully reusable via props, rendered inside the main layout
-- `/trade` and `/stress` remain full pages, linked from sidebar
+- `/stress` remains a full page, linked from sidebar
 - `/user/*` remain user pages, linked from sidebar
 
 ## Feature map (new sidebar)
@@ -18,8 +18,6 @@ Merge all role-based divisions (SYS / AI / SEC / CMP) into a single unified prog
 | # | Feature | Group | Targets |
 |---|---|---|---|
 | 0 | **Live Overview** | OVERVIEW | dashboard stats, flow, recent alerts, blocked |
-| 1 | **Trade Terminal** | OPERATIONS | `/trade` |
-| 2 | **Send Transfer** | OPERATIONS | live transfer box |
 | 3 | **Sentinel Wallet** | OPERATIONS | `/user/exchange` |
 | 4 | **Alert Queue** | SECURITY | alert-queue-panel |
 | 5 | **Case Queue** | SECURITY | case-queue-panel |

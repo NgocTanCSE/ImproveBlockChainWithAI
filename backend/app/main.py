@@ -85,6 +85,10 @@ from app.admin_diagnostics import (
     DiagnosticLogType,
 )
 from app.utils.api_response import api_success, api_error
+from app.wallet_intelligence import (
+    router as wallet_intel_router,
+    scan_wallet as run_wallet_scan,
+)
 
 
 # --- DB Transaction Helper (DB-led only) ---
@@ -495,6 +499,11 @@ app.include_router(trace_router)
 # widget and feedback form; restored after the routes were lost).
 from app.assistant_feedback import router as assistant_feedback_router
 app.include_router(assistant_feedback_router)
+
+# Mount wallet-intelligence router (AI risk scan + multi-hop network graph).
+# Mounted at the root and under /api, matching the other routers.
+app.include_router(wallet_intel_router)
+app.include_router(wallet_intel_router, prefix="/api")
 
 
 @app.get("/", tags=["Health"])
@@ -1060,10 +1069,15 @@ def get_wallet_transactions(
     database_session: Session = Depends(get_db),
     current_user: Optional[User] = Depends(optional_auth),
 ) -> Dict[str, Any]:
-    """Return recent transactions for a wallet from database."""
+    """Return recent transactions for a wallet, enriched with direction.
+
+    The frontend needs ``direction`` + ``counterparty`` to render movement
+    arrows and clickable counterparties. They were previously missing, which
+    made every row look like an incoming transfer and produced links to
+    ``/insights/wallet/undefined``.
+    """
     normalized_address = _validate_ethereum_address(wallet_address)
 
-    # Query DB for transactions
     txs = (
         database_session.query(Transaction)
         .filter(
@@ -1071,14 +1085,35 @@ def get_wallet_transactions(
             (Transaction.chain_id == chain)
         )
         .order_by(Transaction.timestamp.desc().nullslast(), Transaction.created_at.desc())
-        .limit(limit)
+        .limit(max(1, min(limit, 500)))
         .all()
     )
 
-    return api_success(data={
-        "address": normalized_address,
-        "count": len(txs),
-        "transactions": [
+    counterparties = set()
+    for tx in txs:
+        from_addr = (tx.from_address or "").lower()
+        to_addr = (tx.to_address or "").lower()
+        counterparty = to_addr if from_addr == normalized_address else from_addr
+        if counterparty:
+            counterparties.add(counterparty)
+
+    wallet_rows = (
+        database_session.query(Wallet)
+        .filter(Wallet.address.in_(counterparties))
+        .all()
+        if counterparties
+        else []
+    )
+    wallet_map = {wallet.address: wallet for wallet in wallet_rows}
+
+    rows = []
+    for tx in txs:
+        from_addr = (tx.from_address or "").lower()
+        to_addr = (tx.to_address or "").lower()
+        is_outgoing = from_addr == normalized_address
+        counterparty = to_addr if is_outgoing else from_addr
+        counterparty_wallet = wallet_map.get(counterparty)
+        rows.append(
             {
                 "id": str(tx.id),
                 "tx_hash": tx.tx_hash,
@@ -1092,32 +1127,16 @@ def get_wallet_transactions(
                 "flag_reason": tx.flag_reason,
                 "gas_price": str(tx.gas_price or 0),
                 "gas_used": int(tx.gas_used or 0),
-                "block_number": int(tx.block_number or 0)
+                "block_number": int(tx.block_number or 0),
+                "direction": "sent" if is_outgoing else "received",
+                "counterparty": counterparty,
+                "counterparty_label": counterparty_wallet.label if counterparty_wallet else None,
+                "counterparty_risk": float(counterparty_wallet.risk_score or 0) if counterparty_wallet else 0.0,
             }
-            for tx in txs
-        ]
-    }, legacy={
-        "address": normalized_address,
-        "count": len(txs),
-        "transactions": [
-            {
-                "id": str(tx.id),
-                "tx_hash": tx.tx_hash,
-                "from_address": tx.from_address,
-                "to_address": tx.to_address,
-                "value_wei": int(tx.value or 0),
-                "value_eth": _eth_from_wei(int(tx.value or 0)),
-                "timestamp": tx.timestamp.isoformat() if tx.timestamp else None,
-                "status": int(tx.status or 1),
-                "is_flagged": bool(tx.is_flagged),
-                "flag_reason": tx.flag_reason,
-                "gas_price": str(tx.gas_price or 0),
-                "gas_used": int(tx.gas_used or 0),
-                "block_number": int(tx.block_number or 0)
-            }
-            for tx in txs
-        ]
-    })
+        )
+
+    payload = {"address": normalized_address, "count": len(rows), "transactions": rows}
+    return api_success(data=payload, legacy=payload)
 
 @app.post("/transfer/protected", tags=["Transaction"])
 def protected_transfer(
@@ -1729,7 +1748,11 @@ def get_wallet_stats(
         "address": normalized_address,
         "eth_sent": _eth_from_wei(total_sent_wei),
         "eth_received": _eth_from_wei(total_received_wei),
+        # NOTE: this is net flow (in - out), not the on-chain balance. The
+        # field name is kept for backward compatibility; `net_flow_eth` is the
+        # truthful alias the UI now labels as "Net flow".
         "eth_balance": _eth_from_wei(total_received_wei - total_sent_wei),
+        "net_flow_eth": _eth_from_wei(total_received_wei - total_sent_wei),
         "sent_count": sent_count,
         "received_count": received_count,
         "total_transactions": sent_count + received_count,
@@ -1751,6 +1774,7 @@ def get_wallet_stats(
 @app.get("/wallet/{wallet_address}/connections", tags=["Admin - Tracking"])
 def get_wallet_connections(
     wallet_address: str,
+    chain: str = Query(default="ethereum"),
     database_session: Session = Depends(get_db),
     current_user: User = Depends(admin_or_analyst),
 ) -> Dict[str, Any]:
@@ -1766,7 +1790,8 @@ def get_wallet_connections(
         func.count(Transaction.id).label('tx_count'),
         func.sum(Transaction.value).label('total_value')
     ).filter(
-        Transaction.from_address == normalized_address
+        Transaction.from_address == normalized_address,
+        Transaction.chain_id == chain,
     ).group_by(Transaction.to_address).all()
 
     # Get wallets this address received from
@@ -1775,40 +1800,79 @@ def get_wallet_connections(
         func.count(Transaction.id).label('tx_count'),
         func.sum(Transaction.value).label('total_value')
     ).filter(
-        Transaction.to_address == normalized_address
+        Transaction.to_address == normalized_address,
+        Transaction.chain_id == chain,
     ).group_by(Transaction.from_address).all()
 
-    # Enrich with wallet info
-    connections = []
+    # Merge by address: the same counterparty used to appear twice (once per
+    # direction), which doubled nodes in the relationship graph.
+    merged: Dict[str, Dict[str, Any]] = {}
     for addr, tx_count, total_value in sent_to:
         if not addr:
             continue
-        wallet_info = database_session.query(Wallet).filter(Wallet.address == addr).first()
-        connections.append({
-            "address": addr,
-            "direction": "outgoing",
-            "tx_count": tx_count,
-            "total_value_eth": _eth_from_wei(int(total_value or 0)),
-            "label": wallet_info.label if wallet_info else None,
-            "entity_type": wallet_info.entity_type if wallet_info else "Unknown",
-            "risk_score": float(wallet_info.risk_score or 0) if wallet_info else 0,
-            "account_status": wallet_info.account_status if wallet_info else None
-        })
+        item = merged.setdefault(
+            addr.lower(),
+            {
+                "address": addr.lower(),
+                "in_tx_count": 0,
+                "out_tx_count": 0,
+                "in_value_eth": 0.0,
+                "out_value_eth": 0.0,
+            },
+        )
+        item["out_tx_count"] += int(tx_count or 0)
+        item["out_value_eth"] += _eth_from_wei(int(total_value or 0))
 
     for addr, tx_count, total_value in received_from:
         if not addr:
             continue
-        wallet_info = database_session.query(Wallet).filter(Wallet.address == addr).first()
+        item = merged.setdefault(
+            addr.lower(),
+            {
+                "address": addr.lower(),
+                "in_tx_count": 0,
+                "out_tx_count": 0,
+                "in_value_eth": 0.0,
+                "out_value_eth": 0.0,
+            },
+        )
+        item["in_tx_count"] += int(tx_count or 0)
+        item["in_value_eth"] += _eth_from_wei(int(total_value or 0))
+
+    wallet_rows = (
+        database_session.query(Wallet)
+        .filter(Wallet.address.in_(list(merged.keys())))
+        .all()
+        if merged
+        else []
+    )
+    wallet_map = {wallet.address: wallet for wallet in wallet_rows}
+
+    connections = []
+    for address, item in merged.items():
+        wallet_info = wallet_map.get(address)
+        in_count = int(item["in_tx_count"])
+        out_count = int(item["out_tx_count"])
+        direction = (
+            "both" if in_count and out_count
+            else "outgoing" if out_count
+            else "incoming"
+        )
         connections.append({
-            "address": addr,
-            "direction": "incoming",
-            "tx_count": tx_count,
-            "total_value_eth": _eth_from_wei(int(total_value or 0)),
+            "address": address,
+            "direction": direction,
+            "tx_count": in_count + out_count,
+            "total_value_eth": round(item["in_value_eth"] + item["out_value_eth"], 8),
+            "in_tx_count": in_count,
+            "out_tx_count": out_count,
+            "in_value_eth": round(item["in_value_eth"], 8),
+            "out_value_eth": round(item["out_value_eth"], 8),
             "label": wallet_info.label if wallet_info else None,
             "entity_type": wallet_info.entity_type if wallet_info else "Unknown",
             "risk_score": float(wallet_info.risk_score or 0) if wallet_info else 0,
             "account_status": wallet_info.account_status if wallet_info else None
         })
+    connections.sort(key=lambda item: item["total_value_eth"], reverse=True)
 
     # Get main wallet info
     main_wallet = database_session.query(Wallet).filter(Wallet.address == normalized_address).first()
@@ -3000,11 +3064,12 @@ def export_data_integrity(
 
 
 def _risk_level_from_score(score: float) -> str:
-    if score >= 80:
+    """Keep the API bands aligned with the detection engine (90/70/50)."""
+    if score >= 90:
         return "CRITICAL"
-    if score >= 60:
+    if score >= 70:
         return "HIGH"
-    if score >= 40:
+    if score >= 50:
         return "MEDIUM"
     return "LOW"
 
@@ -3015,41 +3080,33 @@ def analyze_wallet(
     database_session: Session = Depends(get_db),
     current_user: Optional[User] = Depends(optional_auth),
 ) -> Dict[str, Any]:
-    """Risk analysis for a single wallet (used by Stress scan + wallet insights)."""
+    """Risk analysis for a single wallet (used by Stress scan + wallet insights).
+
+    Now runs the real local pipeline (heuristics + RandomForest + deep scan)
+    instead of only reading the (previously always-empty) risk_assessments
+    table. Kept additive so existing callers keep their keys.
+    """
     normalized = _validate_ethereum_address(address)
     wallet = database_session.query(Wallet).filter(Wallet.address == normalized).first()
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
-    blacklist_hit = (
-        database_session.query(Blacklist)
-        .filter(Blacklist.address == normalized, Blacklist.is_active)
-        .first()
+
+    data = run_wallet_scan(
+        database_session,
+        normalized,
+        persist=False,
+        force=True,
     )
-    assessment = (
-        database_session.query(RiskAssessment)
-        .join(Wallet, RiskAssessment.wallet_id == Wallet.id)
-        .filter(Wallet.address == normalized)
-        .order_by(RiskAssessment.assessed_at.desc())
-        .first()
+    payload: Dict[str, Any] = dict(data)
+    # Legacy shape: `details` used to be the risk_assessments JSON blob.
+    details = data.get("details") or {}
+    payload["details"] = details.get("breakdown") or {}
+    payload["recent_transactions"] = []
+    payload["risk_score"] = round(float(data.get("risk_score") or 0), 2)
+    payload["risk_level"] = data.get("risk_level") or _risk_level_from_score(
+        payload["risk_score"]
     )
-    risk_score = float(assessment.score) if assessment else float(wallet.risk_score or 0)
-    detection_count = (
-        database_session.query(Alert)
-        .filter(Alert.wallet_address == normalized)
-        .count()
-    )
-    return {
-        "address": normalized,
-        "risk_score": round(risk_score, 2),
-        "risk_level": _risk_level_from_score(risk_score),
-        "model": (assessment.model_version or "Multi-Agent-v1.0") if assessment else "Multi-Agent-v1.0",
-        "cached": assessment is not None,
-        "blacklisted": blacklist_hit is not None,
-        "transaction_count": int(wallet.total_transactions or 0),
-        "detection_count": detection_count,
-        "details": assessment.details if assessment and assessment.details else {},
-        "recent_transactions": [],
-    }
+    return payload
 
 
 # ============================================================
