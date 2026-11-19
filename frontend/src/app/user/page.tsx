@@ -13,9 +13,11 @@ export default function UserPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas">
-      <div className="flex flex-col items-center gap-4">
-        <Loader2 className="h-8 w-8 text-phosphor " />
-        <p className="text-ghost">Đang chuyển hướng...</p>
+      <div className="flex flex-col items-center gap-3 border border-frame bg-panel px-8 py-6">
+        <Loader2 className="h-6 w-6 animate-spin text-hazard" />
+        <p className="font-mono text-[0.62rem] uppercase tracking-[0.08em] text-ghost">
+          Routing to cockpit...
+        </p>
       </div>
     </div>
   );

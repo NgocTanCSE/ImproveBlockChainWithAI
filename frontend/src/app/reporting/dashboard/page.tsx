@@ -67,7 +67,7 @@ function LiveDashboard() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2.5 sm:px-4 sm:py-3">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2.5 sm:px-4 sm:py-3">
           {data.error && (
             <div className="mb-2.5 border border-hazard-hair bg-hazard-glass px-3 py-2">
               <p className="font-mono text-[0.65rem] uppercase tracking-[0.06em] text-hazard">Live data error: {data.error}</p>
@@ -81,7 +81,7 @@ function LiveDashboard() {
                 <p className="mt-0.5 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">{panelInfo.subtitle}</p>
               </div>
             )}
-            <div className="flex-1 min-h-0 w-full">
+            <div className="panel-host">
               {panel}
             </div>
           </div>

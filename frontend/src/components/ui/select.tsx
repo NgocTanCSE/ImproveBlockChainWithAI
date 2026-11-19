@@ -19,7 +19,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between rounded-none border border-hair bg-elev px-3 py-2 text-sm text-phosphor ring-offset-background placeholder:text-phosphor focus:outline-none focus:ring-2 focus:ring-hazard/30 focus:border-hazard/30 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 transition-all ",
+      "flex h-9 w-full items-center justify-between rounded-none border border-frame bg-deck px-2.5 py-1.5 font-mono text-[0.7rem] uppercase tracking-[0.04em] text-phosphor focus:border-hazard focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 [&>span]:line-clamp-1 transition-colors",
       className
     )}
     {...props}
@@ -75,7 +75,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-[100] max-h-96 min-w-[8rem] overflow-hidden rounded-none border border-hair bg-elev text-phosphor   data-[state=open]: data-[state=closed]:animate-out data-[state=closed]:-0 data-[state=open]:-0 data-[state=closed]: data-[state=open]: data-[side=bottom]: data-[side=left]: data-[side=right]: data-[side=top]:",
+        "relative z-[100] max-h-96 min-w-[8rem] overflow-hidden rounded-none border border-frame bg-panel font-mono text-[0.7rem] text-phosphor",
         position === "popper" &&
         "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className
@@ -118,7 +118,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-none py-2 pl-8 pr-2 text-sm outline-none bg-elev hover:bg-elev focus:bg-elev focus:text-phosphor data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-default select-none items-center rounded-none py-1.5 pl-7 pr-2 text-[0.68rem] uppercase tracking-[0.04em] outline-none focus:bg-elev focus:text-phosphor data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
       className
     )}
     {...props}

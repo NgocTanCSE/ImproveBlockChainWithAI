@@ -14,7 +14,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex h-9 items-center justify-center rounded-none bg-elev/70 p-1 text-dim border border-hair",
+      "inline-flex h-auto items-center justify-start gap-px rounded-none border border-frame bg-deck p-0 text-dim",
       className
     )}
     {...props}
@@ -29,7 +29,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-none px-3 py-1 text-xs font-semibold transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-panel data-[state=active]:text-hazard data-[state=active]:shadow-none data-[state=active]:border data-[state=active]:border-hazard-hair/25",
+      "inline-flex items-center justify-center whitespace-nowrap rounded-none border-b-2 border-transparent px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-[0.06em] text-ghost transition-colors hover:text-phosphor focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 data-[state=active]:border-hazard data-[state=active]:bg-elev data-[state=active]:text-hazard",
       className
     )}
     {...props}
@@ -44,7 +44,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      "mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+      "mt-2 focus-visible:outline-none",
       className
     )}
     {...props}

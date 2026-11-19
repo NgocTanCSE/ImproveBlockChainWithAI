@@ -10,7 +10,6 @@ import {
 import { Readout } from "@/components/ui/readout";
 import { Hazbar } from "@/components/ui/hazbar";
 import { Empty } from "@/components/ui/empty";
-import { Ticker } from "@/components/ui/ticker";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableCaption } from "@/components/ui/table";
 import type { SloMetrics } from "../dashboard-utils";
@@ -100,7 +99,7 @@ export default function OverviewPanel({
   }, [sloMetrics]);
 
   return (
-    <div className="flex flex-col gap-2.5 min-h-0">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
       {/* — Ribbon: 6 macro readouts — */}
       <ZoneGrid cols={6} className="hidden lg:grid">
         <ZoneCell className="p-2.5">
@@ -146,14 +145,14 @@ export default function OverviewPanel({
       </ZoneGrid>
 
       {/* — Flow chart + live stream — */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 min-h-0">
-        <div className="lg:col-span-2 min-h-0">
-          <Zone label="Liquidity Flow" meta={<Badge variant="live" />}>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 lg:grid-cols-3">
+        <div className="flex min-h-0 flex-col lg:col-span-2">
+          <Zone label="Liquidity Flow" meta={<Badge variant="live" />} className="min-h-0 flex-1">
             <ZoneBody className="pt-2">
-              <div className="h-[220px] md:h-[260px] w-full">
+              <div className="h-full min-h-[200px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={flowChartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-                    <XAxis dataKey="date" tick={{ fill: "var(--ghost)", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} padding={{ left: 0, right: 0 }} />
+                    <XAxis dataKey="date" tick={{ fill: "var(--ghost)", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} minTickGap={28} interval="preserveStartEnd" padding={{ left: 0, right: 0 }} />
                     <YAxis orientation="right" tick={{ fill: "var(--ghost)", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} width={44} tickFormatter={(v: number) => v.toFixed(3)} />
                     <Tooltip
                       contentStyle={{ backgroundColor: "var(--panel)", borderColor: "var(--frame)", borderRadius: 0, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--phosphor)" }}
@@ -180,18 +179,23 @@ export default function OverviewPanel({
           </Zone>
         </div>
 
-        <div className="flex flex-col gap-2.5 min-h-0">
-          <Zone label="Threat Stream" meta={<Badge variant="live" />}>
-            <ZoneBody className="pt-2">
+        <div className="flex min-h-0 flex-col gap-2.5">
+          <Zone label="Threat Stream" meta={<Badge variant="live" />} className="min-h-0 flex-1">
+            <ZoneBody className="flex flex-col gap-1.5 pt-2">
               {tickerItems.length === 0 ? (
                 <Empty message="No threats detected this session" />
               ) : (
-                <Ticker items={tickerItems} />
+                tickerItems.map((it, i) => (
+                  <div key={i} className="flex min-w-0 items-center gap-2 font-mono text-[0.65rem] uppercase tracking-[0.06em]">
+                    <span className={it.tone === "hazard" ? "shrink-0 text-hazard" : "shrink-0 text-dim"}>[{it.label}]</span>
+                    <span className="min-w-0 flex-1 truncate text-ghost">{it.value}</span>
+                  </div>
+                ))
               )}
             </ZoneBody>
           </Zone>
 
-          <Zone label="Interventions">
+          <Zone label="Interventions" className="shrink-0">
             <ZoneBody className="pt-1">
               {blockedTransfers.length === 0 ? (
                 <Empty message="No transfers blocked" />
@@ -222,7 +226,7 @@ export default function OverviewPanel({
       </div>
 
       {/* — Pipeline heartbeat + risk posture — */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 min-h-0">
+      <div className="grid shrink-0 grid-cols-1 gap-2.5 lg:grid-cols-2 min-h-0">
         <Zone label="Pipeline Heartbeat">
           <ZoneBody className="pt-2 space-y-3">
             <div className="grid grid-cols-2 gap-3">
@@ -266,7 +270,7 @@ export default function OverviewPanel({
             <Space />
             <p className="font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost">
               Total blocked value:{" "}
-              <span className="text-phosphor">{formatEth(blockedTransfers.reduce((s, t) => s + t.amount_eth, 0))} ETH</span>
+              <span className="text-phosphor">{formatEth(blockedTransfers.reduce((s, t) => s + t.amount_eth, 0))}</span>
             </p>
           </ZoneBody>
         </Zone>

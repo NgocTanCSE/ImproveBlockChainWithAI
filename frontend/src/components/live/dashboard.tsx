@@ -120,7 +120,7 @@ export default function LiveDashboard() {
           className="flex-1 min-w-0 h-full overflow-y-auto px-3.5 py-2.5 sm:px-4 sm:py-3 pb-3 sm:pb-4 flex flex-col gap-2.5 lg:gap-3"
         >
           {data.error ? (
-            <div className="bg-hazard-glass/10 rounded-none p-3 text-xs text-hazard">
+            <div className="bg-hazard-glass rounded-none p-3 text-xs text-hazard">
               Live data error: {data.error}
             </div>
           ) : null}

@@ -73,7 +73,6 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
   return (
     <div className="relative w-full h-full min-h-[500px] flex items-center justify-center">
       <svg viewBox="0 0 500 500" className="w-full h-full max-w-[600px]">
-        {}
         {nodes.filter(n => !n.isCenter).map((node, i) => (
           <line
             key={`line-${i}`}
@@ -87,7 +86,6 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
           />
         ))}
 
-        {}
         {nodes.map((node, i) => (
           <g
             key={`node-${i}`}
@@ -120,7 +118,6 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
               </text>
             )}
 
-            {}
             {!node.isCenter && node.risk && node.risk > 0 && (
               <circle
                 cx={node.x + 15}
@@ -133,7 +130,6 @@ const WalletNetworkGraph: React.FC<WalletNetworkGraphProps> = ({
         ))}
       </svg>
 
-      {}
       <div className="absolute bottom-4 left-4 flex flex-col gap-2 text-[10px] font-black uppercase tracking-wider text-dim">
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 bg-hazard-glass" /> High Risk (&gt;80)

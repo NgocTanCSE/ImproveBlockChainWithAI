@@ -7,14 +7,14 @@ function PipelineTable({ metrics, summary }: { metrics: PipelineMetricItem[]; su
   return (
     <Zone label="PIPELINE">
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <MetricCard label="Points" value={summary ? formatCompact(summary.total_points) : "-"} hint="Pipeline samples" accentClass="border-hair bg-panel" />
         <MetricCard label="Avg TPS" value={summary?.avg_throughput_tps != null ? summary.avg_throughput_tps.toFixed(1) : "-"} hint="Throughput" accentClass="border-hair bg-elev" />
-        <MetricCard label="Ingest latency" value={summary?.avg_ingestion_latency_ms != null ? `${summary.avg_ingestion_latency_ms.toFixed(0)} ms` : "-"} hint="Average" accentClass="border-hazard-hair/15 bg-elev" />
+        <MetricCard label="Ingest latency" value={summary?.avg_ingestion_latency_ms != null ? `${summary.avg_ingestion_latency_ms.toFixed(0)} ms` : "-"} hint="Average" accentClass="border-hazard-hair bg-elev" />
         <MetricCard label="Last block" value={summary?.last_block_number != null ? formatCompact(summary.last_block_number) : "-"} hint="Latest signal" accentClass="border-hair bg-elev" />
       </div>
-      <div className="overflow-hidden rounded-none border border-hair">
+      <div className="flex-1 min-h-0 overflow-auto rounded-none border border-hair">
         <table className="min-w-full border-t-2 border-hair text-sm">
           <thead className="bg-panel text-ghost">
             <tr>
@@ -26,7 +26,7 @@ function PipelineTable({ metrics, summary }: { metrics: PipelineMetricItem[]; su
             </tr>
           </thead>
           <tbody className="border-t-2 border-hair bg-panel text-phosphor">
-            {metrics.slice(0, 8).map((metric, i) => (
+            {metrics.map((metric, i) => (
               <tr key={metric.id} className="    fill-mode-both" style={{ animationDelay: `${i * 30}ms` }}>
                 <td className="px-4 py-3">{metric.chain}</td>
                 <td className="px-4 py-3">{metric.block_number ?? "-"}</td>

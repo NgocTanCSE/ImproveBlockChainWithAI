@@ -2,41 +2,51 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { MessageCircle, X } from "lucide-react";
+import { MessageSquare, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Readout } from "@/components/ui/readout";
+import { ZoneGrid, ZoneCell } from "@/components/ui/zone";
 import { fetchDashboardStats } from "@/lib/api";
 
 function AssistantPanel({ context }: { context: { overview: Record<string, number> } }) {
   const overview: Record<string, number> = context?.overview ?? {};
   const stats = [
-    { label: "Wallets", value: overview?.total_wallets ?? 0 },
-    { label: "Alerts", value: overview?.total_alerts ?? 0 },
-    { label: "Critical", value: overview?.critical_alerts ?? 0 },
-    { label: "Blocked", value: overview?.total_blocked ?? 0 },
+    { label: "Wallets", value: overview?.total_wallets ?? 0, tone: "default" as const },
+    { label: "Alerts", value: overview?.total_alerts ?? 0, tone: "default" as const },
+    { label: "Critical", value: overview?.critical_alerts ?? 0, tone: "hazard" as const },
+    { label: "Blocked", value: overview?.total_blocked ?? 0, tone: "hazard" as const },
   ];
 
   return (
-    <div className="flex flex-col gap-3 rounded-none border border-hair bg-panel p-4">
-      <div className="flex flex-col gap-1">
-        <p className="text-xs uppercase tracking-[0.2em] text-ghost">Live channel</p>
-        <p className="text-sm text-phosphor">Unified console assistant</p>
-      </div>
-
-      <div className="grid grid-cols-4 gap-3 mt-2">
+    <div className="flex flex-col gap-3">
+      <ZoneGrid cols={4} className="grid-cols-2 sm:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="flex flex-col items-center gap-1 rounded-none bg-elev border border-hair px-2 py-2">
-            <span className="text-lg font-bold text-phosphor">{stat.value}</span>
-            <span className="text-[10px] uppercase tracking-wider text-ghost">{stat.label}</span>
-          </div>
+          <ZoneCell key={stat.label} className="p-2.5">
+            <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+              {stat.label}
+            </span>
+            <Readout value={stat.value} tone={stat.tone} className="mt-1.5" />
+          </ZoneCell>
         ))}
-      </div>
+      </ZoneGrid>
 
-      <div className="mt-2 pt-3 border-t border-hair">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-ghost mb-2">Assistant</p>
-        <div className="flex items-center gap-2 rounded-none bg-deck border border-frame px-3 py-2">
-          <span className="text-xs text-dim">Ask anything about the console</span>
+      <div className="border border-frame bg-panel">
+        <div className="border-b border-frame px-3 py-2">
+          <p className="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-ghost">
+            Assistant channel
+          </p>
+        </div>
+        <div className="flex items-center gap-2 px-3 py-4">
+          <span className="h-1.5 w-1.5 shrink-0 bg-hazard" />
+          <p className="font-mono text-[0.65rem] uppercase tracking-[0.05em] text-dim">
+            Ask anything about the console — query the operator channel.
+          </p>
+        </div>
+        <div className="border-t border-frame px-3 py-2 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+          Model: sentinel-ops // read-only telemetry
         </div>
       </div>
     </div>
@@ -59,27 +69,34 @@ export default function GlobalAssistantWidget() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-[60] inline-flex h-14 w-14 items-center justify-center rounded-none border border-hair bg-elev text-phosphor transition"
+        className="fixed bottom-5 right-5 z-[60] inline-flex h-12 w-12 items-center justify-center border border-hazard-hair bg-hazard-glass text-hazard transition-colors hover:bg-hazard hover:text-canvas"
         aria-label="Open assistant"
       >
-        <MessageCircle className="h-6 w-6" />
+        <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto border-hair bg-panel text-phosphor">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.28em] text-ghost">Assistant</p>
-              <h2 className="mt-1 text-xl font-semibold text-phosphor">Global Operator Assistant</h2>
-              <p className="mt-1 text-sm text-ghost">Available across the whole app · {pathname}</p>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto border-frame bg-panel text-phosphor">
+          <div className="mb-3 flex items-start justify-between gap-3 border-b border-frame pb-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Badge variant="live">Online</Badge>
+                <p className="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-ghost">
+                  Global
+                </p>
+              </div>
+              <h2 className="mt-1.5 text-phosphor">Operator Assistant</h2>
+              <p className="mt-1 truncate font-mono text-[0.6rem] text-ghost">
+                Context: {pathname}
+              </p>
             </div>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setOpen(false)}
-              className="text-ghost hover:bg-elev hover:text-phosphor"
+              className="shrink-0 text-ghost hover:text-phosphor"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </Button>
           </div>
 

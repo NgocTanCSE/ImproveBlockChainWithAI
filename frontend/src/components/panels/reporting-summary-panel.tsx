@@ -65,13 +65,13 @@ export default function ReportingSummaryPanel({
         {!reportingSummary ? (
           <EmptyState message="Reporting summary is loading or not available yet..." />
         ) : (
-          <div className="grid gap-[var(--zone-gap)] xl:grid-cols-[1fr_320px]">
-            <div className="border border-frame bg-panel p-4">
+          <div className="grid min-h-0 flex-1 gap-[var(--zone-gap)] xl:grid-cols-[1fr_320px]">
+            <div className="flex min-h-0 flex-col border border-frame bg-panel p-4">
               <div className="flex items-center justify-between pb-2 border-b border-hair mb-3">
                 <h4 className="text-sm font-semibold text-phosphor">Operational Pillars Volume</h4>
                 <span className="text-xs text-ghost">Multi-metric snapshot</span>
               </div>
-              <div className="h-[280px] w-full">
+              <div className="min-h-[280px] flex-1 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 25, right: 20, left: -10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_THEME.grid} vertical={false} />
@@ -82,7 +82,7 @@ export default function ReportingSummaryPanel({
                       contentStyle={{ backgroundColor: CHART_THEME.tooltipBg, borderColor: CHART_THEME.tooltipBorder, borderRadius: 0, color: CHART_THEME.text, fontSize: "12px" }}
                       formatter={(value: number, _: any, entry: any) => [`${value} events`, entry.payload.label]}
                     />
-                    <Bar dataKey="value" radius={[0, 0, 0, 0]} label={{ position: "top", fill: CHART_THEME.text, fontSize: 11 }}>
+                    <Bar dataKey="value" radius={[0, 0, 0, 0]} maxBarSize={72} label={{ position: "top", fill: CHART_THEME.text, fontSize: 11 }}>
                       {chartData.map((entry) => (
                         <Cell key={entry.name} fill={entry.color} />
                       ))}
@@ -92,7 +92,7 @@ export default function ReportingSummaryPanel({
               </div>
             </div>
 
-            <div className="grid gap-3">
+            <div className="grid min-h-0 auto-rows-fr gap-3">
               <MetricBlock label="Audit completeness" value={auditCompleteness ? formatPercent(auditCompleteness.completeness_pct) : "-"} helper="Evidence coverage" tone="teal" />
               <MetricBlock label="Block rate" value={controlEffectiveness ? formatPercent(controlEffectiveness.metrics?.block_rate_pct ?? 0) : "-"} helper="Compliance outcomes" tone="teal" />
               <MetricBlock label="Blocked value" value={formatEth(reportingSummary?.kpis?.blocked_value_eth ?? 0)} helper="Live risk impact" tone="amber" />

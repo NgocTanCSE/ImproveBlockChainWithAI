@@ -11,16 +11,26 @@ import {
   CheckCircle2,
   Ban,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 import {
   fetchUserHistory,
   fetchWalletBalance,
   type UserHistory,
-  type UserTransaction,
 } from "@/lib/api";
 import { DEMO_WALLET_ADDRESS, demoUser } from "@/lib/demo";
 import { formatAddress, formatDate } from "@/lib/utils";
-import Link from "next/link";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Readout } from "@/components/ui/readout";
+import { Badge } from "@/components/ui/badge";
+import { Empty } from "@/components/ui/empty";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export default function UserDashboard() {
   const walletAddress = DEMO_WALLET_ADDRESS;
@@ -40,244 +50,223 @@ export default function UserDashboard() {
 
   const summary = history?.summary;
   const statCards = [
-    {
-      label: "Tổng Giao Dịch",
-      value: summary?.total_transactions ?? 0,
-      icon: Activity,
-      color: "text-dim",
-      bg: "bg-elev",
-    },
-    {
-      label: "Bị Chặn",
-      value: summary?.total_blocked ?? 0,
-      icon: Ban,
-      color: "text-hazard",
-      bg: "bg-hazard/10",
-    },
-    {
-      label: "Cảnh Báo",
-      value: summary?.total_warnings ?? 0,
-      icon: AlertTriangle,
-      color: "text-dim",
-      bg: "bg-elev",
-    },
-    {
-      label: "Số Cảnh Báo",
-      value: summary?.warning_count ?? 0,
-      icon: AlertTriangle,
-      color: "text-hazard",
-      bg: "bg-hazard/10",
-    },
+    { label: "Total Txs", value: summary?.total_transactions ?? 0, icon: Activity, tone: "default" as const },
+    { label: "Blocked", value: summary?.total_blocked ?? 0, icon: Ban, tone: "hazard" as const },
+    { label: "Warnings", value: summary?.total_warnings ?? 0, icon: AlertTriangle, tone: "dim" as const },
+    { label: "Alert Count", value: summary?.warning_count ?? 0, icon: AlertTriangle, tone: "hazard" as const },
   ];
 
   const blockedTransfers = history?.blocked_transfers || [];
   const successfulTxs = history?.successful_transactions || [];
 
   return (
-    <div className="space-y-6">
-      {}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-phosphor">
-            Xin chào, {user?.username || "User"}
-          </h1>
-          <p className="text-ghost mt-1">
-            Lịch sử giao dịch và cảnh báo cá nhân
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-none bg-elev border border-hazard-hair/15">
-            <Shield className="h-5 w-5 text-dim" />
-          </div>
-        </div>
-      </div>
-
-      {}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((stat, i) => (
-          <Card key={i} className="bg-panel border-hair hover:border-hair transition-all">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-ghost">{stat.label}</p>
-                  <p className="text-2xl font-bold text-phosphor mt-1">
-                    {historyLoading ? (
-                      <span className="inline-block w-16 h-7 bg-elev rounded-none animate-pulse" />
-                    ) : (
-                      stat.value
-                    )}
-                  </p>
-                </div>
-                <div className={`p-3 rounded-none ${stat.bg}`}>
-                  <stat.icon className={`h-5 w-5 ${stat.color}`} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {}
-      {walletAddress && (
-        <Card className="bg-panel border-hair">
-          <CardHeader>
-            <CardTitle className="text-phosphor flex items-center gap-2">
-              <Wallet className="h-5 w-5 text-dim" />
-              Số Dư Ví
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-3xl font-bold text-phosphor">
-                  {balanceLoading ? (
-                    <span className="inline-block w-32 h-9 bg-elev rounded-none animate-pulse" />
-                  ) : (
-                    `${balance?.balance_eth?.toFixed(4) || "0.0000"} ETH`
-                  )}
-                </p>
-                <p className="text-sm text-phosphor mt-1 font-mono">{formatAddress(walletAddress)}</p>
-              </div>
-              <Link href="/user/wallet">
-                <div className="p-4 rounded-none bg-elev border border-hazard-hair/15 hover:bg-elev/15 transition-colors cursor-pointer">
-                  <Activity className="h-6 w-6 text-dim" />
-                </div>
-              </Link>
+    <div className="flex flex-col gap-[var(--zone-gap)]">
+      <Zone label="USER COCKPIT" meta="// PERSONAL">
+        <ZoneBody className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-hazard" strokeWidth={2} />
+              <h1 className="truncate text-phosphor">{user?.username || "Operator"}</h1>
             </div>
-          </CardContent>
-        </Card>
-      )}
+            <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
+              Transaction ledger // personal risk posture
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="live">Live</Badge>
+            <span className="border border-frame bg-deck px-2 py-1 font-mono text-[0.6rem] text-dim">
+              {formatAddress(walletAddress)}
+            </span>
+            <Link
+              href="/user/wallet"
+              className="inline-flex items-center gap-1.5 border border-frame px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard"
+            >
+              <Wallet className="h-3 w-3" /> Wallet
+            </Link>
+          </div>
+        </ZoneBody>
+      </Zone>
 
-      {}
-      <Card className="bg-panel border-hair">
-        <CardHeader>
-          <CardTitle className="text-phosphor flex items-center gap-2">
-            <Ban className="h-5 w-5 text-hazard" />
-            Giao Dịch Bị Chặn
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <ZoneGrid cols={4} className="grid-cols-2 lg:grid-cols-4">
+        {statCards.map((stat) => (
+          <ZoneCell key={stat.label} className="p-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+                {stat.label}
+              </span>
+              <stat.icon className="h-3.5 w-3.5 shrink-0 text-ghost" strokeWidth={1.75} />
+            </div>
+            {historyLoading ? (
+              <div className="mt-2 h-6 w-16 animate-pulse bg-elev" />
+            ) : (
+              <Readout value={stat.value} tone={stat.tone} className="mt-1.5" />
+            )}
+          </ZoneCell>
+        ))}
+      </ZoneGrid>
+
+      <div className="grid grid-cols-1 gap-[var(--zone-gap)] lg:grid-cols-3">
+        <Zone label="Balance" meta={<Badge variant="outline">ETH</Badge>}>
+          <ZoneBody className="flex flex-col justify-between gap-3">
+            <div>
+              <p className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+                Available funds
+              </p>
+              {balanceLoading ? (
+                <div className="mt-2 h-9 w-32 animate-pulse bg-elev" />
+              ) : (
+                <Readout
+                  value={`${balance?.balance_eth?.toFixed(4) || "0.0000"}`}
+                  unit="ETH"
+                  className="mt-1.5"
+                />
+              )}
+            </div>
+            <div className="border-t border-hair pt-2">
+              <p className="font-mono text-[0.6rem] text-ghost break-all">
+                {walletAddress}
+              </p>
+            </div>
+          </ZoneBody>
+        </Zone>
+
+        <Zone
+          label="Recent Activity"
+          meta={
+            <Link
+              href="/user/transactions"
+              className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost transition-colors hover:text-hazard"
+            >
+              View all →
+            </Link>
+          }
+          className="lg:col-span-2"
+        >
+          <ZoneBody className="p-0">
+            {historyLoading ? (
+              <div className="space-y-2 p-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-10 animate-pulse bg-elev" />
+                ))}
+              </div>
+            ) : successfulTxs.length === 0 ? (
+              <Empty message="No transactions recorded" />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Dir</TableHead>
+                    <TableHead>Counterparty</TableHead>
+                    <TableHead className="text-right">Value</TableHead>
+                    <TableHead className="text-right">Time</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {successfulTxs.slice(0, 6).map((tx) => {
+                    const outgoing = tx.from_address === walletAddress;
+                    return (
+                      <TableRow key={tx.tx_hash}>
+                        <TableCell>
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[0.6rem] uppercase text-dim">
+                            {outgoing ? (
+                              <ArrowUpRight className="h-3.5 w-3.5 text-hazard" />
+                            ) : (
+                              <ArrowDownLeft className="h-3.5 w-3.5 text-dim" />
+                            )}
+                            {outgoing ? "Send" : "Recv"}
+                          </span>
+                        </TableCell>
+                        <TableCell className="font-mono text-dim">
+                          {formatAddress(outgoing ? tx.to_address : tx.from_address)}
+                        </TableCell>
+                        <TableCell className={`text-right font-mono font-bold ${outgoing ? "text-hazard" : "text-phosphor"}`}>
+                          {outgoing ? "-" : "+"}
+                          {(tx.value_eth ?? 0).toFixed(4)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-[0.6rem] text-ghost">
+                          {formatDate(tx.timestamp || new Date().toISOString())}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </ZoneBody>
+        </Zone>
+      </div>
+
+      <Zone label="Blocked Transfers" meta={<Badge variant="critical">{blockedTransfers.length}</Badge>}>
+        <ZoneBody className="p-0">
           {historyLoading ? (
-            <div className="space-y-3">
+            <div className="space-y-2 p-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-16 bg-elev rounded-none animate-pulse" />
+                <div key={i} className="h-10 animate-pulse bg-elev" />
               ))}
             </div>
           ) : blockedTransfers.length === 0 ? (
-            <div className="text-center py-8 text-phosphor">
-              <CheckCircle2 className="h-12 w-12 mx-auto mb-3 opacity-50" />
-              <p>Không có giao dịch bị chặn</p>
-            </div>
+            <Empty message="No blocked transfers // wallet clear" />
           ) : (
-            <div className="space-y-2">
-              {blockedTransfers.slice(0, 5).map((tx) => (
-                <div
-                  key={tx.id}
-                  className="flex items-center gap-4 p-3 rounded-none bg-elev border border-hair"
-                >
-                  <div className="p-2 rounded-none bg-hazard/10">
-                    <Ban className="h-4 w-4 text-hazard" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-phosphor truncate">Chặn chuyển tới {formatAddress(tx.receiver_address)}</p>
-                    <p className="text-xs text-phosphor">
-                      {formatAddress(tx.sender_address)} • {tx.risk_score.toFixed(1)}%
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold px-2 py-1 rounded-none bg-hazard/15 text-hazard">
-                    {(tx.amount_eth ?? 0).toFixed(4)} ETH
-                  </span>
-                </div>
-              ))}
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Receiver</TableHead>
+                  <TableHead>Sender</TableHead>
+                  <TableHead className="text-right">Risk</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {blockedTransfers.slice(0, 8).map((tx) => (
+                  <TableRow key={tx.id}>
+                    <TableCell className="font-mono text-phosphor">
+                      {formatAddress(tx.receiver_address)}
+                    </TableCell>
+                    <TableCell className="font-mono text-ghost">
+                      {formatAddress(tx.sender_address)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-hazard">
+                      {tx.risk_score.toFixed(1)}%
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold text-hazard">
+                      {(tx.amount_eth ?? 0).toFixed(4)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
-        </CardContent>
-      </Card>
+        </ZoneBody>
+      </Zone>
 
-      {}
       {history?.warnings && history.warnings.length > 0 && (
-        <Card className="bg-panel border-hair">
-          <CardHeader>
-            <CardTitle className="text-phosphor flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-dim" />
-              Cảnh Báo Của Bạn
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {history.warnings.slice(0, 5).map((w) => (
-                <div
-                  key={w.id}
-                  className="flex items-center gap-4 p-3 rounded-none bg-elev border border-hair"
-                >
-                  <div className="p-2 rounded-none bg-elev">
-                    <AlertTriangle className="h-4 w-4 text-dim" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-phosphor truncate">{w.warning_type}</p>
-                    <p className="text-xs text-phosphor">
-                      Đối tượng: {formatAddress(w.target_address)}
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold px-2 py-1 rounded-none bg-hazard-glass/15 text-dim">
-                    {w.risk_score.toFixed(1)}%
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <Zone label="Warnings" meta={<Badge variant="high">{history.warnings.length}</Badge>}>
+          <ZoneBody className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Target</TableHead>
+                  <TableHead className="text-right">Risk</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {history.warnings.slice(0, 8).map((w) => (
+                  <TableRow key={w.id}>
+                    <TableCell className="text-phosphor">{w.warning_type}</TableCell>
+                    <TableCell className="font-mono text-dim">
+                      {formatAddress(w.target_address)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-hazard">
+                      {w.risk_score.toFixed(1)}%
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ZoneBody>
+        </Zone>
       )}
-
-      {}
-      <Card className="bg-panel border-hair">
-        <CardHeader>
-          <CardTitle className="text-phosphor flex items-center gap-2">
-            <Activity className="h-5 w-5 text-dim" />
-            Giao Dịch Gần Đây
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {historyLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-16 bg-elev rounded-none animate-pulse" />
-              ))}
-            </div>
-          ) : successfulTxs.length === 0 ? (
-            <div className="text-center py-8 text-phosphor">
-              <CheckCircle2 className="h-12 w-12 mx-auto mb-3 opacity-50" />
-              <p>Chưa có giao dịch nào</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {successfulTxs.slice(0, 5).map((tx) => (
-                <div
-                  key={tx.tx_hash}
-                  className="flex items-center gap-4 p-3 rounded-none bg-elev border border-hair hover:border-hair transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    {tx.from_address === walletAddress ? (
-                      <ArrowUpRight className="text-hazard h-5 w-5" />
-                    ) : (
-                      <ArrowDownLeft className="text-dim h-5 w-5" />
-                    )}
-                    <div>
-                      <p className="text-xs font-mono text-dim">
-                        {tx.from_address === walletAddress ? "Đến" : "Từ"}: {formatAddress(tx.from_address === walletAddress ? tx.to_address : tx.from_address)}
-                      </p>
-                      <p className="text-[10px] text-phosphor">{formatDate(tx.timestamp || new Date().toISOString())}</p>
-                    </div>
-                  </div>
-                  <span className={`font-bold ${tx.from_address === walletAddress ? "text-hazard" : "text-dim"}`}>
-                    {tx.from_address === walletAddress ? "-" : "+"}{(tx.value_eth ?? 0).toFixed(4)} ETH
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

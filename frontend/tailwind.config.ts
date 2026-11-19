@@ -33,6 +33,7 @@ const config: Config = {
         "hazard-dim": "rgb(var(--hazard-dim-rgb) / <alpha-value>)",
         "hazard-glass": "var(--hazard-glass)",
         "hazard-hair": "var(--hazard-hair)",
+        "hazard-muted": "var(--hazard-muted)",
       },
       fontFamily: {
         sans: ["var(--font-sans)"],

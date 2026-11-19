@@ -324,10 +324,10 @@ export type StatusLight = {
 const STATUS_LIGHTS: Record<string, StatusLight> = {
   up: { bg: "bg-hazard-glass", ring: "ring-hazard/30", label: "Active" },
   down: { bg: "bg-hazard", ring: "ring-hazard/30", label: "Offline" },
-  degraded: { bg: "bg-hazard-glass/60", ring: "ring-hazard-hair/60", label: "Degraded" },
+  degraded: { bg: "bg-hazard-glass", ring: "ring-hazard-hair", label: "Degraded" },
   info: { bg: "bg-dim/80", ring: "ring-dim/30", label: "Info" },
   success: { bg: "bg-hair/60", ring: "ring-frame/30", label: "Passed" },
-  warning: { bg: "bg-hazard-glass/60", ring: "ring-hazard-hair/60", label: "Warning" },
+  warning: { bg: "bg-hazard-glass", ring: "ring-hazard-hair", label: "Warning" },
 };
 
 export function LiveIndicator({ status }: { status?: keyof typeof STATUS_LIGHTS }) {
@@ -374,7 +374,7 @@ export function StatusBadge({ status, label }: { status: "success" | "danger" | 
   const cls: Record<string, string> = {
     success: "text-dim bg-hair border-frame",
     danger: "text-hazard bg-hazard-glass border-hazard-hair",
-    warning: "text-hazard-muted bg-hazard-glass/60 border-hazard-hair/60",
+    warning: "text-hazard-muted bg-hazard-glass border-hazard-hair",
     info: "text-ghost bg-panel border-frame",
     neutral: "text-dim bg-panel border-frame",
   };
@@ -477,7 +477,7 @@ const TONE_MAP: Record<string, { bg: string; border: string; text: string }> = {
   rose:    { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
   red:     { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
   orange:  { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
-  warning: { bg: "bg-hazard-glass/60", border: "border-hazard-hair/60", text: "text-hazard-muted" },
+  warning: { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard-muted" },
   danger:  { bg: "bg-hazard", border: "border-hazard", text: "text-hazard" },
   critical:{ bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
   teal:    { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },

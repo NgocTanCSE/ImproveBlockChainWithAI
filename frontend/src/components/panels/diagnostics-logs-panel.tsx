@@ -59,7 +59,7 @@ function DiagnosticsLogsPanel({
     api_error: "bg-hazard-glass text-hazard border-hazard-hair",
     ai_service: "bg-elev text-phosphor border-frame",
     success: "bg-hair/40 text-dim border-frame",
-    warning: "bg-hazard-glass/60 text-hazard-muted border-hazard-hair/60",
+    warning: "bg-hazard-glass text-hazard-muted border-hazard-hair",
   };
 
   const filteredLogs = mutableLogs.filter((log) => {

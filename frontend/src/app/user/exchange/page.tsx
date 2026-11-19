@@ -13,7 +13,6 @@ import {
   ArrowDownLeft,
   CheckCircle2,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,15 +36,22 @@ import {
 } from "@/lib/api";
 import { formatAddress, formatEthValue, formatDate } from "@/lib/utils";
 import { DEMO_WALLET_ADDRESS } from "@/lib/demo";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Readout } from "@/components/ui/readout";
+import { Hazbar } from "@/components/ui/hazbar";
+import { Badge } from "@/components/ui/badge";
+import { Empty } from "@/components/ui/empty";
+
+const selectClass =
+  "terminal-input h-8 appearance-none pr-6 uppercase tracking-[0.06em]";
 
 export default function UserExchange() {
   const { notify } = useToast();
-  const [fromWalletId, setFromWalletId] = useState(DEMO_WALLET_ADDRESS);
+  const [fromWalletId] = useState(DEMO_WALLET_ADDRESS);
   const [toAddress, setToAddress] = useState("");
   const [amount, setAmount] = useState("");
   const [selectedChain, setSelectedChain] = useState("ethereum");
   const [selectedAsset, setSelectedAsset] = useState("ETH");
-
 
   const [senderBalance, setSenderBalance] = useState<WalletBalance | null>(null);
   const [senderTransactions, setSenderTransactions] = useState<WalletTransaction[]>([]);
@@ -54,40 +60,40 @@ export default function UserExchange() {
   const [dialogs, setDialogs] = useState({ warning: false, blocked: false, success: false });
   const [transferResponse, setTransferResponse] = useState<TransferResponse | null>(null);
 
-
-
   const refreshData = useCallback(async () => {
     if (!fromWalletId) return;
-    setLoading(prev => ({ ...prev, balance: true, tx: true }));
+    setLoading((prev) => ({ ...prev, balance: true, tx: true }));
     try {
       const [bal, txs] = await Promise.all([
         fetchWalletBalance(fromWalletId),
-        fetchWalletTransactionHistory(fromWalletId, 10)
+        fetchWalletTransactionHistory(fromWalletId, 10),
       ]);
       setSenderBalance(bal);
       setSenderTransactions(txs);
     } finally {
-      setLoading(prev => ({ ...prev, balance: false, tx: false }));
+      setLoading((prev) => ({ ...prev, balance: false, tx: false }));
     }
   }, [fromWalletId]);
 
-  useEffect(() => { refreshData(); }, [refreshData]);
-
+  useEffect(() => {
+    refreshData();
+  }, [refreshData]);
 
   useEffect(() => {
     const timer = setTimeout(async () => {
       if (toAddress.length >= 42) {
-        setLoading(prev => ({ ...prev, risk: true }));
+        setLoading((prev) => ({ ...prev, risk: true }));
         try {
-
-          const res = await fetchAPI(`${process.env.NEXT_PUBLIC_API_URL || "/api"}/analyze/${toAddress}`);
+          const res = await fetchAPI(
+            `${process.env.NEXT_PUBLIC_API_URL || "/api"}/analyze/${toAddress}`,
+          );
           const raw = await res.json();
           const data = raw.data || raw;
           setReceiverRisk({ risk_score: data.risk_score || 0, risk_level: data.risk_level || "UNKNOWN" });
         } catch {
           setReceiverRisk(null);
         } finally {
-          setLoading(prev => ({ ...prev, risk: false }));
+          setLoading((prev) => ({ ...prev, risk: false }));
         }
       } else {
         setReceiverRisk(null);
@@ -97,7 +103,7 @@ export default function UserExchange() {
   }, [toAddress]);
 
   const handleTransfer = async (force = false) => {
-    setLoading(prev => ({ ...prev, transfer: true }));
+    setLoading((prev) => ({ ...prev, transfer: true }));
     try {
       const res = await sendProtectedTransfer(
         fromWalletId,
@@ -105,155 +111,280 @@ export default function UserExchange() {
         parseFloat(amount),
         force,
         selectedChain,
-        selectedAsset
+        selectedAsset,
       );
       setTransferResponse(res);
-      if (res.status === "blocked") setDialogs(d => ({ ...d, blocked: true }));
-      else if (res.status === "warning") setDialogs(d => ({ ...d, warning: true }));
+      if (res.status === "blocked") setDialogs((d) => ({ ...d, blocked: true }));
+      else if (res.status === "warning") setDialogs((d) => ({ ...d, warning: true }));
       else {
-        setDialogs(d => ({ ...d, success: true }));
+        setDialogs((d) => ({ ...d, success: true }));
         refreshData();
       }
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : "Transfer failed", "error");
     } finally {
-      setLoading(prev => ({ ...prev, transfer: false }));
+      setLoading((prev) => ({ ...prev, transfer: false }));
     }
   };
 
+  const riskScore = receiverRisk?.risk_score ?? 0;
+  const canSend = Boolean(toAddress && amount) && !loading.transfer;
+
   return (
-    <div className="min-h-screen bg-canvas text-phosphor">
-      <header className="border-b border-hair bg-canvas/40  sticky top-0 z-50">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-none bg-hazard-glass ">
-              <ShieldCheck className="h-6 w-6 text-phosphor" />
-            </div>
-            <span className="text-xl font-bold">Sentinel <span className="text-dim">Wallet</span></span>
+    <div className="flex flex-col gap-[var(--zone-gap)]">
+      <Zone label="EXCHANGE" meta={<Badge variant="live">{selectedChain.toUpperCase()}</Badge>}>
+        <ZoneBody className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-phosphor">Send Assets</h1>
+            <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
+              Pre-flight risk screening // protected transfer
+            </p>
           </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="flex items-center justify-between">
-            <h1 className="text-3xl font-bold">Send Assets</h1>
-            <div className="flex gap-2">
-              <select value={selectedChain} onChange={e => setSelectedChain(e.target.value)} className="bg-elev border border-hair rounded-none px-3 py-1 text-xs">
-                <option value="ethereum">Ethereum</option>
-                <option value="bsc">BSC Network</option>
-              </select>
-              <select value={selectedAsset} onChange={e => setSelectedAsset(e.target.value)} className="bg-elev border border-hair rounded-none px-3 py-1 text-xs">
-                {selectedChain === "ethereum" ? <><option>ETH</option><option>USDT</option></> : <><option>BNB</option><option>USDT</option></>}
-              </select>
-            </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={selectedChain}
+              onChange={(e) => setSelectedChain(e.target.value)}
+              className={selectClass}
+            >
+              <option value="ethereum">Ethereum</option>
+              <option value="bsc">BSC Network</option>
+            </select>
+            <select
+              value={selectedAsset}
+              onChange={(e) => setSelectedAsset(e.target.value)}
+              className={selectClass}
+            >
+              {selectedChain === "ethereum" ? (
+                <>
+                  <option>ETH</option>
+                  <option>USDT</option>
+                </>
+              ) : (
+                <>
+                  <option>BNB</option>
+                  <option>USDT</option>
+                </>
+              )}
+            </select>
           </div>
+        </ZoneBody>
+      </Zone>
 
-          <div className="bg-elev border border-hair rounded-none p-8 space-y-6 ">
-            <div className="space-y-2">
-              <Label className="text-ghost">Recipient Address</Label>
+      <div className="grid grid-cols-1 gap-[var(--zone-gap)] lg:grid-cols-12">
+        <Zone label="Transfer" className="lg:col-span-7">
+          <ZoneBody className="flex flex-col gap-4">
+            <div className="space-y-1.5">
+              <Label className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                Recipient address
+              </Label>
               <div className="relative">
-                <Input placeholder="0x..." value={toAddress} onChange={e => setToAddress(e.target.value)} className="h-14 bg-panel border-hair rounded-none font-mono" />
-                {loading.risk && <Loader2 className="absolute right-4 top-4 h-6 w-6  text-dim" />}
+                <Input
+                  placeholder="0x..."
+                  value={toAddress}
+                  onChange={(e) => setToAddress(e.target.value)}
+                  className="h-11 font-mono text-[0.72rem]"
+                />
+                {loading.risk && (
+                  <Loader2 className="absolute right-3 top-3.5 h-4 w-4 animate-spin text-dim" />
+                )}
               </div>
               {receiverRisk && (
-                <div className={`p-3 rounded-none border flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${receiverRisk.risk_score > 80 ? "bg-hazard/10 border-hair text-hazard" : "bg-elev border-hair text-dim"}`}>
-                  <AlertTriangle className="h-4 w-4" /> AI Risk: {receiverRisk.risk_score}% ({receiverRisk.risk_level})
+                <div
+                  className={`flex items-center gap-2 border px-2.5 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.05em] ${
+                    riskScore > 80
+                      ? "border-hazard-hair bg-hazard-glass text-hazard"
+                      : "border-frame bg-deck text-dim"
+                  }`}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  AI risk {riskScore}% // {receiverRisk.risk_level}
                 </div>
               )}
             </div>
 
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <Label className="text-ghost">Amount</Label>
-                <span className="text-phosphor">Balance: {senderBalance?.balance_eth.toFixed(4)} {selectedAsset}</span>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                  Amount
+                </Label>
+                <span className="font-mono text-[0.6rem] text-ghost">
+                  Balance {senderBalance?.balance_eth.toFixed(4)} {selectedAsset}
+                </span>
               </div>
               <div className="relative">
-                <Input type="number" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} className="h-14 bg-panel border-hair rounded-none text-2xl font-bold" />
-                <span className="absolute right-6 top-4 font-bold text-phosphor">{selectedAsset}</span>
+                <Input
+                  type="number"
+                  placeholder="0.00"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="h-12 pr-16 font-mono text-xl font-bold"
+                />
+                <span className="absolute right-3 top-3 font-mono text-[0.65rem] uppercase tracking-[0.06em] text-ghost">
+                  {selectedAsset}
+                </span>
               </div>
             </div>
 
-            <Button onClick={() => handleTransfer()} disabled={loading.transfer || !toAddress || !amount} className="h-14 w-full rounded-none bg-hazard-glass hover:bg-elev text-phosphor text-lg font-black  transition-all active:scale-[0.98]">
-              {loading.transfer ? <Loader2 className="h-6 w-6 " /> : <><Send className="mr-2 h-5 w-5" /> Confirm Transfer</>}
+            <Button
+              onClick={() => handleTransfer()}
+              disabled={!canSend}
+              className="h-11 w-full"
+            >
+              {loading.transfer ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  Confirm Transfer
+                </>
+              )}
             </Button>
+
+            <div className="border-t border-hair pt-2 font-mono text-[0.55rem] uppercase leading-relaxed tracking-[0.08em] text-ghost">
+              Every transfer is scored before broadcast. High-risk destinations trigger a
+              warning or hard block. Three ignored warnings freeze the wallet.
+            </div>
+          </ZoneBody>
+        </Zone>
+
+        <div className="flex flex-col gap-[var(--zone-gap)] lg:col-span-5">
+          <Zone label="Portfolio">
+            <ZoneGrid cols={2}>
+              <ZoneCell className="p-2.5">
+                <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+                  Available
+                </span>
+                <Readout
+                  value={`${senderBalance?.balance_eth.toFixed(2) ?? "0.00"}`}
+                  unit={selectedAsset}
+                  className="mt-1.5"
+                />
+              </ZoneCell>
+              <ZoneCell className="p-2.5">
+                <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+                  Network
+                </span>
+                <Readout value={selectedChain === "ethereum" ? "ETH" : "BSC"} tone="dim" className="mt-1.5" />
+              </ZoneCell>
+            </ZoneGrid>
+          </Zone>
+
+          <Zone label="Recent Activity" meta={<Clock className="h-3 w-3 text-ghost" />} className="min-h-0 flex-1">
+            <ZoneBody className="max-h-[360px] overflow-y-auto p-0">
+              {loading.tx ? (
+                <div className="space-y-2 p-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-9 animate-pulse bg-elev" />
+                  ))}
+                </div>
+              ) : senderTransactions.length === 0 ? (
+                <Empty message="No recent activity" />
+              ) : (
+                senderTransactions.map((tx) => (
+                  <div
+                    key={tx.tx_hash}
+                    className="flex items-center justify-between gap-2 border-b border-hair px-3 py-2 last:border-b-0"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      {tx.direction === "sent" ? (
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-hazard" />
+                      ) : (
+                        <ArrowDownLeft className="h-3.5 w-3.5 shrink-0 text-dim" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-[0.62rem] text-dim">
+                          {formatAddress(tx.counterparty)}
+                        </p>
+                        <p className="font-mono text-[0.55rem] text-ghost">
+                          {formatDate(tx.timestamp || new Date().toISOString())}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 font-mono text-[0.65rem] font-bold ${
+                        tx.direction === "sent" ? "text-hazard" : "text-phosphor"
+                      }`}
+                    >
+                      {tx.direction === "sent" ? "-" : "+"}
+                      {formatEthValue(tx.value_eth || 0)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </ZoneBody>
+          </Zone>
+        </div>
+      </div>
+
+      <Dialog open={dialogs.blocked} onOpenChange={(v) => setDialogs((d) => ({ ...d, blocked: v }))}>
+        <DialogContent>
+          <DialogHeader>
+            <div className="mb-3 flex h-14 w-14 items-center justify-center border border-hazard-hair bg-hazard-glass">
+              <AlertOctagon className="h-7 w-7 text-hazard" />
+            </div>
+            <DialogTitle className="text-hazard">Transfer Blocked</DialogTitle>
+            <DialogDescription>{transferResponse?.message}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              onClick={() => setDialogs((d) => ({ ...d, blocked: false }))}
+              className="w-full"
+            >
+              Understood
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialogs.success} onOpenChange={(v) => setDialogs((d) => ({ ...d, success: v }))}>
+        <DialogContent>
+          <DialogHeader>
+            <div className="mb-3 flex h-14 w-14 items-center justify-center border border-frame bg-deck">
+              <CheckCircle2 className="h-7 w-7 text-dim" />
+            </div>
+            <DialogTitle>Transfer Broadcast</DialogTitle>
+            <DialogDescription>Funds have been sent securely.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDialogs((d) => ({ ...d, success: false }))}
+              className="w-full"
+            >
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialogs.warning} onOpenChange={(v) => setDialogs((d) => ({ ...d, warning: v }))}>
+        <DialogContent>
+          <DialogHeader>
+            <div className="mb-3 flex h-14 w-14 items-center justify-center border border-hazard-hair bg-hazard-glass">
+              <ShieldCheck className="h-7 w-7 text-hazard" />
+            </div>
+            <DialogTitle className="text-hazard">Risk Warning</DialogTitle>
+            <DialogDescription>{transferResponse?.message}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {transferResponse?.warning_text && (
+              <p className="border border-frame bg-deck p-2 font-mono text-[0.62rem] leading-relaxed text-dim">
+                {transferResponse.warning_text}
+              </p>
+            )}
+            {receiverRisk && <Hazbar value={riskScore} label="Destination hazard" />}
           </div>
-        </div>
-
-        {}
-        <div className="lg:col-span-5 space-y-6">
-          <Card className="bg-elev border-hair rounded-none overflow-hidden">
-            <CardHeader className="bg-elev border-b border-hair p-6">
-              <CardTitle className="text-lg font-bold flex items-center gap-2"><Wallet className="h-5 w-5 text-dim" /> Portfolio</CardTitle>
-            </CardHeader>
-            <CardContent className="p-8 text-center">
-              <div className="inline-block p-6 rounded-none bg-elev ring-1 ring-dim/15 mb-4">
-                <span className="text-4xl font-black">{senderBalance?.balance_eth.toFixed(2)}</span>
-              </div>
-              <p className="text-xs font-bold text-dim tracking-[0.2em] uppercase">Current {selectedAsset} Holdings</p>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-elev border-hair rounded-none overflow-hidden">
-            <CardHeader className="bg-elev border-b border-hair p-6">
-              <CardTitle className="text-lg font-bold flex items-center gap-2"><Clock className="h-5 w-5 text-phosphor" /> Activity</CardTitle>
-            </CardHeader>
-<CardContent className="p-0 max-h-[400px] overflow-y-auto">
-               {senderTransactions?.map(tx => (
-                 <div key={tx.tx_hash} className="p-4 border-b border-hair hover:bg-elev flex items-center justify-between">
-                   <div className="flex items-center gap-3">
-                     {tx.direction === "sent" ? <ArrowUpRight className="text-phosphor h-5 w-5" /> : <ArrowDownLeft className="text-dim h-5 w-5" />}
-                     <div>
-                       <p className="text-xs font-mono text-dim">{formatAddress(tx.counterparty)}</p>
-                       <p className="text-[10px] text-phosphor">{formatDate(tx.timestamp || new Date().toISOString())}</p>
-                     </div>
-                   </div>
-                   <span className={`font-bold ${tx.direction === "sent" ? "text-phosphor" : "text-dim"}`}>
-                      {tx.direction === "sent" ? "-" : "+"}{formatEthValue(tx.value_eth || 0)}
-                   </span>
-                 </div>
-               ))}
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-
-      {}
-      <Dialog open={dialogs.blocked} onOpenChange={v => setDialogs(d => ({ ...d, blocked: v }))}>
-        <DialogContent className="bg-panel border-hazard/20 rounded-none">
-          <DialogHeader className="items-center text-center">
-            <div className="h-20 w-24 rounded-none bg-hazard/10 flex items-center justify-center mb-4"><AlertOctagon className="h-12 w-12 text-hazard" /></div>
-            <DialogTitle className="text-2xl font-black text-hazard uppercase">Transfer Blocked</DialogTitle>
-            <DialogDescription className="text-ghost">{transferResponse?.message}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter><Button onClick={() => setDialogs(d => ({ ...d, blocked: false }))} className="w-full h-12 rounded-none bg-hazard hover:bg-hazard text-phosphor">Understood</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={dialogs.success} onOpenChange={v => setDialogs(d => ({ ...d, success: v }))}>
-        <DialogContent className="bg-panel border-dim/20 rounded-none">
-          <DialogHeader className="items-center text-center">
-            <div className="h-20 w-24 rounded-none bg-elev flex items-center justify-center mb-4"><CheckCircle2 className="h-12 w-12 text-dim" /></div>
-            <DialogTitle className="text-2xl font-black text-dim uppercase">Success</DialogTitle>
-            <DialogDescription className="text-ghost">Funds have been sent securely.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter><Button onClick={() => setDialogs(d => ({ ...d, success: false }))} className="w-full h-12 rounded-none bg-hazard-glass hover:bg-elev text-phosphor font-bold">Done</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {}
-      <Dialog open={dialogs.warning} onOpenChange={v => setDialogs(d => ({ ...d, warning: v }))}>
-        <DialogContent className="bg-panel border-hazard/20 rounded-none">
-          <DialogHeader className="items-center text-center">
-            <div className="h-20 w-24 rounded-none bg-elev flex items-center justify-center mb-4"><AlertTriangle className="h-12 w-12 text-dim" /></div>
-            <DialogTitle className="text-2xl font-black text-dim uppercase">Risk Warning</DialogTitle>
-            <DialogDescription className="text-ghost">{transferResponse?.message}</DialogDescription>
-          </DialogHeader>
-          <p className="text-xs text-center text-dim/40 font-medium">{transferResponse?.warning_text}</p>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setDialogs(d => ({ ...d, warning: false }))} className="flex-1 rounded-none">Cancel</Button>
-            <Button onClick={() => handleTransfer(true)} className="flex-1 rounded-none bg-hazard-glass hover:bg-elev text-phosphor font-bold">Proceed Anyway</Button>
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              variant="outline"
+              onClick={() => setDialogs((d) => ({ ...d, warning: false }))}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button onClick={() => handleTransfer(true)} className="flex-1">
+              Proceed Anyway
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

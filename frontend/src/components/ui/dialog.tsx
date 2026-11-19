@@ -21,7 +21,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-canvas/80  data-[state=open]: data-[state=closed]:animate-out data-[state=closed]:-0 data-[state=open]:-0",
+      "fixed inset-0 z-50 bg-canvas/80",
       className
     )}
     {...props}
@@ -38,13 +38,13 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border border-hair bg-panel p-6    data-[state=open]: data-[state=closed]:animate-out data-[state=closed]:-0 data-[state=open]:-0 data-[state=closed]: data-[state=open]: data-[state=closed]:/2 data-[state=closed]:-[48%] data-[state=open]:/2 data-[state=open]:-[48%] sm:rounded-none",
+        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-none border border-frame bg-panel p-4 md:p-5",
         className
       )}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-none opacity-70 ring-offset-background transition-opacity hover:opacity-100 hover:text-phosphor focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+      <DialogPrimitive.Close className="absolute right-2.5 top-2.5 inline-flex h-6 w-6 items-center justify-center rounded-none border border-transparent text-ghost transition-colors hover:border-frame hover:text-hazard focus:outline-none disabled:pointer-events-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
@@ -88,7 +88,7 @@ const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight text-phosphor",
+      "font-mono text-[0.9rem] font-bold uppercase tracking-[0.04em] text-phosphor",
       className
     )}
     {...props}
@@ -102,7 +102,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-sm text-dim", className)}
+    className={cn("font-mono text-[0.68rem] leading-relaxed text-dim", className)}
     {...props}
   />
 ));

@@ -41,7 +41,7 @@ export function getRiskColor(score: number): string {
 
 export function getRiskBgColor(score: number): string {
   if (score >= 90) return "bg-hazard-glass border-hazard-hair";
-  if (score >= 70) return "bg-hazard-glass/60 border-hazard-hair/60";
+  if (score >= 70) return "bg-hazard-glass border-hazard-hair";
   if (score >= 50) return "bg-hair border-frame";
   return "bg-hair border-frame";
 }

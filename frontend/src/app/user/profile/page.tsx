@@ -11,7 +11,6 @@ import {
   Bell,
   Globe,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,13 +18,19 @@ import { Badge } from "@/components/ui/badge";
 import { demoUser } from "@/lib/demo";
 import { formatAddress } from "@/lib/utils";
 import { useToast } from "@/lib/toast-context";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+
+const notificationOptions = [
+  { key: "email" as const, label: "Email", desc: "Alert digest to registered address", icon: Mail },
+  { key: "push" as const, label: "Push", desc: "Browser push notifications", icon: Bell },
+  { key: "sms" as const, label: "SMS", desc: "Critical alerts by text message", icon: Globe },
+];
 
 export default function UserProfile() {
   const user = demoUser();
   const [copied, setCopied] = useState(false);
-  const [fullName, setFullName] = useState("Demo Operator");
+  const [fullName] = useState("Demo Operator");
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
   const [notifications, setNotifications] = useState({
     email: true,
     push: false,
@@ -39,166 +44,156 @@ export default function UserProfile() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const activeChannels = Object.values(notifications).filter(Boolean).length;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-phosphor">Hồ Sơ Cá Nhân</h1>
-        <p className="text-ghost mt-1">Trạng thái demo — không có đăng nhập</p>
+    <div className="flex flex-col gap-[var(--zone-gap)]">
+      <Zone label="PROFILE" meta={<Badge variant="outline">Demo</Badge>}>
+        <ZoneBody className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-phosphor">Operator Profile</h1>
+            <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
+              Demo identity // no authentication required
+            </p>
+          </div>
+          <Button size="sm" onClick={() => notify("Demo build — settings are not persisted", "info")}>
+            Save Settings
+          </Button>
+        </ZoneBody>
+      </Zone>
+
+      <Zone label="Identity">
+        <ZoneBody className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center border border-frame bg-deck">
+            <User className="h-7 w-7 text-dim" strokeWidth={1.5} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-phosphor">{user.username}</h2>
+              <Badge variant="outline">Demo</Badge>
+              <Badge variant="live">Active</Badge>
+            </div>
+            <p className="mt-1 font-mono text-[0.65rem] text-ghost">demo@example.local</p>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="flex-1 truncate border border-frame bg-deck px-2.5 py-1.5 font-mono text-[0.65rem] text-dim">
+                {formatAddress(user.wallet_address)}
+              </span>
+              <Button variant="ghost" size="sm" onClick={copyAddress}>
+                {copied ? <Check className="h-3.5 w-3.5 text-hazard" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+          </div>
+        </ZoneBody>
+      </Zone>
+
+      <ZoneGrid cols={2} className="grid-cols-1 sm:grid-cols-2">
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+            Wallet
+          </span>
+          <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[0.7rem] text-phosphor">
+            <Wallet className="h-3.5 w-3.5 text-ghost" />
+            {formatAddress(user.wallet_address)}
+          </div>
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+            Notification channels
+          </span>
+          <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[0.7rem] text-phosphor">
+            <Bell className="h-3.5 w-3.5 text-ghost" />
+            {activeChannels} / 3 armed
+          </div>
+        </ZoneCell>
+      </ZoneGrid>
+
+      <div className="grid grid-cols-1 gap-[var(--zone-gap)] lg:grid-cols-2">
+        <Zone label="Account">
+          <ZoneBody className="flex flex-col gap-3">
+            <div className="space-y-1.5">
+              <Label className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                Display name
+              </Label>
+              <Input value={fullName} disabled />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                Email
+              </Label>
+              <Input value="demo@example.local" disabled />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                Phone
+              </Label>
+              <Input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+84 ..."
+              />
+            </div>
+          </ZoneBody>
+        </Zone>
+
+        <Zone label="Notifications" meta={<Badge variant="outline">{activeChannels}/3</Badge>}>
+          <ZoneBody className="flex flex-col">
+            {notificationOptions.map((item) => {
+              const armed = notifications[item.key];
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-3 border-b border-hair py-2.5 last:border-b-0"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <item.icon className="h-4 w-4 shrink-0 text-ghost" strokeWidth={1.75} />
+                    <div className="min-w-0">
+                      <p className="font-mono text-[0.65rem] uppercase tracking-[0.05em] text-phosphor">
+                        {item.label}
+                      </p>
+                      <p className="truncate font-mono text-[0.6rem] text-ghost">{item.desc}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-pressed={armed}
+                    onClick={() =>
+                      setNotifications((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                    }
+                    className={`relative inline-flex h-5 w-10 shrink-0 items-center border transition-colors ${
+                      armed ? "border-hazard-hair bg-hazard-glass" : "border-frame bg-deck"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transition-transform ${
+                        armed ? "translate-x-[1.35rem] bg-hazard" : "translate-x-0.5 bg-ghost"
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </ZoneBody>
+        </Zone>
       </div>
 
-      {}
-      <Card className="bg-panel border-hair">
-        <CardContent className="p-6">
-          <div className="flex items-start gap-6">
-            <div className="flex h-20 w-20 items-center justify-center rounded-none bg-elev  ">
-              <User className="h-10 w-10 text-phosphor" />
-            </div>
-            <div className="flex-1">
-              <h2 className="text-xl font-bold text-phosphor">{user.username}</h2>
-              <p className="text-ghost mt-1">demo@example.local</p>
-              <div className="flex items-center gap-2 mt-3">
-                <Badge variant="outline" className="border-hair text-dim">
-                  Demo
-                </Badge>
-                <Badge variant="outline" className="border-hair text-ghost">
-                  Active
-                </Badge>
-              </div>
+      <Zone label="Security">
+        <ZoneBody className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Shield className="h-4 w-4 text-hazard" strokeWidth={1.75} />
+            <div>
+              <p className="font-mono text-[0.65rem] uppercase tracking-[0.05em] text-phosphor">
+                Session
+              </p>
+              <p className="font-mono text-[0.6rem] text-ghost">
+                Single demo session // no credential store
+              </p>
             </div>
           </div>
-        </CardContent>
-      </Card>
-
-      {}
-      <Card className="bg-panel border-hair">
-        <CardHeader>
-          <CardTitle className="text-phosphor flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-dim" />
-            Địa Chỉ Ví
-          </CardTitle>
-          <CardDescription className="text-ghost">
-            Địa chỉ ví blockchain của tài khoản demo
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-3 p-4 rounded-none bg-elev border border-hair">
-            <p className="flex-1 font-mono text-sm text-dim break-all">
-              {formatAddress(user.wallet_address)}
-            </p>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={copyAddress}
-              className="text-ghost hover:text-dim shrink-0"
-            >
-              {copied ? <Check className="h-4 w-4 text-dim" /> : <Copy className="h-4 w-4" />}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {}
-      <Card className="bg-panel border-hair">
-        <CardHeader>
-          <CardTitle className="text-phosphor flex items-center gap-2">
-            <Mail className="h-5 w-5 text-ghost" />
-            Thông Tin Tài Khoản
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label className="text-ghost">Tên Đăng Nhập</Label>
-              <Input
-                value={fullName}
-                disabled
-                className="bg-elev border-hair text-dim"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-ghost">Email</Label>
-              <Input
-                value="demo@example.local"
-                disabled
-                className="bg-elev border-hair text-dim"
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {}
-      <Card className="bg-panel border-hair">
-        <CardHeader>
-          <CardTitle className="text-phosphor flex items-center gap-2">
-            <Bell className="h-5 w-5 text-ghost" />
-            Cài Đặt Thông Báo
-          </CardTitle>
-          <CardDescription className="text-ghost">
-            Chọn cách nhận thông báo từ hệ thống
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {[
-            { key: "email" as const, label: "Email", desc: "Nhận cảnh báo qua email", icon: Mail },
-            { key: "push" as const, label: "Push Notification", desc: "Thông báo trên trình duyệt", icon: Bell },
-            { key: "sms" as const, label: "SMS", desc: "Nhận tin nhắn SMS", icon: Globe },
-          ].map((item) => (
-            <div
-              key={item.key}
-              className="flex items-center justify-between p-4 rounded-none bg-elev border border-hair"
-            >
-              <div className="flex items-center gap-3">
-                <item.icon className="h-5 w-5 text-ghost" />
-                <div>
-                  <p className="text-sm font-medium text-phosphor">{item.label}</p>
-                  <p className="text-xs text-phosphor">{item.desc}</p>
-                </div>
-              </div>
-              <button
-                onClick={() =>
-                  setNotifications((prev) => ({
-                    ...prev,
-                    [item.key]: !prev[item.key],
-                  }))
-                }
-                className={`relative inline-flex h-6 w-11 items-center rounded-none transition-colors ${
-                  notifications[item.key] ? "bg-hazard-glass" : "bg-elev"
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-none bg-canvas transition-transform ${
-                    notifications[item.key] ? "translate-x-6" : "translate-x-1"
-                  }`}
-                />
-                </button>
-              </div>
-            ))}
-          <Button onClick={() => notify("Ứng dụng demo, không lưu", "info")} className="mt-2">Lưu Cài Đặt</Button>
-          </CardContent>
-      </Card>
-
-      {}
-      <Card className="bg-panel border-hair">
-        <CardHeader>
-          <CardTitle className="text-phosphor flex items-center gap-2">
-            <Shield className="h-5 w-5 text-ghost" />
-            Bảo Mật
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between p-4 rounded-none bg-elev border border-hair">
-            <div className="flex items-center gap-3">
-              <Shield className="h-5 w-5 text-dim" />
-              <div>
-                <p className="text-sm font-medium text-phosphor">Phiên đăng nhập</p>
-                <p className="text-xs text-phosphor">Một phiên duy nhất, không cần xác thực</p>
-              </div>
-            </div>
-            <span className="text-xs text-ghost">Active now</span>
-          </div>
-        </CardContent>
-      </Card>
+          <Badge variant="live">Active now</Badge>
+        </ZoneBody>
+      </Zone>
     </div>
   );
 }

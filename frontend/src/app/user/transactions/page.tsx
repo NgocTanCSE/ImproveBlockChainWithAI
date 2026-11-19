@@ -1,29 +1,41 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import {
   Clock,
   ArrowUpRight,
   ArrowDownLeft,
   Search,
-  Filter,
   Download,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   fetchWalletTransactionHistory,
   type WalletTransaction,
 } from "@/lib/api";
 import { DEMO_WALLET_ADDRESS } from "@/lib/demo";
 import { formatAddress, formatDate } from "@/lib/utils";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Readout } from "@/components/ui/readout";
+import { Badge } from "@/components/ui/badge";
+import { Empty } from "@/components/ui/empty";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+type FilterType = "all" | "sent" | "received";
 
 export default function UserTransactions() {
   const walletAddress = DEMO_WALLET_ADDRESS;
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterType, setFilterType] = useState<"all" | "sent" | "received">("all");
+  const [filterType, setFilterType] = useState<FilterType>("all");
 
   const { data: transactions, isLoading } = useQuery<WalletTransaction[]>({
     queryKey: ["walletTransactions", walletAddress],
@@ -31,15 +43,18 @@ export default function UserTransactions() {
     enabled: !!walletAddress,
   });
 
-  const filteredTxs = (transactions || []).filter((tx) => {
-    const matchesSearch =
-      !searchTerm ||
-      tx.counterparty.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      tx.tx_hash.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter =
-      filterType === "all" || tx.direction === filterType;
-    return matchesSearch && matchesFilter;
-  });
+  const filteredTxs = useMemo(
+    () =>
+      (transactions || []).filter((tx) => {
+        const matchesSearch =
+          !searchTerm ||
+          tx.counterparty.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          tx.tx_hash.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesFilter = filterType === "all" || tx.direction === filterType;
+        return matchesSearch && matchesFilter;
+      }),
+    [transactions, searchTerm, filterType],
+  );
 
   const stats = {
     total: transactions?.length || 0,
@@ -48,150 +63,165 @@ export default function UserTransactions() {
     flagged: transactions?.filter((tx) => tx.is_flagged).length || 0,
   };
 
+  function exportCsv() {
+    const header = "tx_hash,direction,counterparty,value_eth,block_number,timestamp,flagged";
+    const rows = filteredTxs.map((tx) =>
+      [
+        tx.tx_hash,
+        tx.direction,
+        tx.counterparty,
+        tx.value_eth ?? 0,
+        tx.block_number ?? "",
+        tx.timestamp ?? "",
+        tx.is_flagged ? "1" : "0",
+      ].join(","),
+    );
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sentinel-transactions.csv";
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-phosphor">Lịch Sử Giao Dịch</h1>
-          <p className="text-ghost mt-1">Xem tất cả giao dịch đã thực hiện</p>
-        </div>
-        <Button variant="outline" className="border-hair text-dim hover:bg-elev">
-          <Download className="h-4 w-4 mr-2" />
-          Xuất CSV
-        </Button>
-      </div>
+    <div className="flex flex-col gap-[var(--zone-gap)]">
+      <Zone label="TRANSACTIONS" meta={<Badge variant="outline">{filteredTxs.length} ROWS</Badge>}>
+        <ZoneBody className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-phosphor">Transaction Ledger</h1>
+            <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
+              {formatAddress(walletAddress)} {"// full transfer history"}
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={filteredTxs.length === 0}>
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+        </ZoneBody>
+      </Zone>
 
-      {}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Tổng", value: stats.total, color: "text-phosphor" },
-          { label: "Đã Gửi", value: stats.sent, color: "text-ghost" },
-          { label: "Đã Nhận", value: stats.received, color: "text-dim" },
-          { label: "Đánh Dấu", value: stats.flagged, color: "text-dim" },
-        ].map((stat, i) => (
-          <Card key={i} className="bg-panel border-hair">
-            <CardContent className="p-4 text-center">
-              <p className="text-sm text-ghost">{stat.label}</p>
-              <p className={`text-2xl font-bold mt-1 ${stat.color}`}>
-                {isLoading ? (
-                  <span className="inline-block w-10 h-6 bg-elev rounded-none animate-pulse" />
-                ) : (
-                  stat.value
-                )}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <ZoneGrid cols={4} className="grid-cols-2 lg:grid-cols-4">
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">Total</span>
+          <Readout value={isLoading ? "—" : stats.total} className="mt-1.5" />
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">Sent</span>
+          <Readout value={isLoading ? "—" : stats.sent} tone="hazard" className="mt-1.5" />
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">Received</span>
+          <Readout value={isLoading ? "—" : stats.received} tone="dim" className="mt-1.5" />
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">Flagged</span>
+          <Readout value={isLoading ? "—" : stats.flagged} tone="hazard" className="mt-1.5" />
+        </ZoneCell>
+      </ZoneGrid>
 
-      {}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-phosphor" />
-          <Input
-            placeholder="Tìm theo địa chỉ hoặc hash..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 bg-panel border-hair text-phosphor"
-          />
-        </div>
-        <div className="flex gap-1 bg-panel border border-hair rounded-none p-1">
-          {(["all", "sent", "received"] as const).map((type) => (
-            <button
-              key={type}
-              onClick={() => setFilterType(type)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-none transition-colors ${
-                filterType === type
-                  ? "bg-elev text-phosphor"
-                  : "text-ghost hover:text-phosphor"
-              }`}
-            >
-              {type === "all" ? "Tất cả" : type === "sent" ? "Gửi" : "Nhận"}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Zone label="Filters" framed={false}>
+        <ZoneBody className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ghost" />
+            <Input
+              placeholder="Search address or tx hash..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-8"
+            />
+          </div>
+          <div className="flex border border-frame">
+            {(["all", "sent", "received"] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setFilterType(type)}
+                className={`px-3 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.06em] transition-colors ${
+                  filterType === type
+                    ? "bg-hazard-glass text-hazard"
+                    : "text-ghost hover:bg-elev hover:text-phosphor"
+                }`}
+              >
+                {type === "all" ? "All" : type === "sent" ? "Sent" : "Received"}
+              </button>
+            ))}
+          </div>
+        </ZoneBody>
+      </Zone>
 
-      {}
-      <Card className="bg-panel border-hair">
-        <CardContent className="p-0">
+      <Zone label="Ledger">
+        <ZoneBody className="p-0">
           {isLoading ? (
-            <div className="p-6 space-y-3">
+            <div className="space-y-2 p-3">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="h-16 bg-elev rounded-none animate-pulse" />
+                <div key={i} className="h-10 animate-pulse bg-elev" />
               ))}
             </div>
           ) : filteredTxs.length === 0 ? (
-            <div className="text-center py-12 text-phosphor">
-              <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
-              <p>Không có giao dịch nào</p>
-            </div>
+            <Empty message="No transactions match the current filter" />
           ) : (
-            <div className="border-t-2 border-hair">
-              {filteredTxs.map((tx) => (
-                <div
-                  key={tx.tx_hash}
-                  className="flex items-center gap-4 p-4 hover:bg-elev transition-colors"
-                >
-                  {}
-                  <div
-                    className={`p-2.5 rounded-none ${
-                      tx.direction === "sent"
-                        ? "bg-elev"
-                        : "bg-elev"
-                    }`}
-                  >
-                    {tx.direction === "sent" ? (
-                      <ArrowUpRight className="h-5 w-5 text-ghost" />
-                    ) : (
-                      <ArrowDownLeft className="h-5 w-5 text-dim" />
-                    )}
-                  </div>
-
-                  {}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-phosphor">
-                        {tx.direction === "sent" ? "Gửi đến" : "Nhận từ"}
-                      </p>
-                      {tx.is_flagged && (
-                        <span className="px-1.5 py-0.5 text-[10px] font-bold bg-hazard-glass/15 text-dim rounded-none">
-                          FLAGGED
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Dir</TableHead>
+                  <TableHead>Counterparty</TableHead>
+                  <TableHead>Block</TableHead>
+                  <TableHead className="text-right">Risk</TableHead>
+                  <TableHead className="text-right">Value</TableHead>
+                  <TableHead className="text-right">Time</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredTxs.map((tx) => {
+                  const outgoing = tx.direction === "sent";
+                  return (
+                    <TableRow key={tx.tx_hash}>
+                      <TableCell>
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[0.6rem] uppercase text-dim">
+                          {outgoing ? (
+                            <ArrowUpRight className="h-3.5 w-3.5 text-hazard" />
+                          ) : (
+                            <ArrowDownLeft className="h-3.5 w-3.5 text-dim" />
+                          )}
+                          {outgoing ? "Send" : "Recv"}
                         </span>
-                      )}
-                    </div>
-                    <p className="text-xs font-mono text-ghost mt-0.5">
-                      {tx.counterparty_label || formatAddress(tx.counterparty)}
-                    </p>
-                    <p className="text-[10px] text-ghost mt-0.5">
-                      {tx.timestamp ? formatDate(tx.timestamp) : "N/A"} • Block #{tx.block_number}
-                    </p>
-                  </div>
-
-                  {}
-                  <div className="text-right">
-                    <p
-                      className={`text-sm font-bold ${
-                        tx.direction === "sent" ? "text-dim" : "text-dim"
-                      }`}
-                    >
-                      {tx.direction === "sent" ? "-" : "+"}
-                      {tx.value_eth?.toFixed(4) || "0.0000"} ETH
-                    </p>
-                    {tx.counterparty_risk > 0 && (
-                      <p className="text-[10px] text-phosphor">
-                        Risk: {tx.counterparty_risk}%
-                      </p>
-                    )}
-                  </div>
-
-                  {}
-                </div>
-              ))}
-            </div>
+                      </TableCell>
+                      <TableCell className="font-mono text-dim">
+                        <span className="inline-flex items-center gap-2">
+                          {tx.counterparty_label || formatAddress(tx.counterparty)}
+                          {tx.is_flagged && <Badge variant="critical">Flagged</Badge>}
+                        </span>
+                      </TableCell>
+                      <TableCell className="font-mono text-ghost">
+                        {tx.block_number != null ? `#${tx.block_number}` : "—"}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-hazard">
+                        {tx.counterparty_risk > 0 ? `${tx.counterparty_risk}%` : "—"}
+                      </TableCell>
+                      <TableCell className={`text-right font-mono font-bold ${outgoing ? "text-hazard" : "text-phosphor"}`}>
+                        {outgoing ? "-" : "+"}
+                        {(tx.value_eth ?? 0).toFixed(4)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-[0.6rem] text-ghost">
+                        {tx.timestamp ? formatDate(tx.timestamp) : "N/A"}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
-        </CardContent>
-      </Card>
+        </ZoneBody>
+      </Zone>
+
+      <div className="flex items-center gap-2 px-1 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+        <Clock className="h-3 w-3" />
+        Ledger truncated at 100 rows // oldest first
+      </div>
     </div>
   );
 }

@@ -128,7 +128,7 @@ function BatchUploadPanel() {
         </div>
       ) : result ? (
         <div className="text-center space-y-3">
-          <div className="p-4 rounded-none bg-elev border border-hazard-hair/15">
+          <div className="p-4 rounded-none bg-elev border border-hazard-hair">
             <p className="text-dim font-semibold">Hoàn thành!</p>
             <p className="text-dim text-sm mt-1">
               {result.processed} giao dịch đã xử lý, {result.blocked} bị chặn

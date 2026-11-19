@@ -48,23 +48,23 @@ export default function SendTransferPanel() {
 
   return (
     <Zone label="SEND TRANSFER">
-      <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
-    <div className="space-y-6">
+      <ZoneBody className="flex flex-col items-center justify-center gap-[var(--zone-gap)]">
+    <div className="w-full max-w-2xl space-y-6">
       <div className="rounded-none border border-hair bg-panel p-4 md:p-5 shadow-none">
         <h3 className="font-bold text-sm text-phosphor tracking-tight mb-4 pb-3 border-b border-hair">Send Transfer</h3>
         <div className="grid gap-6">
           <div className="grid gap-4">
             <label className="flex flex-col gap-2">
               <span className="text-[11px] font-medium text-ghost uppercase tracking-wider">Receiver address</span>
-              <input type="text" value={receiver} onChange={(e) => setReceiver(e.target.value)} placeholder="0x..." className="w-full h-10 rounded-none border border-hair bg-elev px-3 text-sm text-phosphor outline-none focus:border-hazard-hair/50 transition-colors" />
+              <input type="text" value={receiver} onChange={(e) => setReceiver(e.target.value)} placeholder="0x..." className="w-full h-10 rounded-none border border-hair bg-elev px-3 text-sm text-phosphor outline-none focus:border-hazard-hair transition-colors" />
             </label>
             <label className="flex flex-col gap-2">
               <span className="text-[11px] font-medium text-ghost uppercase tracking-wider">Amount (ETH)</span>
-              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" className="w-full h-10 rounded-none border border-hair bg-elev px-3 text-sm text-phosphor outline-none focus:border-hazard-hair/50 transition-colors" />
+              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" className="w-full h-10 rounded-none border border-hair bg-elev px-3 text-sm text-phosphor outline-none focus:border-hazard-hair transition-colors" />
             </label>
             <label className="flex flex-col gap-2">
               <span className="text-[11px] font-medium text-ghost uppercase tracking-wider">Chain</span>
-              <select value={chain} onChange={(e) => setChain(e.target.value)} className="w-full h-10 rounded-none border border-hair bg-elev px-3 text-sm text-phosphor outline-none focus:border-hazard-hair/50 transition-colors">
+              <select value={chain} onChange={(e) => setChain(e.target.value)} className="w-full h-10 rounded-none border border-hair bg-elev px-3 text-sm text-phosphor outline-none focus:border-hazard-hair transition-colors">
                 <option value="ethereum">Ethereum</option>
                 <option value="bsc">BSC</option>
                 <option value="polygon">Polygon</option>
@@ -74,7 +74,7 @@ export default function SendTransferPanel() {
           </div>
 
           {result && (
-            <div className={cn("rounded-none p-3 text-xs font-medium border", result.status === "error" ? "border-hazard-hair/30 bg-hazard-glass/10 text-hazard" : "border-hazard-hair/30 bg-hazard-glass/10 text-hazard")}>
+            <div className={cn("rounded-none p-3 text-xs font-medium border", result.status === "error" ? "border-hazard-hair bg-hazard-glass text-hazard" : "border-hazard-hair bg-hazard-glass text-hazard")}>
               {result.status}: {result.message}
             </div>
           )}
@@ -83,7 +83,7 @@ export default function SendTransferPanel() {
             type="button"
             onClick={() => void handleSend()}
             disabled={isSending}
-            className="w-full h-10 rounded-none bg-hazard-glass/10 border border-hazard-hair/30 text-hazard font-semibold text-sm transition-all hover:bg-hazard-glass/20 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full h-10 rounded-none bg-hazard-glass border border-hazard-hair text-hazard font-semibold text-sm transition-all hover:bg-hazard-glass disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSending ? "Submitting..." : "Confirm and Send"}
           </button>

@@ -154,6 +154,7 @@
   .zone {
     display: flex;
     flex-direction: column;
+    min-height: 0;
     border: 1px solid var(--frame);
     background: var(--panel);
   }
@@ -186,9 +187,26 @@
     flex: 1;
     min-height: 0;
     padding: 0.75rem;
+    overflow: auto;
   }
   .zone[data-framed="true"] { position: relative; }
   .zone[data-framed="true"] .zone-head { padding-left: 0.75rem; }
+
+  /* Panel host — makes the active panel stretch to the available
+     viewport height so every feature fills the same frame instead of
+     floating short with dead space below. */
+  .panel-host {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+  .panel-host > * {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+  }
 }
 
 /* ------------------------------------------------------------------

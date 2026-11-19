@@ -1,20 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Wallet,
   Send,
+  Copy,
+  Check,
+  RefreshCw,
   ArrowUpRight,
   ArrowDownLeft,
-  Copy,
-  RefreshCw,
-  Clock,
   Shield,
   AlertTriangle,
-  ExternalLink,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import {
   fetchWalletBalance,
   fetchWalletStats,
@@ -25,10 +24,24 @@ import {
 } from "@/lib/api";
 import { DEMO_WALLET_ADDRESS } from "@/lib/demo";
 import { formatAddress, formatEthValue, formatDate } from "@/lib/utils";
-import Link from "next/link";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Readout } from "@/components/ui/readout";
+import { Hazbar } from "@/components/ui/hazbar";
+import { Badge } from "@/components/ui/badge";
+import { Empty } from "@/components/ui/empty";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export default function UserWallet() {
   const walletAddress = DEMO_WALLET_ADDRESS;
+  const [copied, setCopied] = useState(false);
 
   const { data: balance, isLoading: balanceLoading } = useQuery<WalletBalance>({
     queryKey: ["walletBalance", walletAddress],
@@ -48,195 +61,192 @@ export default function UserWallet() {
     enabled: !!walletAddress,
   });
 
+  const riskScore = balance?.risk_score || 0;
+  const riskLabel = riskScore > 80 ? "HIGH" : riskScore > 50 ? "MEDIUM" : "LOW";
+
   const copyAddress = () => {
     navigator.clipboard.writeText(walletAddress);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-phosphor">Ví Của Tôi</h1>
-          <p className="text-ghost mt-1">Quản lý ví và xem số dư</p>
-        </div>
-        <Link href="/user/exchange">
-          <Button className="bg-hazard-glass hover:bg-elev text-phosphor">
-            <Send className="h-4 w-4 mr-2" />
-            Chuyển Tiền
-          </Button>
-        </Link>
-      </div>
-
-      {}
-      <Card className="bg-panel border-hair">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="p-4 rounded-none bg-elev  ">
-              <Wallet className="h-8 w-8 text-phosphor" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm text-ghost">Địa Chỉ Ví</p>
-              <div className="flex items-center gap-2 mt-1">
-                <p className="text-lg font-mono text-phosphor">{formatAddress(walletAddress)}</p>
-                <button onClick={copyAddress} className="text-phosphor hover:text-dim transition-colors">
-                  <Copy className="h-4 w-4" />
-                </button>
-              </div>
+    <div className="flex flex-col gap-[var(--zone-gap)]">
+      <Zone label="WALLET" meta={`// ${riskLabel} RISK`}>
+        <ZoneBody className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-phosphor">Wallet Control</h1>
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="font-mono text-[0.7rem] text-dim">{walletAddress}</span>
+              <button
+                type="button"
+                onClick={copyAddress}
+                title="Copy address"
+                className="inline-flex items-center gap-1 border border-frame px-1.5 py-0.5 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-ghost transition-colors hover:border-hazard-hair hover:text-hazard"
+              >
+                {copied ? <Check className="h-3 w-3 text-hazard" /> : <Copy className="h-3 w-3" />}
+                {copied ? "Copied" : "Copy"}
+              </button>
             </div>
           </div>
-        </CardContent>
-      </Card>
-
-      {}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="bg-panel border-hair">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <p className="text-sm text-ghost">Số Dư Hiện Tại</p>
-              <RefreshCw className="h-4 w-4 text-phosphor" />
-            </div>
-            <p className="text-4xl font-bold text-phosphor">
-              {balanceLoading ? (
-                <span className="inline-block w-40 h-10 bg-elev rounded-none animate-pulse" />
-              ) : (
-                `${balance?.balance_eth?.toFixed(4) || "0.0000"}`
-              )}
-            </p>
-            <p className="text-sm text-phosphor mt-1">ETH</p>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-panel border-hair">
-          <CardContent className="p-6">
-            <p className="text-sm text-ghost mb-4">Thống Kê Giao Dịch</p>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-xs text-phosphor">Đã Gửi</p>
-                <p className="text-lg font-bold text-phosphor">
-                  {statsLoading ? (
-                    <span className="inline-block w-12 h-5 bg-elev rounded-none animate-pulse" />
-                  ) : (
-                    `${walletStats?.eth_sent?.toFixed(2) || "0"} ETH`
-                  )}
-                </p>
-                <p className="text-[10px] text-ghost">{walletStats?.sent_count || 0} giao dịch</p>
-              </div>
-              <div>
-                <p className="text-xs text-phosphor">Đã Nhận</p>
-                <p className="text-lg font-bold text-dim">
-                  {statsLoading ? (
-                    <span className="inline-block w-12 h-5 bg-elev rounded-none animate-pulse" />
-                  ) : (
-                    `${walletStats?.eth_received?.toFixed(2) || "0"} ETH`
-                  )}
-                </p>
-                <p className="text-[10px] text-ghost">{walletStats?.received_count || 0} giao dịch</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {}
-      <Card className="bg-panel border-hair">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-4">
-            <div
-              className={`p-3 rounded-none ${
-                (balance?.risk_score || 0) > 50
-                  ? "bg-hazard/10"
-                  : "bg-elev"
-              }`}
-            >
-              {(balance?.risk_score || 0) > 50 ? (
-                <AlertTriangle className="h-6 w-6 text-hazard" />
-              ) : (
-                <Shield className="h-6 w-6 text-dim" />
-              )}
-            </div>
-            <div>
-              <p className="text-sm text-ghost">Đánh Giá Rủi Ro</p>
-              <p className="text-xl font-bold text-phosphor">
-                {balance?.risk_score || 0}%
-                <span
-                  className={`text-sm font-normal ml-2 ${
-                    (balance?.risk_score || 0) > 50
-                      ? "text-hazard"
-                      : "text-dim"
-                  }`}
-                >
-                  {(balance?.risk_score || 0) > 80
-                    ? "CAO"
-                    : (balance?.risk_score || 0) > 50
-                    ? "TRUNG BÌNH"
-                    : "THẤP"}
-                </span>
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {}
-      <Card className="bg-panel border-hair">
-        <CardHeader>
-          <CardTitle className="text-phosphor flex items-center gap-2">
-            <Clock className="h-5 w-5 text-ghost" />
-            Giao Dịch Gần Đây
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {txLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-14 bg-elev rounded-none animate-pulse" />
-              ))}
-            </div>
-          ) : !transactions || transactions.length === 0 ? (
-            <div className="text-center py-8 text-phosphor">
-              <Clock className="h-10 w-10 mx-auto mb-3 opacity-50" />
-              <p>Chưa có giao dịch nào</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {transactions.map((tx) => (
-                <div
-                  key={tx.tx_hash}
-                  className="flex items-center gap-3 p-3 rounded-none hover:bg-elev transition-colors"
-                >
-                  {tx.direction === "sent" ? (
-                    <ArrowUpRight className="h-4 w-4 text-phosphor" />
-                  ) : (
-                    <ArrowDownLeft className="h-4 w-4 text-dim" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-mono text-dim truncate">
-                      {formatAddress(tx.counterparty)}
-                    </p>
-                    <p className="text-[10px] text-ghost">{formatDate(tx.timestamp || new Date().toISOString())}</p>
-                  </div>
-                  <span
-                    className={`text-sm font-bold ${
-                      tx.direction === "sent"
-                        ? "text-dim"
-                        : "text-dim"
-                    }`}
-                  >
-                    {tx.direction === "sent"
-                      ? "-"
-                      : "+"}{formatEthValue(tx.value_eth || 0)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          <Link href="/user/transactions">
-            <Button variant="ghost" className="w-full mt-4 text-ghost hover:text-phosphor">
-              Xem tất cả →
+          <Link href="/user/exchange">
+            <Button size="sm">
+              <Send className="h-3.5 w-3.5" />
+              Send Assets
             </Button>
           </Link>
-        </CardContent>
-      </Card>
+        </ZoneBody>
+      </Zone>
+
+      <ZoneGrid cols={3} className="grid-cols-1 sm:grid-cols-3">
+        <ZoneCell className="p-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+              Balance
+            </span>
+            <RefreshCw className="h-3.5 w-3.5 text-ghost" />
+          </div>
+          {balanceLoading ? (
+            <div className="mt-2 h-7 w-28 animate-pulse bg-elev" />
+          ) : (
+            <Readout
+              value={`${balance?.balance_eth?.toFixed(4) || "0.0000"}`}
+              unit="ETH"
+              className="mt-1.5"
+            />
+          )}
+        </ZoneCell>
+
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+            Sent
+          </span>
+          {statsLoading ? (
+            <div className="mt-2 h-7 w-20 animate-pulse bg-elev" />
+          ) : (
+            <Readout
+              value={`${walletStats?.eth_sent?.toFixed(2) || "0"}`}
+              unit={`ETH / ${walletStats?.sent_count || 0} TX`}
+              tone="hazard"
+              className="mt-1.5"
+            />
+          )}
+        </ZoneCell>
+
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+            Received
+          </span>
+          {statsLoading ? (
+            <div className="mt-2 h-7 w-20 animate-pulse bg-elev" />
+          ) : (
+            <Readout
+              value={`${walletStats?.eth_received?.toFixed(2) || "0"}`}
+              unit={`ETH / ${walletStats?.received_count || 0} TX`}
+              tone="dim"
+              className="mt-1.5"
+            />
+          )}
+        </ZoneCell>
+      </ZoneGrid>
+
+      <div className="grid grid-cols-1 gap-[var(--zone-gap)] lg:grid-cols-3">
+        <Zone label="Risk Assessment" meta={<Badge variant={riskScore > 50 ? "critical" : "safe"}>{riskLabel}</Badge>}>
+          <ZoneBody className="flex flex-col gap-3">
+            <div className="flex items-start gap-3">
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center border ${
+                  riskScore > 50
+                    ? "border-hazard-hair bg-hazard-glass text-hazard"
+                    : "border-frame bg-deck text-dim"
+                }`}
+              >
+                {riskScore > 50 ? (
+                  <AlertTriangle className="h-4 w-4" />
+                ) : (
+                  <Shield className="h-4 w-4" />
+                )}
+              </div>
+              <div>
+                <Readout
+                  value={`${riskScore.toFixed(1)}`}
+                  unit="%"
+                  tone={riskScore > 50 ? "hazard" : "default"}
+                />
+                <p className="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                  Composite wallet risk
+                </p>
+              </div>
+            </div>
+            <Hazbar value={riskScore} label="Hazard level" />
+            <p className="border-t border-hair pt-2 font-mono text-[0.6rem] leading-relaxed text-ghost">
+              Model-derived score. Frozen above 90% or three ignored warnings.
+            </p>
+          </ZoneBody>
+        </Zone>
+
+        <Zone
+          label="Recent Transactions"
+          meta={
+            <Link
+              href="/user/transactions"
+              className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost transition-colors hover:text-hazard"
+            >
+              View all →
+            </Link>
+          }
+          className="lg:col-span-2"
+        >
+          <ZoneBody className="p-0">
+            {txLoading ? (
+              <div className="space-y-2 p-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-9 animate-pulse bg-elev" />
+                ))}
+              </div>
+            ) : !transactions || transactions.length === 0 ? (
+              <Empty message="No transactions recorded" />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Dir</TableHead>
+                    <TableHead>Counterparty</TableHead>
+                    <TableHead className="text-right">Value</TableHead>
+                    <TableHead className="text-right">Time</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {transactions.map((tx) => (
+                    <TableRow key={tx.tx_hash}>
+                      <TableCell>
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[0.6rem] uppercase text-dim">
+                          {tx.direction === "sent" ? (
+                            <ArrowUpRight className="h-3.5 w-3.5 text-hazard" />
+                          ) : (
+                            <ArrowDownLeft className="h-3.5 w-3.5 text-dim" />
+                          )}
+                          {tx.direction === "sent" ? "Send" : "Recv"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="font-mono text-dim">
+                        {formatAddress(tx.counterparty)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold text-phosphor">
+                        {tx.direction === "sent" ? "-" : "+"}
+                        {formatEthValue(tx.value_eth || 0)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-[0.6rem] text-ghost">
+                        {formatDate(tx.timestamp || new Date().toISOString())}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </ZoneBody>
+        </Zone>
+      </div>
     </div>
   );
 }

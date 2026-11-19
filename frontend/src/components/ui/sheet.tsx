@@ -90,16 +90,14 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
 
     return (
       <>
-        {}
         <div
-          className="fixed inset-0 z-50 bg-canvas/80 "
+          className="fixed inset-0 z-50 bg-canvas/80"
           onClick={() => context.onOpenChange(false)}
         />
-        {}
         <div
           ref={ref}
           className={cn(
-            "fixed z-50 gap-4 bg-panel p-6   border-hair",
+            "fixed z-50 gap-3 border-frame bg-panel p-3",
             sideClasses[side],
             className
           )}
@@ -107,7 +105,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
         >
           {children}
           <button
-            className="absolute right-4 top-4 rounded-none opacity-70 ring-offset-background transition-opacity hover:opacity-100 hover:text-phosphor focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            className="absolute right-2.5 top-2.5 inline-flex h-6 w-6 items-center justify-center rounded-none border border-transparent text-ghost transition-colors hover:border-frame hover:text-hazard focus:outline-none"
             onClick={() => context.onOpenChange(false)}
           >
             <X className="h-4 w-4" />

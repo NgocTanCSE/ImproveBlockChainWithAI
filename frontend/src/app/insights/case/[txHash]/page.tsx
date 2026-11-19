@@ -20,8 +20,14 @@ import {
   Layers,
   Ban,
   Clock,
-  Send,
 } from "lucide-react";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Readout } from "@/components/ui/readout";
+import { Hazbar } from "@/components/ui/hazbar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
 
 type CaseTransaction = {
   tx_hash: string;
@@ -67,7 +73,11 @@ async function fetchCaseHistory(txHash: string): Promise<CaseHistoryResponse> {
   return response.json();
 }
 
-async function applyCaseAction(txHash: string, action: "CONFIRM_FRAUD" | "DISMISS" | "ESCALATE", note?: string) {
+async function applyCaseAction(
+  txHash: string,
+  action: "CONFIRM_FRAUD" | "DISMISS" | "ESCALATE",
+  note?: string,
+) {
   const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
   const response = await fetchAPI(`${API_BASE}/cases/${encodeURIComponent(txHash)}/action`, {
     method: "POST",
@@ -86,35 +96,26 @@ function formatDateTime(value: string | null): string {
   return new Date(value).toLocaleString();
 }
 
-function getRiskTierBadge(score: number | null | undefined): string {
-  if (score == null) return "border-hair text-ghost bg-panel";
+function riskTier(score: number | null | undefined): { label: string; tone: "critical" | "high" | "medium" | "low" } {
+  if (score == null) return { label: "UNKNOWN", tone: "low" };
   const pct = score <= 1 ? score * 100 : score;
-  if (pct >= 80) return "border-hazard/50 bg-hazard/15 text-hazard";
-  if (pct >= 50) return "border-hazard/50 bg-hazard/15 text-hazard";
-  if (pct >= 20) return "border-hazard/50 bg-hazard/15 text-hazard";
-  return "border-dim/50 bg-dim/15 text-dim";
+  if (pct >= 80) return { label: "CRITICAL", tone: "critical" };
+  if (pct >= 50) return { label: "HIGH", tone: "high" };
+  if (pct >= 20) return { label: "MEDIUM", tone: "medium" };
+  return { label: "LOW", tone: "low" };
 }
 
-function getRiskTierLabel(score: number | null | undefined): string {
-  if (score == null) return "UNKNOWN";
-  const pct = score <= 1 ? score * 100 : score;
-  if (pct >= 80) return "CRITICAL";
-  if (pct >= 50) return "HIGH";
-  if (pct >= 20) return "MEDIUM";
-  return "LOW";
-}
-
-function getStatusBadge(status: string | null | undefined): string {
+function statusTone(status: string | null | undefined): "critical" | "safe" | "outline" | "high" {
   switch ((status || "").toUpperCase()) {
     case "FRAUD":
-      return "border-hazard/50 bg-hazard/15 text-hazard";
+      return "critical";
     case "VERIFIED":
-      return "border-dim/50 bg-dim/15 text-dim";
+      return "safe";
     case "IGNORED":
-      return "border-hair bg-elev text-ghost";
+      return "outline";
     case "PENDING":
     default:
-      return "border-hazard/50 bg-hazard/15 text-hazard";
+      return "high";
   }
 }
 
@@ -146,7 +147,9 @@ function CaseInsightContent() {
   const searchParams = useSearchParams();
   const feature = searchParams.get("feature");
   const chain = searchParams.get("chain") || "ethereum";
-  const backQuery = feature ? `?${new URLSearchParams({ feature: feature ?? "0", chain }).toString()}` : "";
+  const backQuery = feature
+    ? `?${new URLSearchParams({ feature: feature ?? "0", chain }).toString()}`
+    : "";
   const backHref = `/reporting/dashboard${backQuery}`;
 
   const handleCopy = () => {
@@ -172,286 +175,287 @@ function CaseInsightContent() {
   };
 
   const txData = data?.transaction;
+  const tier = riskTier(txData?.risk_score);
+  const riskPct = txData?.risk_score != null ? (txData.risk_score <= 1 ? txData.risk_score * 100 : txData.risk_score) : 0;
 
   return (
-    <div className="min-h-screen bg-panel p-4 md:p-6">
-      <div className="mx-auto max-w-5xl space-y-5">
-        {}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hair pb-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold text-phosphor">Case Drill-down</h1>
-              {data?.status && (
-                <span className={`px-2 py-0.5 text-xs font-mono font-medium border ${getStatusBadge(data.status)}`}>
-                  {data.status}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <p className="font-mono text-xs text-ghost break-all">{txHash}</p>
+    <div className="flex min-h-[100dvh] flex-col gap-[var(--zone-gap)] bg-canvas p-3 text-phosphor md:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.58rem] uppercase tracking-[0.08em]">
+        <div className="flex items-center gap-1.5 text-ghost">
+          <Link href={backHref} className="text-ghost transition-colors hover:text-hazard">
+            Dashboard
+          </Link>
+          <span>/</span>
+          <span className="text-dim">Case insight</span>
+        </div>
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 border border-frame px-2 py-1 text-ghost transition-colors hover:border-hazard-hair hover:text-hazard"
+        >
+          <ArrowLeft className="h-3 w-3" /> Back to context
+        </Link>
+      </div>
+
+      <Zone label="CASE" meta={data?.status ? <Badge variant={statusTone(data.status)}>{data.status}</Badge> : undefined}>
+        <ZoneBody className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-phosphor">Case Drill-down</h1>
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="truncate font-mono text-[0.62rem] text-ghost">{txHash}</span>
               <button
                 type="button"
                 onClick={handleCopy}
-                title="Sao chép Tx Hash"
-                className="inline-flex items-center justify-center p-1 text-ghost hover:text-phosphor"
+                title="Copy tx hash"
+                className="inline-flex items-center gap-1 border border-frame px-1.5 py-0.5 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-ghost transition-colors hover:border-hazard-hair hover:text-hazard"
               >
-                {copied ? <Check className="h-3.5 w-3.5 text-hazard" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? <Check className="h-3 w-3 text-hazard" /> : <Copy className="h-3 w-3" />}
+                {copied ? "Copied" : "Copy"}
               </button>
             </div>
           </div>
+          {txData?.chain_id && (
+            <Badge variant="outline">{txData.chain_id}</Badge>
+          )}
+        </ZoneBody>
+      </Zone>
 
-          <div className="flex items-center gap-4">
-            <div className="text-xs text-phosphor hidden sm:block">
-              <Link href={backHref} className="hover:text-dim">Dashboard</Link>
-              <span className="mx-2">/</span>
-              <span className="text-dim">Case insight</span>
-            </div>
-            <Link
-              href={backHref}
-              className="inline-flex items-center gap-2 rounded-none border border-hair bg-elev px-3 py-1.5 text-xs text-phosphor transition hover:border-white/20"
+      <ZoneGrid cols={4} className="grid-cols-2 lg:grid-cols-4">
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">Status</span>
+          <div className="mt-2">
+            <Badge variant={statusTone(data?.status)}>{isLoading || !data ? "—" : data.status}</Badge>
+          </div>
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">Assigned to</span>
+          <p className="mt-2 truncate font-mono text-[0.68rem] text-phosphor">
+            {isLoading || !data ? "—" : data.assigned_to || "Unassigned"}
+          </p>
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">Risk score</span>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <Readout value={isLoading || !txData ? "—" : riskPct.toFixed(1)} unit="%" tone={riskPct > 50 ? "hazard" : "default"} />
+            <Badge variant={tier.tone}>{tier.label}</Badge>
+          </div>
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">History items</span>
+          <Readout value={isLoading || !data ? "—" : data.history.length} className="mt-1.5" />
+        </ZoneCell>
+      </ZoneGrid>
+
+      <Zone label="ANALYST ACTIONS" meta={<Badge variant="outline">Queue</Badge>}>
+        <ZoneBody className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={!!actingAction}
+              onClick={() => void handleAction("CONFIRM_FRAUD")}
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to context
-            </Link>
+              {actingAction === "CONFIRM_FRAUD" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Ban className="h-3.5 w-3.5" />
+              )}
+              Confirm Fraud
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!!actingAction}
+              onClick={() => void handleAction("DISMISS")}
+            >
+              {actingAction === "DISMISS" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              Dismiss
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!!actingAction}
+              onClick={() => void handleAction("ESCALATE")}
+            >
+              {actingAction === "ESCALATE" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ShieldAlert className="h-3.5 w-3.5 text-hazard" />
+              )}
+              Escalate
+            </Button>
           </div>
-        </div>
-
-        {}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Metric title="Current status" value={isLoading || !data ? "-" : data.status} badgeClass={getStatusBadge(data?.status)} />
-          <Metric title="Assigned to" value={isLoading || !data ? "-" : data.assigned_to || "Unassigned"} />
-          <Metric
-            title="Risk score"
-            value={
-              isLoading || !txData
-                ? "-"
-                : txData.risk_score != null
-                  ? `${(txData.risk_score * 100).toFixed(1)}%`
-                  : "0.0%"
-            }
-            badgeClass={getRiskTierBadge(txData?.risk_score)}
-            subtitle={txData ? getRiskTierLabel(txData.risk_score) : undefined}
+          <Input
+            value={actionNote}
+            onChange={(e) => setActionNote(e.target.value)}
+            placeholder="Investigation note (optional) — e.g. destination interacts with Tornado Cash..."
           />
-          <Metric title="History items" value={isLoading || !data ? "-" : String(data.history.length)} />
-        </div>
+        </ZoneBody>
+      </Zone>
 
-        {}
-        <section className="rounded-none border border-hair bg-elev/40 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-phosphor">Xử lý điều tra (Analyst Actions)</h2>
-              <p className="text-xs text-ghost">Phân loại hoặc chuyển trạng thái của vụ việc này</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={!!actingAction}
-                onClick={() => void handleAction("CONFIRM_FRAUD")}
-                className="inline-flex items-center gap-1.5 rounded-none border border-hazard/50 bg-hazard/10 px-3 py-1.5 text-xs font-medium text-hazard transition hover:bg-hazard/20 disabled:opacity-50"
-              >
-                {actingAction === "CONFIRM_FRAUD" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5 text-hazard" />}
-                Confirm Fraud
-              </button>
-              <button
-                type="button"
-                disabled={!!actingAction}
-                onClick={() => void handleAction("DISMISS")}
-                className="inline-flex items-center gap-1.5 rounded-none border border-hair bg-elev px-3 py-1.5 text-xs font-medium text-dim transition hover:text-phosphor disabled:opacity-50"
-              >
-                {actingAction === "DISMISS" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                Dismiss
-              </button>
-              <button
-                type="button"
-                disabled={!!actingAction}
-                onClick={() => void handleAction("ESCALATE")}
-                className="inline-flex items-center gap-1.5 rounded-none border border-dim/50 bg-dim/10 px-3 py-1.5 text-xs font-medium text-dim transition hover:bg-dim/20 disabled:opacity-50"
-              >
-                {actingAction === "ESCALATE" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldAlert className="h-3.5 w-3.5 text-hazard" />}
-                Escalate
-              </button>
-            </div>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <input
-              type="text"
-              value={actionNote}
-              onChange={(e) => setActionNote(e.target.value)}
-              placeholder="Ghi chú điều tra (tùy chọn, ví dụ: Ví đích tương tác Tornado Cash)..."
-              className="flex-1 rounded-none border border-hair bg-panel px-3 py-1.5 text-xs text-phosphor placeholder:text-ghost focus:border-white/30 focus:outline-none"
-            />
-          </div>
-        </section>
-
-        {}
-        <section className="rounded-none border border-hair bg-panel p-5">
-          <div className="flex items-center justify-between border-b border-hair pb-3 mb-4">
-            <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-dim" />
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-phosphor">
-                Chi tiết giao dịch (Transaction Overview)
-              </h2>
-            </div>
-            {txData?.chain_id && (
-              <span className="rounded-none border border-hair bg-elev px-2 py-0.5 font-mono text-[11px] uppercase text-dim">
-                {txData.chain_id}
-              </span>
-            )}
-          </div>
-
+      <Zone label="TRANSACTION OVERVIEW">
+        <ZoneBody>
           {isLoading ? (
-            <div className="flex items-center justify-center p-8 text-ghost gap-2 text-xs">
+            <div className="flex items-center justify-center gap-2 py-10 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Đang tải dữ liệu giao dịch...
+              Loading transaction record...
             </div>
           ) : txData ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-ghost">Ví gửi (From Address)</span>
-                <div className="font-mono text-xs text-phosphor break-all bg-elev p-2.5 border border-hair">
+            <div className="grid gap-px bg-frame sm:grid-cols-2">
+              <div className="bg-panel p-2.5">
+                <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                  From address
+                </span>
+                <p className="mt-1 break-all font-mono text-[0.62rem] text-phosphor">
                   {txData.from_address || "-"}
-                </div>
+                </p>
               </div>
-
-              <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-ghost">Ví nhận (To Address)</span>
-                <div className="font-mono text-xs text-phosphor break-all bg-elev p-2.5 border border-hair">
+              <div className="bg-panel p-2.5">
+                <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                  To address
+                </span>
+                <p className="mt-1 break-all font-mono text-[0.62rem] text-phosphor">
                   {txData.to_address || "-"}
-                </div>
+                </p>
               </div>
-
-              <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-ghost">Giá trị giao dịch (Value)</span>
-                <div className="bg-elev p-2.5 border border-hair flex items-baseline justify-between">
-                  <div className="text-sm font-semibold text-phosphor">
+              <div className="bg-panel p-2.5">
+                <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                  Value
+                </span>
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-mono text-[0.72rem] font-bold text-phosphor">
                     {txData.value_eth != null ? `${txData.value_eth.toFixed(4)} ETH` : "-"}
-                  </div>
-                  <div className="font-mono text-[10px] text-ghost truncate ml-2">
-                    {txData.value_wei ? `${txData.value_wei} Wei` : ""}
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-ghost">Khối & Thời gian (Block & Time)</span>
-                <div className="bg-elev p-2.5 border border-hair flex items-baseline justify-between text-xs">
-                  <span className="font-mono text-phosphor">
-                    {txData.block_number != null ? `Block #${txData.block_number}` : "-"}
                   </span>
-                  <span className="text-[11px] text-dim">{formatDateTime(txData.timestamp)}</span>
+                  <span className="truncate font-mono text-[0.55rem] text-ghost">
+                    {txData.value_wei ? `${txData.value_wei} wei` : ""}
+                  </span>
                 </div>
               </div>
-
-              <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-ghost">Trạng thái rủi ro (Risk Status)</span>
-                <div className="bg-elev p-2.5 border border-hair flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+              <div className="bg-panel p-2.5">
+                <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                  Block &amp; time
+                </span>
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-mono text-[0.62rem] text-phosphor">
+                    {txData.block_number != null ? `#${txData.block_number}` : "-"}
+                  </span>
+                  <span className="font-mono text-[0.55rem] text-dim">
+                    {formatDateTime(txData.timestamp)}
+                  </span>
+                </div>
+              </div>
+              <div className="bg-panel p-2.5">
+                <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                  Risk status
+                </span>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 font-mono text-[0.62rem] ${
+                      txData.is_flagged ? "text-hazard" : "text-dim"
+                    }`}
+                  >
                     {txData.is_flagged ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-hazard font-medium">
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        Gắn cờ nghi ngờ
-                      </span>
+                      <AlertTriangle className="h-3.5 w-3.5" />
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-hazard font-medium">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Chưa phát hiện bất thường
-                      </span>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
                     )}
-                  </div>
+                    {txData.is_flagged ? "Flagged" : "No anomaly detected"}
+                  </span>
                   {txData.flag_reason && (
-                    <span className="text-[11px] text-ghost italic">({txData.flag_reason})</span>
+                    <span className="font-mono text-[0.55rem] text-ghost">({txData.flag_reason})</span>
                   )}
                 </div>
               </div>
-
-              <div className="space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-ghost">Thực thi On-chain (Status)</span>
-                <div className="bg-elev p-2.5 border border-hair flex items-center justify-between text-xs">
-                  <span className="text-phosphor">
-                    {txData.status === 1 ? (
-                      <span className="text-hazard">Thành công (Success)</span>
-                    ) : txData.status === 0 ? (
-                      <span className="text-hazard">Thất bại (Failed)</span>
-                    ) : (
-                      <span className="text-ghost">Đã xác nhận</span>
-                    )}
+              <div className="bg-panel p-2.5">
+                <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                  On-chain status
+                </span>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.62rem]">
+                  <span className={txData.status === 0 ? "text-hazard" : "text-phosphor"}>
+                    {txData.status === 1
+                      ? "Success"
+                      : txData.status === 0
+                        ? "Failed"
+                        : "Confirmed"}
                   </span>
                   {txData.gas_used != null && (
-                    <span className="text-[10px] font-mono text-ghost">Gas used: {txData.gas_used}</span>
+                    <span className="text-[0.55rem] text-ghost">Gas used: {txData.gas_used}</span>
                   )}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="rounded-none border border-dashed border-hair bg-elev/20 p-6 text-center text-xs text-ghost">
-              Không tìm thấy bản ghi giao dịch chi tiết cho mã hash này.
+            <Empty message="No transaction record found for this hash" />
+          )}
+          {txData && (
+            <div className="mt-3 max-w-sm">
+              <Hazbar value={riskPct} label="Case hazard" />
             </div>
           )}
-        </section>
+        </ZoneBody>
+      </Zone>
 
-        {}
-        <section className="rounded-none border border-hair bg-panel p-5">
-          <div className="flex items-center gap-2 border-b border-hair pb-3 mb-4">
-            <History className="h-4 w-4 text-dim" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-phosphor">
-              Lịch sử xử lý vụ việc (Case Action Timeline)
-            </h2>
-          </div>
-
+      <Zone label="CASE TIMELINE" meta={<Badge variant="outline">{data?.history.length ?? 0} EVENTS</Badge>}>
+        <ZoneBody className="p-0">
           {isLoading ? (
-            <div className="flex items-center justify-center p-6 text-ghost gap-2 text-xs">
+            <div className="flex items-center justify-center gap-2 py-10 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Đang tải lịch sử vụ việc...
+              Loading case history...
             </div>
-          ) : null}
-
-          {error ? (
-            <div className="p-4 text-xs text-hazard bg-hazard/10 border border-hazard/30">
-              Không thể tải lịch sử vụ việc. Vui lòng thử lại sau.
+          ) : error ? (
+            <div className="m-3 border border-hazard-hair bg-hazard-glass p-3 font-mono text-[0.62rem] text-hazard">
+              Could not load case history. Please retry.
             </div>
-          ) : null}
-
-          {!isLoading && !error && (data?.history || []).length === 0 ? (
-            <div className="rounded-none border border-dashed border-hair bg-panel/50 p-8 text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-none bg-elev text-ghost border border-hair">
-                <Clock className="h-5 w-5" />
+          ) : (data?.history || []).length === 0 ? (
+            <div className="px-4 py-8 text-center">
+              <div className="mx-auto flex h-9 w-9 items-center justify-center border border-frame bg-deck text-ghost">
+                <Clock className="h-4 w-4" />
               </div>
-              <h3 className="mt-3 text-sm font-medium text-phosphor">
-                Chưa có lịch sử xử lý (No Action History)
-              </h3>
-              <p className="mt-1 text-xs text-ghost max-w-md mx-auto leading-relaxed">
-                Vụ việc này đang ở trạng thái <strong className="text-phosphor">{data?.status || "PENDING"}</strong>. Chưa có điều tra viên nào thực hiện phân loại. Bạn có thể sử dụng các nút thao tác phía trên (<strong>Confirm Fraud</strong>, <strong>Dismiss</strong>, <strong>Escalate</strong>) để ghi nhận hành động xử lý.
+              <p className="mt-2 font-mono text-[0.65rem] uppercase tracking-[0.06em] text-phosphor">
+                No action history
+              </p>
+              <p className="mx-auto mt-1 max-w-md font-mono text-[0.6rem] leading-relaxed text-ghost">
+                Case is <span className="text-phosphor">{data?.status || "PENDING"}</span>. No analyst
+                has classified it yet. Use the actions above to record a decision.
               </p>
             </div>
-          ) : null}
-
-          {!isLoading && !error && (data?.history || []).length > 0 ? (
-            <div className="space-y-2.5">
+          ) : (
+            <div>
               {(data?.history || []).map((entry) => (
-                <div key={entry.id} className="rounded-none border border-hair bg-elev/60 p-3.5 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 font-medium text-phosphor">
-                      <History className="h-4 w-4 text-ghost" />
+                <div key={entry.id} className="border-b border-hair px-3 py-2.5 last:border-b-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[0.62rem] uppercase tracking-[0.05em] text-phosphor">
+                      <History className="h-3.5 w-3.5 text-ghost" />
                       {entry.action}
                     </span>
-                    <span className={`px-2 py-0.5 text-xs font-mono font-medium border ${getStatusBadge(entry.state)}`}>
-                      {entry.state}
-                    </span>
+                    <Badge variant={statusTone(entry.state)}>{entry.state}</Badge>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-dim">
-                    <span>Điều tra viên: <strong className="font-mono text-phosphor">{entry.analyst_id || "System"}</strong></span>
-                    <span>Thời gian: {formatDateTime(entry.created_at)}</span>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-4 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-ghost">
+                    <span>
+                      Analyst: <span className="text-dim">{entry.analyst_id || "System"}</span>
+                    </span>
+                    <span>{formatDateTime(entry.created_at)}</span>
                   </div>
                   {entry.note && (
-                    <div className="mt-2 text-xs bg-panel p-2 border border-hair/50 text-phosphor">
+                    <div className="mt-1.5 border-l-2 border-frame bg-deck px-2 py-1.5 font-mono text-[0.6rem] text-dim">
                       {entry.note}
                     </div>
                   )}
                 </div>
               ))}
             </div>
-          ) : null}
-        </section>
+          )}
+        </ZoneBody>
+      </Zone>
+
+      <div className="flex items-center gap-1.5 px-1 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+        <Layers className="h-3 w-3" />
+        {"Evidence chain // "}
+        {chain.toUpperCase()}
+        {" // append-only"}
       </div>
     </div>
   );
@@ -459,35 +463,9 @@ function CaseInsightContent() {
 
 function InsightFallback({ title }: { title: string }) {
   return (
-    <div className="min-h-screen bg-panel p-4 md:p-6 text-ghost flex items-center justify-center gap-2">
+    <div className="flex min-h-[100dvh] items-center justify-center gap-2 bg-canvas font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost">
       <Loader2 className="h-4 w-4 animate-spin" />
-      <span>{title} đang tải...</span>
-    </div>
-  );
-}
-
-function Metric({
-  title,
-  value,
-  badgeClass,
-  subtitle,
-}: {
-  title: string;
-  value: string;
-  badgeClass?: string;
-  subtitle?: string;
-}) {
-  return (
-    <div className="rounded-none border border-hair bg-panel p-4">
-      <p className="text-xs uppercase tracking-[0.15em] text-ghost">{title}</p>
-      <div className="mt-2 flex items-baseline justify-between gap-2">
-        <p className="text-lg font-semibold text-phosphor break-all">{value}</p>
-        {subtitle && (
-          <span className={`px-1.5 py-0.5 text-[10px] font-mono uppercase border ${badgeClass || "border-hair text-ghost"}`}>
-            {subtitle}
-          </span>
-        )}
-      </div>
+      <span>{title} loading...</span>
     </div>
   );
 }

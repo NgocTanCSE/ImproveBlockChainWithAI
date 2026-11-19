@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Key, Copy, RefreshCw, Check, Zap, Shield, Globe } from "lucide-react";
+import { Key, Copy, Check, Zap, Shield, Globe } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { fetchAPI } from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Readout } from "@/components/ui/readout";
 
 interface OrgData {
   id: string;
@@ -43,7 +44,10 @@ export default function ApiKeyPage() {
         if (usageRes.ok) {
           const usageData = await usageRes.json();
           const endpoints = usageData.endpoints || usageData.data?.endpoints || {};
-          const totalCalls = Object.values(endpoints).reduce((sum: number, ep: any) => sum + (ep.total_calls || ep.count || 0), 0);
+          const totalCalls = Object.values(endpoints).reduce(
+            (sum: number, ep: any) => sum + (ep.total_calls || ep.count || 0),
+            0,
+          );
           setUsageStats({ total_calls: totalCalls, avg_response_ms: 0 });
         }
       } catch (err) {
@@ -67,82 +71,98 @@ export default function ApiKeyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas pt-24 pb-12">
-      <div className="max-w-4xl mx-auto px-4 space-y-8    duration-700">
-        <div>
-          <h1 className="text-3xl font-bold text-phosphor">API & Webhooks</h1>
-          <p className="text-ghost mt-2">Integrate Blockchain AI Risk assessment directly into your internal systems.</p>
-        </div>
+    <div className="flex flex-col gap-[var(--zone-gap)]">
+      <Zone label="API ACCESS" meta={<Badge variant="live">Production</Badge>}>
+        <ZoneBody className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-phosphor">API &amp; Webhooks</h1>
+            <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
+              Server-to-server risk assessment // machine integration
+            </p>
+          </div>
+          <Badge variant="outline">
+            <Zap className="h-3 w-3" />
+            Live key
+          </Badge>
+        </ZoneBody>
+      </Zone>
 
-        <Card className="bg-elev border-hair  overflow-hidden">
-          <div className="h-1 bg-hazard" />
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-xl text-phosphor">Production API Key</CardTitle>
-                <CardDescription>Use this key to authenticate your server-to-server requests.</CardDescription>
-              </div>
-              <Badge className="bg-hazard-glass/15 text-dim border-hair">Live</Badge>
+      <Zone label="Production Key">
+        <ZoneBody className="flex flex-col gap-3">
+          <p className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+            Use this key to authenticate server-to-server requests.
+          </p>
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1 truncate border border-frame bg-deck px-2.5 py-2 font-mono text-[0.68rem] text-dim">
+              {loading ? "Loading..." : apiKey}
             </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="relative group">
-              <div className="absolute inset-0 bg-elev rounded-none opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative flex gap-2">
-                <div className="flex-1 bg-canvas/80 border border-hair rounded-none p-3 font-mono text-dim text-sm overflow-hidden truncate">
-                  {loading ? "Loading..." : apiKey}
-                </div>
-                <Button onClick={handleCopy} className="bg-elev hover:bg-elev text-phosphor border-hair">
-                  {copied ? <Check className="h-4 w-4 text-dim" /> : <Copy className="h-4 w-4" />}
-                </Button>
-              </div>
-            </div>
+            <Button variant="ghost" onClick={handleCopy} disabled={loading || apiKey === "No API key configured"}>
+              {copied ? <Check className="h-3.5 w-3.5 text-hazard" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Copied" : "Copy"}
+            </Button>
+          </div>
+        </ZoneBody>
+      </Zone>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-hair">
-              <div className="p-4 rounded-none bg-elev border border-hair">
-                <div className="flex items-center gap-2 mb-2">
-                  <Zap className="h-4 w-4 text-dim" />
-                  <span className="text-xs font-medium text-ghost uppercase tracking-wider">Total API Calls</span>
-                </div>
-                <p className="text-xl font-bold text-phosphor">{usageStats?.total_calls?.toLocaleString() || "0"}</p>
-              </div>
-              <div className="p-4 rounded-none bg-elev border border-hair">
-                <div className="flex items-center gap-2 mb-2">
-                  <Shield className="h-4 w-4 text-dim" />
-                  <span className="text-xs font-medium text-ghost uppercase tracking-wider">Organization</span>
-                </div>
-                <p className="text-xl font-bold text-phosphor">{org?.name || "N/A"}</p>
-              </div>
-              <div className="p-4 rounded-none bg-elev border border-hair">
-                <div className="flex items-center gap-2 mb-2">
-                  <Globe className="h-4 w-4 text-dim" />
-                  <span className="text-xs font-medium text-ghost uppercase tracking-wider">Avg Response</span>
-                </div>
-                <p className="text-xl font-bold text-phosphor">{usageStats?.avg_response_ms ? `${usageStats.avg_response_ms}ms` : "N/A"}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      <ZoneGrid cols={3} className="grid-cols-1 sm:grid-cols-3">
+        <ZoneCell className="p-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+              Total API calls
+            </span>
+            <Zap className="h-3.5 w-3.5 text-ghost" />
+          </div>
+          <Readout
+            value={usageStats?.total_calls?.toLocaleString() || "0"}
+            className="mt-1.5"
+          />
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+              Organization
+            </span>
+            <Shield className="h-3.5 w-3.5 text-ghost" />
+          </div>
+          <p className="mt-2 truncate font-mono text-[0.85rem] font-bold text-phosphor">
+            {org?.name || "N/A"}
+          </p>
+        </ZoneCell>
+        <ZoneCell className="p-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+              Avg response
+            </span>
+            <Globe className="h-3.5 w-3.5 text-ghost" />
+          </div>
+          <Readout
+            value={usageStats?.avg_response_ms ? usageStats.avg_response_ms : "—"}
+            unit={usageStats?.avg_response_ms ? "MS" : undefined}
+            tone="dim"
+            className="mt-1.5"
+          />
+        </ZoneCell>
+      </ZoneGrid>
 
-        <Card className="bg-elev border-hair">
-          <CardHeader>
-            <CardTitle className="text-phosphor">Webhook Configuration</CardTitle>
-            <CardDescription>Receive real-time notifications for high-risk alerts.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium text-ghost">Target URL</label>
-              <div className="flex gap-2">
-                <Input placeholder="https://your-api.com/webhooks/risk" className="bg-canvas/15 border-hair text-phosphor" />
-                <Button className="bg-hazard-glass hover:bg-elev">Save</Button>
-              </div>
+      <Zone label="Webhook Configuration">
+        <ZoneBody className="flex flex-col gap-3">
+          <p className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+            Receive real-time notifications for high-risk alerts.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="min-w-0 flex-1">
+              <Input placeholder="https://your-api.com/webhooks/risk" />
             </div>
-            <div className="pt-2">
-              <p className="text-xs text-phosphor italic">Webhooks will be signed using your API Key for security validation.</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            <Button onClick={() => notify("Demo build — webhooks are not persisted", "info")}>
+              Save Endpoint
+            </Button>
+          </div>
+          <div className="flex items-start gap-2 border-t border-hair pt-2 font-mono text-[0.55rem] uppercase leading-relaxed tracking-[0.08em] text-ghost">
+            <Key className="mt-0.5 h-3 w-3 shrink-0" />
+            Webhook payloads are signed with your API key for security validation.
+          </div>
+        </ZoneBody>
+      </Zone>
     </div>
   );
 }

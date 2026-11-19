@@ -5,11 +5,23 @@ import type { FormEvent, ChangeEvent } from "react";
 import { fetchJson } from "@/components/dashboard-utils";
 import { fetchAPI, formatEth } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Zone, ZoneBody } from "@/components/ui/zone";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Readout } from "@/components/ui/readout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import GlobalAssistantWidget from "@/components/global-assistant-widget";
+import {
+  Activity,
+  Ban,
+  Gauge,
+  Loader2,
+  Play,
+  Radio,
+  Square,
+  Target,
+  Wallet,
+} from "lucide-react";
 
 interface StressStatus {
   running: boolean;
@@ -84,9 +96,6 @@ const DEFAULT_STATUS: StressStatus = {
 const DEFAULT_ACCOUNTS: AccountOut[] = [];
 const DEFAULT_EVENTS: StressEvent[] = [];
 
-const BUTTON_BASE =
-  "inline-flex items-center justify-center rounded-none border border-hair bg-deck text-phosphor text-xs font-bold px-3 py-1.5 disabled:opacity-50 hover:text-dim transition-colors";
-
 async function postJson<T>(url: string, body: unknown): Promise<T> {
   const res = await fetchAPI(url, {
     method: "POST",
@@ -105,7 +114,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
 
 function shortAddr(addr: string): string {
   return addr && addr.length >= 10
-    ? `${addr.slice(0, 6)}…${addr.slice(-4)}`
+    ? `${addr.slice(0, 6)}...${addr.slice(-4)}`
     : addr || "--";
 }
 
@@ -120,19 +129,10 @@ function riskBadgeVariant(level: string): "critical" | "high" | "medium" | "low"
   return map[lv] || "outline";
 }
 
-function Stat({ value, label, hazard = false }: { value: React.ReactNode; label: string; hazard?: boolean }) {
-  return (
-    <div className="rounded-none bg-elev border border-hair px-2 py-2 flex flex-col items-center gap-1">
-      <span className={cn("text-lg font-bold", hazard ? "text-hazard" : "text-phosphor")}>{value}</span>
-      <span className="text-[10px] uppercase tracking-wider text-ghost">{label}</span>
-    </div>
-  );
-}
-
-function Uptime({ seconds }: { seconds: number }) {
+function uptime(seconds: number): string {
   const m = String(Math.floor(seconds / 60)).padStart(2, "0");
   const s = String(Math.floor(seconds % 60)).padStart(2, "0");
-  return <>{m}:{s}</>;
+  return `${m}:${s}`;
 }
 
 export default function StressPage() {
@@ -155,7 +155,7 @@ export default function StressPage() {
 
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const loadStress = async () => {
+  const loadStress = useCallback(async () => {
     const [s, acc, ev] = await Promise.allSettled([
       fetchJson<StressStatus>("/api/admin/stress/status", DEFAULT_STATUS),
       fetchJson<AccountOut[]>("/api/accounts?limit=20", DEFAULT_ACCOUNTS),
@@ -164,13 +164,27 @@ export default function StressPage() {
     if (s.status === "fulfilled") setStatus(s.value);
     if (acc.status === "fulfilled") setAccounts(acc.value);
     if (ev.status === "fulfilled") setEvents(ev.value.events);
-  };
+  }, []);
 
   useEffect(() => {
-    loadStress();
+    void loadStress();
     pollRef.current = setInterval(loadStress, 5000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [loadStress]);
+
+  const loadTraceAccounts = useCallback(async () => {
+    const accs = await fetchJson<TraceAccount[]>("/api/trace/accounts", []);
+    setTraceAccounts(accs);
+    setSendForm((prev) =>
+      accs.length >= 2 && !prev.sender && !prev.receiver
+        ? { sender: accs[0].address, receiver: accs[1].address, amount: 0.01 }
+        : prev,
+    );
   }, []);
+
+  useEffect(() => {
+    void loadTraceAccounts();
+  }, [loadTraceAccounts]);
 
   const runStress = async (action: "start" | "stop") => {
     setIsSaving(true); setStressError(null);
@@ -205,22 +219,6 @@ export default function StressPage() {
     }
   };
 
-  const loadTraceAccounts = useCallback(async () => {
-    const accs = await fetchJson<TraceAccount[]>("/api/trace/accounts", []);
-    setTraceAccounts(accs);
-    if (accs.length >= 2) {
-      setSendForm((prev) =>
-        prev.sender || prev.receiver
-          ? prev
-          : { sender: accs[0].address, receiver: accs[1].address, amount: 0.01 }
-      );
-    }
-  }, []);
-
-  useEffect(() => {
-    loadTraceAccounts();
-  }, [loadTraceAccounts]);
-
   const doScan = async (e: FormEvent) => {
     e.preventDefault(); setScanning(true); setScanError(null); setScanResult(null);
     try {
@@ -241,186 +239,299 @@ export default function StressPage() {
 
   return (
     <>
-      <main className="min-h-screen bg-canvas text-phosphor p-6 max-w-6xl mx-auto space-y-6">
-        <h1 className="text-2xl font-bold text-phosphor tracking-tight">STRESS — Traffic / Stress Test Control</h1>
-
-        <Zone framed label="A. STRESS CONTROL">
-          <ZoneBody className="flex flex-col gap-4">
-            <div className="flex gap-2 mb-3">
-              <Button type="button" variant="outline" className={BUTTON_BASE} disabled={isSaving || status.running} onClick={() => void runStress("start")}>
-                {isSaving ? "Starting…" : "Start stress"}
+      <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-[var(--zone-gap)] bg-canvas p-3 text-phosphor md:p-4">
+        <Zone label="STRESS CONSOLE" meta={<Badge variant={status.running ? "live" : "outline"}>{status.running ? "Running" : "Idle"}</Badge>}>
+          <ZoneBody className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="text-phosphor">Traffic Injection Control</h1>
+              <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
+                Synthetic adversarial load // detector accuracy telemetry
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                disabled={isSaving || status.running}
+                onClick={() => void runStress("start")}
+              >
+                {isSaving && !status.running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                Start
               </Button>
-              <Button type="button" variant="outline" className={BUTTON_BASE} disabled={!status.running} onClick={() => void runStress("stop")}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!status.running}
+                onClick={() => void runStress("stop")}
+              >
+                <Square className="h-3.5 w-3.5" />
                 Stop
               </Button>
             </div>
-            {stressError && <p className="text-hazard text-xs">{stressError}</p>}
-
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 text-center">
-              <Stat value={status.injected} label="injected" />
-              <Stat value={status.detected} label="detected" />
-              <Stat value={status.blocked} label="blocked" />
-              <Stat value={status.tp ?? 0} label="true+" />
-              <Stat value={`${(status.accuracy ?? 0).toFixed(1)}%`} label="accuracy" />
-              <Stat value={status.running ? "ON" : "OFF"} label="running" hazard={status.running} />
-            </div>
-
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-center">
-              <div>
-                <div className="font-medium">{accounts.length}</div>
-                <div className="text-[10px] uppercase tracking-wider text-ghost">Tracked wallets</div>
-              </div>
-              <div>
-                <div className="font-medium">{status.running ? <Uptime seconds={status.uptime_s} /> : "--"}</div>
-                <div className="text-[10px] uppercase tracking-wider text-ghost">Uptime</div>
-              </div>
-              <div>
-                <div className="font-medium">{status.running ? `${status.rate} TPS` : "--"}</div>
-                <div className="text-[10px] uppercase tracking-wider text-ghost">Injection frequency</div>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <p className="font-medium text-phosphor mt-3 text-sm">Seed accounts ({accounts.length})</p>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs data-table">
-                  <thead>
-                    <tr>
-                      <th className="text-left">ADDRESS</th>
-                      <th className="text-left">TYPE</th>
-                      <th className="text-right">RISK</th>
-                      <th className="text-right">BALANCE</th>
-                      <th className="text-right">TXS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {accounts.map((a) => (
-                      <tr key={a.address}>
-                        <td>{shortAddr(a.address)}</td>
-                        <td>{a.entity_type}</td>
-                        <td className="text-right">{a.risk_score.toFixed(1)}</td>
-                        <td className="text-right">{formatEth(a.balance_eth)}</td>
-                        <td className="text-right">{a.total_transactions}</td>
-                      </tr>
-                    ))}
-                    {accounts.length === 0 && (
-                      <tr><td colSpan={5} className="text-center py-8 text-ghost text-xs">No seed accounts loaded</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <p className="font-medium text-phosphor text-sm">Recent injected events ({events.length})</p>
-              <div className="overflow-x-auto max-h-56 overflow-y-auto">
-                <table className="w-full text-xs data-table">
-                  <thead>
-                    <tr>
-                      <th className="text-left">TX</th>
-                      <th className="text-left">CASE</th>
-                      <th className="text-right">RISK</th>
-                      <th className="text-left">HIT</th>
-                      <th className="text-left">BLOCKED</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {events.map((e) => (
-                      <tr key={e.tx_hash}>
-                        <td>{shortAddr(e.tx_hash)}</td>
-                        <td>{e.case_label}</td>
-                        <td className="text-right">{e.risk_score.toFixed(1)}</td>
-                        <td>{e.detected ? "yes" : "no"}</td>
-                        <td>{e.blocked ? "yes" : "--"}</td>
-                      </tr>
-                    ))}
-                    {events.length === 0 && (
-                      <tr><td colSpan={5} className="text-center py-8 text-ghost text-xs">No injected events</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
           </ZoneBody>
         </Zone>
 
-        <Zone framed label="B. INJECT TX ON-CHAIN">
-          <ZoneBody className="flex flex-col gap-4">
-            <Button type="button" className={cn(BUTTON_BASE, "text-[10px] px-2")} onClick={() => void loadTraceAccounts()}>
-              Load Anvil accounts ({traceAccounts.length})
-            </Button>
-            <form onSubmit={doInject} className="grid grid-cols-3 gap-2 items-end">
-              <div>
-                <label className="block text-[10px] uppercase tracking-wider text-ghost mb-1">From</label>
-                <Input
-                  value={sendForm.sender}
-                  onChange={onSendChange("sender")}
-                  placeholder="auto = 1st funded"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] uppercase tracking-wider text-ghost mb-1">To</label>
-                <Input
-                  value={sendForm.receiver}
-                  onChange={onSendChange("receiver")}
-                  placeholder="auto = 2nd funded"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] uppercase tracking-wider text-ghost mb-1">Amount (ETH)</label>
-                <Input
-                  type="number"
-                  step="0.0001"
-                  min={0.0001}
-                  value={sendForm.amount}
-                  onChange={onSendChange("amount")}
-                />
-              </div>
-            </form>
-            <Button type="submit" variant="outline" className={BUTTON_BASE} disabled={sending} onClick={doInject}>
-              {sending ? "Injecting…" : "Inject on-chain TX"}
-            </Button>
-            {sendError && <p className="text-hazard text-xs">{sendError}</p>}
-            {sendResult && (
-              <div className="mt-2 space-y-2">
-                <p><b className="text-phosphor">tx_hash:</b> {shortAddr(sendResult.tx_hash)}</p>
-                <p><b className="text-phosphor">block:</b> #{sendResult.block_number} · <b className="text-phosphor">gas:</b> {sendResult.gas_used} · <b className="text-phosphor">chain:</b> {sendResult.chain}</p>
-                <p><b className="text-phosphor">from:</b> {shortAddr(sendResult.sender)} <b className="text-phosphor">to:</b> {shortAddr(sendResult.receiver)} <b className="text-phosphor">{formatEth(sendResult.amount_eth)}</b></p>
-                <pre className="bg-deck border border-frame p-2 text-xs overflow-x-auto text-phosphor">{JSON.stringify(sendResult, null, 2)}</pre>
-              </div>
-            )}
-          </ZoneBody>
-        </Zone>
+        {stressError && (
+          <div className="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.06em] text-hazard">
+            {stressError}
+          </div>
+        )}
 
-        <Zone framed label="C. WALLET RISK SCAN">
-          <ZoneBody className="flex flex-col gap-4">
-            <form onSubmit={doScan} className="flex gap-2 items-end">
-              <div className="flex-1">
-                <label className="block text-[10px] uppercase tracking-wider text-ghost mb-1">Address</label>
-                <Input
-                  value={scanAddr}
-                  onChange={(e) => setScanAddr(e.target.value)}
-                  placeholder="0x ... 42 chars"
-                  required
-                />
-              </div>
-              <Button type="submit" variant="outline" className={BUTTON_BASE} disabled={scanning}>
-                {scanning ? "Scanning…" : "Scan"}
-              </Button>
-            </form>
-            {scanError && <p className="text-hazard text-xs">{scanError}</p>}
-            {scanResult && (
-              <div className="mt-2 space-y-2">
-                <p><b className="text-phosphor">Address:</b> {scanResult.address}</p>
-                <p><b className="text-phosphor">Risk level:</b> <Badge variant={riskBadgeVariant(scanResult.risk_level)} className="px-2 py-0.5">{scanResult.risk_level}</Badge></p>
-                <p><b className="text-phosphor">Risk score:</b> {scanResult.risk_score?.toFixed(1)}</p>
-                <p><b className="text-phosphor">Model:</b> {scanResult.model} {scanResult.cached ? "(cached)" : ""} {scanResult.blacklisted ? "BLACKLISTED" : ""}</p>
-                <p><b className="text-phosphor">Tx count:</b> {scanResult.transaction_count}</p>
-                {scanResult.details && (
-                  <pre className="bg-deck border border-frame p-2 text-xs overflow-x-auto text-phosphor">{JSON.stringify(scanResult.details, null, 2).slice(0, 800)}</pre>
+        <ZoneGrid cols={6} className="grid-cols-3 lg:grid-cols-6">
+          <ZoneCell className="p-2.5">
+            <span className="flex items-center gap-1.5 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+              <Radio className="h-3 w-3" /> Injected
+            </span>
+            <Readout value={status.injected} className="mt-1.5" />
+          </ZoneCell>
+          <ZoneCell className="p-2.5">
+            <span className="flex items-center gap-1.5 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+              <Target className="h-3 w-3" /> Detected
+            </span>
+            <Readout value={status.detected} className="mt-1.5" />
+          </ZoneCell>
+          <ZoneCell className="p-2.5">
+            <span className="flex items-center gap-1.5 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+              <Ban className="h-3 w-3" /> Blocked
+            </span>
+            <Readout value={status.blocked} tone="hazard" className="mt-1.5" />
+          </ZoneCell>
+          <ZoneCell className="p-2.5">
+            <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+              True +
+            </span>
+            <Readout value={status.tp ?? 0} tone="dim" className="mt-1.5" />
+          </ZoneCell>
+          <ZoneCell className="p-2.5">
+            <span className="flex items-center gap-1.5 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+              <Gauge className="h-3 w-3" /> Accuracy
+            </span>
+            <Readout value={(status.accuracy ?? 0).toFixed(1)} unit="%" className="mt-1.5" />
+          </ZoneCell>
+          <ZoneCell className="p-2.5">
+            <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+              Uptime
+            </span>
+            <Readout
+              value={status.running ? uptime(status.uptime_s) : "--"}
+              tone="dim"
+              className="mt-1.5"
+            />
+          </ZoneCell>
+        </ZoneGrid>
+
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 border border-frame bg-panel px-3 py-2 font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">
+          <span>
+            <Wallet className="mr-1 inline h-3 w-3" />
+            {accounts.length} tracked wallets
+          </span>
+          <span>
+            <Activity className="mr-1 inline h-3 w-3" />
+            {status.running ? `${status.rate} TPS` : "0 TPS"}
+          </span>
+          <span>Mix: {status.case_mix || "mixed"}</span>
+          <span>Poll: 5s</span>
+        </div>
+
+        <Zone label="SEED ACCOUNTS" meta={<Badge variant="outline">{accounts.length}</Badge>}>
+          <ZoneBody className="max-h-64 overflow-auto p-0">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Address</th>
+                  <th>Type</th>
+                  <th className="txt-right">Risk</th>
+                  <th className="txt-right">Balance</th>
+                  <th className="txt-right">Txs</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((a) => (
+                  <tr key={a.address}>
+                    <td>{shortAddr(a.address)}</td>
+                    <td>{a.entity_type}</td>
+                    <td
+                      className={cn(
+                        "txt-right",
+                        a.risk_score > 50 ? "text-hazard" : "text-dim",
+                      )}
+                    >
+                      {a.risk_score.toFixed(1)}
+                    </td>
+                    <td className="txt-right">{formatEth(a.balance_eth)}</td>
+                    <td className="txt-right">{a.total_transactions}</td>
+                  </tr>
+                ))}
+                {accounts.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="empty">No seed accounts loaded</td>
+                  </tr>
                 )}
-              </div>
-            )}
+              </tbody>
+            </table>
           </ZoneBody>
         </Zone>
+
+        <Zone label="INJECTED EVENTS" meta={<Badge variant="outline">{events.length}</Badge>}>
+          <ZoneBody className="max-h-64 overflow-auto p-0">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Tx</th>
+                  <th>Case</th>
+                  <th className="txt-right">Risk</th>
+                  <th>Hit</th>
+                  <th>Blocked</th>
+                </tr>
+              </thead>
+              <tbody>
+                {events.map((e) => (
+                  <tr key={e.tx_hash}>
+                    <td>{shortAddr(e.tx_hash)}</td>
+                    <td>{e.case_label}</td>
+                    <td className={cn("txt-right", e.risk_score > 50 ? "text-hazard" : "text-dim")}>
+                      {e.risk_score.toFixed(1)}
+                    </td>
+                    <td className={e.detected ? "text-phosphor" : "text-ghost"}>
+                      {e.detected ? "yes" : "no"}
+                    </td>
+                    <td className={e.blocked ? "text-hazard" : "text-ghost"}>
+                      {e.blocked ? "yes" : "--"}
+                    </td>
+                  </tr>
+                ))}
+                {events.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="empty">No injected events</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </ZoneBody>
+        </Zone>
+
+        <div className="grid grid-cols-1 gap-[var(--zone-gap)] lg:grid-cols-2">
+          <Zone label="INJECT ON-CHAIN TX">
+            <ZoneBody className="flex flex-col gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void loadTraceAccounts()}
+                className="self-start"
+              >
+                Load Anvil accounts ({traceAccounts.length})
+              </Button>
+              <form onSubmit={doInject} className="flex flex-col gap-2">
+                <div>
+                  <label className="mb-1 block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                    From
+                  </label>
+                  <Input
+                    value={sendForm.sender}
+                    onChange={onSendChange("sender")}
+                    placeholder="auto = 1st funded"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                    To
+                  </label>
+                  <Input
+                    value={sendForm.receiver}
+                    onChange={onSendChange("receiver")}
+                    placeholder="auto = 2nd funded"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                    Amount (ETH)
+                  </label>
+                  <Input
+                    type="number"
+                    step="0.0001"
+                    min={0.0001}
+                    value={sendForm.amount}
+                    onChange={onSendChange("amount")}
+                  />
+                </div>
+                <Button type="submit" size="sm" disabled={sending} className="self-start">
+                  {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  {sending ? "Injecting..." : "Inject on-chain TX"}
+                </Button>
+              </form>
+              {sendError && <p className="font-mono text-[0.62rem] text-hazard">{sendError}</p>}
+              {sendResult && (
+                <div className="space-y-1.5 border-t border-hair pt-2 font-mono text-[0.6rem] text-dim">
+                  <p>
+                    <span className="text-ghost">tx_hash:</span> {shortAddr(sendResult.tx_hash)}
+                  </p>
+                  <p>
+                    <span className="text-ghost">block:</span> #{sendResult.block_number}
+                    <span className="text-ghost"> · gas:</span> {sendResult.gas_used}
+                    <span className="text-ghost"> · chain:</span> {sendResult.chain}
+                  </p>
+                  <p>
+                    <span className="text-ghost">from:</span> {shortAddr(sendResult.sender)}
+                    <span className="text-ghost"> → to:</span> {shortAddr(sendResult.receiver)}
+                    <span className="text-hazard"> {formatEth(sendResult.amount_eth)} ETH</span>
+                  </p>
+                  <pre className="max-h-48 overflow-auto border border-frame bg-deck p-2 text-[0.58rem] text-dim">
+                    {JSON.stringify(sendResult, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </ZoneBody>
+          </Zone>
+
+          <Zone label="WALLET RISK SCAN">
+            <ZoneBody className="flex flex-col gap-3">
+              <form onSubmit={doScan} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <label className="mb-1 block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                    Address
+                  </label>
+                  <Input
+                    value={scanAddr}
+                    onChange={(e) => setScanAddr(e.target.value)}
+                    placeholder="0x ... 42 chars"
+                    required
+                  />
+                </div>
+                <Button type="submit" size="sm" disabled={scanning}>
+                  {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  {scanning ? "Scanning..." : "Scan"}
+                </Button>
+              </form>
+              {scanError && <p className="font-mono text-[0.62rem] text-hazard">{scanError}</p>}
+              {scanResult && (
+                <div className="space-y-2 border-t border-hair pt-2">
+                  <p className="break-all font-mono text-[0.6rem] text-dim">{scanResult.address}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={riskBadgeVariant(scanResult.risk_level)}>
+                      {scanResult.risk_level}
+                    </Badge>
+                    <Readout
+                      value={scanResult.risk_score?.toFixed(1) ?? "0.0"}
+                      unit="%"
+                      tone={scanResult.risk_score > 50 ? "hazard" : "default"}
+                    />
+                    {scanResult.blacklisted && <Badge variant="critical">Blacklisted</Badge>}
+                    {scanResult.cached && <Badge variant="outline">Cached</Badge>}
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.58rem] uppercase tracking-[0.06em] text-ghost">
+                    <span>Model: {scanResult.model || "—"}</span>
+                    <span>Txs: {scanResult.transaction_count ?? "—"}</span>
+                    <span>Detections: {scanResult.detection_count ?? "—"}</span>
+                  </div>
+                  {scanResult.details && (
+                    <pre className="max-h-48 overflow-auto border border-frame bg-deck p-2 text-[0.58rem] text-dim">
+                      {JSON.stringify(scanResult.details, null, 2).slice(0, 800)}
+                    </pre>
+                  )}
+                </div>
+              )}
+            </ZoneBody>
+          </Zone>
+        </div>
       </main>
       <GlobalAssistantWidget />
     </>

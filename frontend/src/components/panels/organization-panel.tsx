@@ -203,7 +203,6 @@ function OrganizationPanel() {
     <Zone label="ORGANIZATION">
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
     <div className="space-y-4">
-      {}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="p-3 rounded-none bg-elev/70 border border-hair">
           <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
@@ -246,7 +245,6 @@ function OrganizationPanel() {
         </div>
       </div>
 
-      {}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex items-center gap-2 flex-1 min-w-[240px]">
           <div className="relative flex-1 max-w-sm">
@@ -255,7 +253,7 @@ function OrganizationPanel() {
               placeholder="Filter by name, slug, or tier..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-elev border border-hair rounded-none px-3 py-1.5 text-xs text-phosphor placeholder:text-ghost focus:outline-none focus:border-hazard-hair/50 font-sans"
+              className="w-full bg-elev border border-hair rounded-none px-3 py-1.5 text-xs text-phosphor placeholder:text-ghost focus:outline-none focus:border-hazard-hair font-sans"
             />
           </div>
 
@@ -268,7 +266,7 @@ function OrganizationPanel() {
                 className={cn(
                   "px-2.5 py-1 rounded-none text-[11px] font-mono transition-colors",
                   categoryFilter === cat
-                    ? "bg-hazard-glass/20 text-hazard border border-hazard-hair/30 font-semibold"
+                    ? "bg-hazard-glass text-hazard border border-hazard-hair font-semibold"
                     : "bg-elev/60 text-ghost hover:text-phosphor border border-hair"
                 )}
               >
@@ -281,13 +279,12 @@ function OrganizationPanel() {
         <button
           type="button"
           onClick={handleCreateOrg}
-          className="inline-flex items-center gap-1.5 bg-hazard-glass hover:bg-hazard-glass/90 text-canvas px-3 py-1.5 text-xs font-bold rounded-none shadow-none transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 bg-hazard hover:bg-hazard-dim text-canvas px-3 py-1.5 text-xs font-bold rounded-none shadow-none transition-colors cursor-pointer"
         >
           Create New Organization
         </button>
       </div>
 
-      {}
       <div className="overflow-hidden rounded-none border border-hair bg-panel/80">
         <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
           <table className="min-w-full text-left text-xs font-mono">
@@ -302,7 +299,7 @@ function OrganizationPanel() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border-weak/60">
+            <tbody className="divide-y divide-frame">
               {filteredOrgs.map((org) => (
                 <tr
                   key={org.id}
@@ -387,7 +384,6 @@ function OrganizationPanel() {
         </div>
       </div>
 
-      {}
       {configOrg && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center"
@@ -442,7 +438,6 @@ function OrganizationPanel() {
         </div>
       )}
 
-      {}
       {editOrg && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center"

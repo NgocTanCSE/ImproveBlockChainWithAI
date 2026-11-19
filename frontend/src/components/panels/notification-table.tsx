@@ -25,7 +25,7 @@ export default function NotificationTable({ notifications }: { notifications: No
   if (!notifications.length) {
     return (
       <Zone label="NOTIFICATIONS">
-        <ZoneBody><EmptyState message="No notification events have been recorded yet." /></ZoneBody>
+        <ZoneBody className="flex items-center justify-center"><EmptyState message="No notification events have been recorded yet." /></ZoneBody>
       </Zone>
     );
   }
@@ -33,7 +33,7 @@ export default function NotificationTable({ notifications }: { notifications: No
   return (
     <Zone label="NOTIFICATIONS">
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
-        <div className="overflow-hidden border border-frame rounded-none">
+        <div className="flex-1 min-h-0 overflow-auto border border-frame rounded-none">
           <Table>
             <TableHeader>
               <TableRow>

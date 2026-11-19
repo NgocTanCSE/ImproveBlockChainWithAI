@@ -143,7 +143,7 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
           </Button>
         </div>
 
-        <div className="overflow-hidden border border-frame rounded-none">
+        <div className="flex-1 min-h-0 overflow-auto border border-frame rounded-none">
           <Table>
             <TableHeader>
               <TableRow>

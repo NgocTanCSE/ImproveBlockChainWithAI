@@ -100,10 +100,10 @@ export default function AuditPanel({
         )}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <div className="space-y-3">
+      <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-2">
+        <div className="flex min-h-0 flex-col gap-3">
           <p className="text-sm font-semibold text-phosphor">Audit checks</p>
-          <div className="overflow-hidden rounded-none border border-hair">
+          <div className="flex-1 min-h-0 overflow-auto rounded-none border border-hair">
             <table className="min-w-full border-t-2 border-hair text-sm">
               <thead className="bg-panel text-ghost">
                 <tr>
@@ -142,9 +142,9 @@ export default function AuditPanel({
           />
         </div>
 
-        <div className="space-y-3">
+        <div className="flex min-h-0 flex-col gap-3">
           <p className="text-sm font-semibold text-phosphor">Missing actions</p>
-          <div className="overflow-hidden rounded-none border border-hair">
+          <div className="flex-1 min-h-0 overflow-auto rounded-none border border-hair">
             <table className="min-w-full border-t-2 border-hair text-sm">
               <thead className="bg-panel text-ghost">
                 <tr>

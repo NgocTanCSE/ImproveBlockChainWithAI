@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="font-sans antialiased bg-canvas text-phosphor selection:bg-hazard-glass/20 selection:text-hazard">
+      <body className="font-sans antialiased bg-canvas text-phosphor selection:bg-hazard-glass selection:text-hazard">
         <ChildrenProvider>{children}</ChildrenProvider>
       </body>
     </html>
