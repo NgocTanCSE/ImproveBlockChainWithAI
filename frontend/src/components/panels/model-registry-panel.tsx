@@ -5,10 +5,10 @@ import { cn } from "@/lib/utils";
 import type { ModelRegistryItem } from "../dashboard-utils";
 import { formatDateTime } from "../dashboard-utils";
 
-import { Zone, ZoneBody } from "@/components/ui/zone";
+import { Panel } from "@/components/dashboard/dash-primitives";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search } from "lucide-react";
+import { Search, Server } from "lucide-react";
 import { DetailDialog, DetailRow } from "@/components/ui/detail-dialog";
 
 export default function ModelRegistryPanel({ modelRegistry }: { modelRegistry?: ModelRegistryItem[] }) {
@@ -23,52 +23,58 @@ export default function ModelRegistryPanel({ modelRegistry }: { modelRegistry?: 
 
   return (
     <>
-      <Zone label="MODEL REGISTRY">
-        <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
-          <div className="relative shrink-0">
-            <Input placeholder="Search models, versions, or frameworks..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-7" />
-            <Search className="absolute left-2.5 top-2.5 h-3 w-3 text-dim" />
+      <Panel
+        padded={false}
+        toolbar={
+          <>
+            <div className="relative min-w-[240px] flex-1">
+              <Input placeholder="Search models, versions, or frameworks" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-dim" />
+            </div>
+            <span className="font-mono text-[12px] text-ghost">
+              {filtered.length} of {modelRegistry?.length || 0} registered
+            </span>
+          </>
+        }
+      >
+        {filtered.length === 0 ? (
+          <div className="empty-note">
+            <Server className="h-5 w-5 text-ghost" />
+            <p className="text-[13px] text-dim">No models found in the registry</p>
+            <p className="text-[12px] text-ghost">Register a model artifact to see its version and deployment posture here.</p>
           </div>
-
-          <div className="shrink-0 border border-frame rounded-none">
-            {filtered.length === 0 ? (
-              <div className="p-8 text-center text-xs font-mono text-ghost">NO MODELS FOUND IN THE REGISTRY</div>
-            ) : (
-              <div className="divide-y divide-frame">
-                {filtered.map((m) => (
-                  <div key={m.id} className="flex items-center justify-between gap-3 p-3 text-xs bg-panel hover:bg-elev/40 transition-colors">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-phosphor truncate">{m.model_name}</span>
-                        <span className="px-1.5 py-0.5 rounded-none text-[9px] font-mono uppercase bg-panel text-dim border border-frame">{m.version}</span>
-                        <span className="px-1.5 py-0.5 rounded-none text-[9px] font-mono uppercase bg-panel text-dim border border-frame">{m.framework}</span>
-                      </div>
-                      <p className="text-[11px] text-ghost mt-0.5 truncate">
-                        {m.promoted_at ? `Promoted ${new Date(m.promoted_at).toLocaleDateString()} by ${m.promoted_by || "system"}` : "Staged in candidate registry"}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className={cn(
-                        "px-2 py-0.5 rounded-none text-[9px] font-mono font-bold uppercase tracking-wider border",
-                        m.is_active ? "bg-hazard-glass text-hazard border-hazard-hair" : "bg-hair/40 text-ghost border-frame"
-                      )}>
-                        {m.is_active ? "SERVING" : "STANDBY"}
-                      </span>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(m)}>
-                        VIEW
-                      </Button>
-                    </div>
+        ) : (
+          <div className="divide-y divide-hair">
+            {filtered.map((m) => (
+              <div key={m.id} className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-elev/30">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate font-mono text-[13px] font-semibold text-phosphor">{m.model_name}</span>
+                    <span className="font-mono text-[11.5px] text-dim">{m.version}</span>
+                    <span className="font-mono text-[11.5px] text-ghost">{m.framework}</span>
                   </div>
-                ))}
+                  <p className="mt-1 text-[12px] text-ghost">
+                    {m.promoted_at ? `Promoted ${new Date(m.promoted_at).toLocaleDateString()} by ${m.promoted_by || "system"}` : "Staged in candidate registry"}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span
+                    className={cn(
+                      "text-[12px] font-medium",
+                      m.is_active ? "text-phosphor" : "text-ghost",
+                    )}
+                  >
+                    {m.is_active ? "Serving" : "Standby"}
+                  </span>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(m)}>
+                    View
+                  </Button>
+                </div>
               </div>
-            )}
+            ))}
           </div>
-
-          <div className="shrink-0 text-[11px] text-ghost font-mono">
-            {filtered.length} of {modelRegistry?.length || 0} MODELS REGISTERED
-          </div>
-        </ZoneBody>
-      </Zone>
+        )}
+      </Panel>
 
       <DetailDialog
         open={selected !== null}
@@ -82,7 +88,7 @@ export default function ModelRegistryPanel({ modelRegistry }: { modelRegistry?: 
             <DetailRow label="Version" value={selected.version} />
             <DetailRow label="Framework" value={selected.framework} />
             <DetailRow label="Artifact URI" value={selected.artifact_uri} />
-            <DetailRow label="Status" value={selected.is_active ? "SERVING" : "STANDBY"} hazard={selected.is_active} />
+            <DetailRow label="Status" value={selected.is_active ? "Serving" : "Standby"} hazard={selected.is_active} />
             <DetailRow label="Promoted by" value={selected.promoted_by || "system"} />
             <DetailRow label="Promoted at" value={selected.promoted_at ? formatDateTime(selected.promoted_at) : "—"} />
             <DetailRow label="Created" value={selected.created_at ? formatDateTime(selected.created_at) : "—"} />

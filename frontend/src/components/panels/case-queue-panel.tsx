@@ -5,8 +5,7 @@ import { fetchAPI } from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
 import { cn } from "@/lib/utils";
 import type { CaseItem, CaseSummary } from "../dashboard-utils";
-import { MetricBlock, TablePager, formatAddress, formatCompact, formatPercent, formatDateTime, STATUS_COLORS, CHART_THEME } from "../dashboard-utils";
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { MetricBlock, TablePager, formatAddress, formatCompact, formatPercent, formatDateTime } from "../dashboard-utils";
 
 import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -15,17 +14,20 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Search, ShieldCheck, ShieldAlert, XCircle, Archive } from "lucide-react";
 import { DetailDialog, DetailRow } from "@/components/ui/detail-dialog";
+import { SkeletonRows } from "@/components/dashboard/dash-primitives";
 
 export default function CaseQueuePanel({
   cases,
   totalCount,
   caseSummary,
   contextQuery,
+  isLoading = false,
 }: {
   cases: CaseItem[];
   totalCount: number;
   caseSummary: CaseSummary | null;
   contextQuery: string;
+  isLoading?: boolean;
 }) {
   const { notify } = useToast();
   const [mutableCases, setMutableCases] = useState(cases);
@@ -126,34 +128,28 @@ export default function CaseQueuePanel({
   const total = pending + verified + fraud + ignored;
 
   const chartData = useMemo(() => [
-    { name: "Pending Review", key: "PENDING", value: pending, color: STATUS_COLORS.PENDING },
-    { name: "Verified Safe", key: "VERIFIED", value: verified, color: STATUS_COLORS.VERIFIED },
-    { name: "Confirmed Fraud", key: "FRAUD", value: fraud, color: STATUS_COLORS.FRAUD },
-    { name: "Ignored", key: "IGNORED", value: ignored, color: STATUS_COLORS.IGNORED },
+    { name: "Pending review", key: "PENDING", value: pending, color: "var(--ghost)" },
+    { name: "Confirmed fraud", key: "FRAUD", value: fraud, color: "var(--hazard)" },
+    { name: "Verified safe", key: "VERIFIED", value: verified, color: "var(--dim)" },
+    { name: "Ignored", key: "IGNORED", value: ignored, color: "var(--frame)" },
   ], [pending, verified, fraud, ignored]);
 
   const actionButtons = [
-    { label: "CONFIRM FRAUD", action: "CONFIRM_FRAUD" as const, icon: ShieldCheck, variant: "neon-red" },
-    { label: "DISMISS", action: "DISMISS" as const, icon: XCircle, variant: "ghost" },
-    { label: "ESCALATE", action: "ESCALATE" as const, icon: ShieldAlert, variant: "outline" },
+    { label: "Confirm fraud", action: "CONFIRM_FRAUD" as const, icon: ShieldCheck, variant: "neon-red" },
+    { label: "Dismiss", action: "DISMISS" as const, icon: XCircle, variant: "ghost" },
+    { label: "Escalate", action: "ESCALATE" as const, icon: ShieldAlert, variant: "outline" },
   ];
 
   return (
     <>
-    <Zone label="CASE QUEUE">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
 
         <ZoneGrid cols={4} className="hidden sm:grid">
-          <ZoneCell className="p-2.5"><MetricBlock label="Pending" value={formatCompact(caseSummary?.totals.PENDING ?? 0)} helper="Case queue" tone="amber" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Verified" value={formatCompact(caseSummary?.totals.VERIFIED ?? 0)} helper="Analyst review" tone="teal" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Fraud" value={formatCompact(caseSummary?.totals.FRAUD ?? 0)} helper="Confirmed risk" tone="amber" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Unassigned" value={formatCompact(caseSummary?.unassigned ?? 0)} helper="Assignment gap" tone="amber" /></ZoneCell>
-        </ZoneGrid>
-        <ZoneGrid cols={4} className="hidden sm:grid">
-          <ZoneCell className="p-2.5"><MetricBlock label="Total cases" value={formatCompact(cases.length)} helper="Current dataset" tone="teal" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Flagged" value={formatCompact(cases.filter((item) => item.is_flagged).length)} helper="Risk signals" tone="amber" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Assigned" value={formatCompact(cases.filter((item) => Boolean(item.assigned_to)).length)} helper="Has owner" tone="slate" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Ignored" value={formatCompact(ignored)} helper="Closed out" tone="slate" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Pending" value={formatCompact(caseSummary?.totals.PENDING ?? 0)} helper="Case queue" tone="slate" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Verified" value={formatCompact(caseSummary?.totals.VERIFIED ?? 0)} helper="Analyst review" tone="teal" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Fraud" value={formatCompact(caseSummary?.totals.FRAUD ?? 0)} helper="Confirmed risk" tone="amber" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Unassigned" value={formatCompact(caseSummary?.unassigned ?? 0)} helper="Assignment gap" tone="slate" /></ZoneCell>
         </ZoneGrid>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -163,82 +159,68 @@ export default function CaseQueuePanel({
           </div>
           <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} className="terminal-input w-auto">
             <option value="all">All statuses</option>
-            <option value="PENDING">PENDING</option>
-            <option value="VERIFIED">VERIFIED</option>
-            <option value="FRAUD">FRAUD</option>
-            <option value="ignored">ignored</option>
+            <option value="PENDING">Pending</option>
+            <option value="VERIFIED">Verified</option>
+            <option value="FRAUD">Fraud</option>
+            <option value="ignored">Ignored</option>
           </select>
         </div>
 
-        <div className="grid shrink-0 gap-[var(--zone-gap)] xl:grid-cols-2">
-
-          {/* — Case status mix — */}
-          <div className="flex flex-col min-h-0">
-            <Zone framed={false} className="flex flex-col min-h-0">
-              <ZoneBody className="min-h-0">
-                <div className="flex items-center justify-between pb-3 border-b border-hair">
-                  <div className="flex items-center gap-2"><Archive className="h-4 w-4 text-dim" /><h3 className="text-sm font-semibold text-phosphor">Case Status Mix</h3></div>
-                  <span className="text-xs text-ghost font-mono">QUEUE BREAKDOWN</span>
-                </div>
-                <div className="h-[260px] w-full pt-4">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart margin={{ top: 10, right: 10, left: -20, bottom: 10 }}>
-                      <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={80} strokeWidth={2}>
-                        {chartData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={{ backgroundColor: CHART_THEME.tooltipBg, borderColor: CHART_THEME.tooltipBorder, borderRadius: 0, color: CHART_THEME.text, fontSize: "12px" }}
-                        formatter={(value: number, name: string) => [`${value} cases`, name]}
-                      />
-                      <Legend layout="horizontal" verticalAlign="bottom" align="center" formatter={(value: string, entry: any) => (<span className="text-xs text-ghost">{entry.name}</span>)} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </ZoneBody>
-            </Zone>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Archive className="h-4 w-4 text-dim" />
+              <h3 className="text-[14px] font-semibold text-phosphor">Case status mix</h3>
+            </div>
+            <span className="font-mono text-[12px] text-ghost">{formatCompact(total)} cases</span>
           </div>
 
-          {/* — Quick actions — */}
-          <div className="flex flex-col min-h-0">
-            <Zone framed={false} className="flex flex-col min-h-0">
-              <ZoneBody className="flex flex-col gap-3">
-                <h3 className="text-sm font-semibold text-phosphor">Quick actions</h3>
-                <div className="grid gap-2">
-                  {chartData.filter((d) => d.value > 0).map((entry) => (
-                    <div key={entry.key} className="flex items-center justify-between rounded-none border border-frame bg-panel p-3">
-                      <span className="text-sm text-phosphor font-mono uppercase text-[0.65rem] tracking-wider">{entry.name}</span>
-                      <span className="text-sm font-mono font-bold text-phosphor">{entry.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </ZoneBody>
-            </Zone>
+          <div className="flex h-2 w-full overflow-hidden bg-hair" aria-hidden="true">
+            {chartData.map((entry) => (
+              <div
+                key={entry.key}
+                style={{ width: `${total > 0 ? (entry.value / total) * 100 : 0}%`, background: entry.color }}
+              />
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            {chartData.map((entry) => (
+              <div key={entry.key} className="flex flex-col gap-1 border-t border-hair pt-2">
+                <span className="flex items-center gap-2 text-[12.5px] text-dim">
+                  <span className="h-1.5 w-1.5" style={{ background: entry.color }} />
+                  {entry.name}
+                </span>
+                <span className="font-mono text-[15px] font-semibold text-phosphor">{formatCompact(entry.value)}</span>
+              </div>
+            ))}
           </div>
         </div>
 
         {/* — Case table — */}
-        <div className="shrink-0 border border-frame rounded-none">
+        <div className="shrink-0 overflow-x-auto">
+          {isLoading && pagedCases.length === 0 ? (
+            <SkeletonRows rows={pageSize} className="px-0 py-1" />
+          ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead><button type="button" onClick={() => onSort("tx")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">TX Hash</button></TableHead>
-                <TableHead><button type="button" onClick={() => onSort("risk")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">Risk</button></TableHead>
-                <TableHead><button type="button" onClick={() => onSort("status")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">Status</button></TableHead>
-                <TableHead>FLAG</TableHead>
-                <TableHead>ACTIONS</TableHead>
-                <TableHead>DETAIL</TableHead>
+                <TableHead><button type="button" onClick={() => onSort("tx")} className="hover:text-phosphor text-[12px] tracking-wider">TX Hash</button></TableHead>
+                <TableHead className="hidden sm:table-cell"><button type="button" onClick={() => onSort("risk")} className="hover:text-phosphor text-[12px] tracking-wider">Risk</button></TableHead>
+                <TableHead><button type="button" onClick={() => onSort("status")} className="hover:text-phosphor text-[12px] tracking-wider">Status</button></TableHead>
+                <TableHead className="hidden md:table-cell">Flag</TableHead>
+                <TableHead className="hidden lg:table-cell">Actions</TableHead>
+                <TableHead>Detail</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pagedCases.map((item) => (
                 <tr key={item.tx_hash} className="border-b border-hair hover:bg-elev/40 transition-colors">
-                  <TableCell className="font-mono text-[0.65rem]">{formatAddress(item.tx_hash)}</TableCell>
-                  <TableCell className="font-mono text-[0.65rem]">{item.risk_score != null ? formatPercent(item.risk_score * 100) : "—"}</TableCell>
-                  <TableCell><Badge variant={item.status === "FRAUD" ? "critical" : item.status === "PENDING" ? "high" : item.status === "VERIFIED" ? "safe" : "medium"}>{item.status}</Badge></TableCell>
-                  <TableCell className="font-mono text-[0.65rem] text-dim">{item.flag_reason ?? (item.is_flagged ? "FLAGGED" : "—")}</TableCell>
-                  <TableCell>
+                  <TableCell className="font-mono text-[12.5px]">{formatAddress(item.tx_hash)}</TableCell>
+                  <TableCell className="hidden font-mono text-[12.5px] sm:table-cell">{item.risk_score != null ? formatPercent(item.risk_score * 100) : "—"}</TableCell>
+                  <TableCell><Badge variant={item.status === "FRAUD" ? "critical" : item.status === "PENDING" ? "high" : item.status === "VERIFIED" ? "safe" : "medium"}><span className="capitalize">{item.status.toLowerCase()}</span></Badge></TableCell>
+                  <TableCell className="hidden font-mono text-[12.5px] text-dim md:table-cell">{item.flag_reason ?? (item.is_flagged ? "Flagged" : "—")}</TableCell>
+                  <TableCell className="hidden lg:table-cell">
                     <div className="flex flex-wrap gap-1">
                       {actionButtons.map((b) => (
                         <Button
@@ -257,7 +239,7 @@ export default function CaseQueuePanel({
                     </div>
                   </TableCell>
                   <TableCell>
-                    <button type="button" onClick={() => setSelectedCase(item)} className="text-dim hover:text-hazard font-mono uppercase text-[0.65rem] tracking-wider">CASE DETAILS</button>
+                    <button type="button" onClick={() => setSelectedCase(item)} className="text-dim hover:text-phosphor font-mono text-[12.5px]">Case details</button>
                   </TableCell>
                 </tr>
               ))}
@@ -266,9 +248,10 @@ export default function CaseQueuePanel({
               ) : null}
             </TableBody>
           </Table>
+          )}
         </div>
 
-        <TablePager
+        {isLoading && sortedCases.length === 0 ? null : <TablePager
           page={page}
           totalPages={totalPages}
           onPrev={() => setPage((prev) => Math.max(1, prev - 1))}
@@ -277,7 +260,7 @@ export default function CaseQueuePanel({
           pageSize={pageSize}
           pageSizeOptions={pageSizeOptions}
           onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-        />
+        />}
       </ZoneBody>
     </Zone>
 
@@ -285,7 +268,7 @@ export default function CaseQueuePanel({
         open={selectedCase !== null}
         onClose={() => setSelectedCase(null)}
         title={selectedCase ? `CASE ${selectedCase.tx_hash.slice(0, 12)}…` : "CASE"}
-        subtitle={selectedCase ? `${selectedCase.status.toUpperCase()} · RISK ${selectedCase.risk_score ?? "—"}` : undefined}
+        subtitle={selectedCase ? `${selectedCase.status.toLowerCase()} · risk ${selectedCase.risk_score ?? "—"}` : undefined}
       >
         {selectedCase ? (
           <div>
@@ -295,11 +278,27 @@ export default function CaseQueuePanel({
             <DetailRow label="Value" value={selectedCase.value} />
             <DetailRow label="Risk score" value={selectedCase.risk_score ?? "—"} hazard={(selectedCase.risk_score ?? 0) > 80} />
             <DetailRow label="Status" value={selectedCase.status} />
-            <DetailRow label="Assigned to" value={selectedCase.assigned_to || "UNASSIGNED"} />
-            <DetailRow label="Flagged" value={selectedCase.is_flagged ? "YES" : "NO"} hazard={selectedCase.is_flagged} />
+            <DetailRow label="Assigned to" value={selectedCase.assigned_to || "Unassigned"} />
+            <DetailRow label="Flagged" value={selectedCase.is_flagged ? "Yes" : "No"} hazard={selectedCase.is_flagged} />
             <DetailRow label="Flag reason" value={selectedCase.flag_reason || "—"} />
             <DetailRow label="Detected" value={selectedCase.timestamp ? formatDateTime(selectedCase.timestamp) : "—"} />
             <DetailRow label="Updated" value={selectedCase.updated_at ? formatDateTime(selectedCase.updated_at) : "—"} />
+
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-hair pt-4">
+              {actionButtons.map((b) => (
+                <Button
+                  key={b.action}
+                  type="button"
+                  disabled={actingTxHash === selectedCase.tx_hash}
+                  onClick={() => void handleCaseAction(selectedCase.tx_hash, b.action)}
+                  variant={b.variant as any}
+                  size="sm"
+                >
+                  {b.icon && <b.icon className="h-3.5 w-3.5" />}
+                  {b.label}
+                </Button>
+              ))}
+            </div>
           </div>
         ) : null}
       </DetailDialog>

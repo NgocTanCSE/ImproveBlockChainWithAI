@@ -78,6 +78,7 @@ Tùy chọn: `--min-tx`, `--address`, `--chain`, `--top`. Script dùng đúng `s
 
 ## UI
 
+- **Workbench layout**: max-width 1440px, 14px grid gap, sentence-case section titles, no bracketed micro-labels. Wallet score, KPI row and tabs form a clear hierarchy; the global CRT scanline overlay is disabled on this page for legibility.
 - **Transactions**: filter in/out/flagged, search, link counterparty đúng, risk badge, mở case nếu flagged.
 - **Flow Graph**: SVG thuần, zoom/pan/FIT, tooltip, keyboard, depth 1–3, min value, hide sinks, risky only; tìm findings (cluster/cycle/hub/bridge/pass-through) và highlight.
 - **Counterparty Mix**: tổng vào/ra/net, top-1/top-5 share, HHI, risk exposure, composition, top in/out, bảng sort/filter/search/phân trang.

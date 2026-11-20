@@ -182,19 +182,16 @@ export function WalletFlowGraph({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 border border-frame bg-deck px-2.5 py-2">
-        <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">Depth</span>
-        <div className="flex gap-px">
+      <div className="flex flex-wrap items-center gap-2 border border-frame bg-deck px-3 py-2.5">
+        <span className="text-[12px] text-dim">Depth</span>
+        <div className="flex gap-1">
           {[1, 2, 3].map((value) => (
             <button
               key={value}
               type="button"
               onClick={() => onDepthChange(value)}
-              className={`border px-2 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.06em] transition-colors ${
-                depth === value
-                  ? "border-hazard-hair bg-hazard-glass text-hazard"
-                  : "border-frame bg-panel text-dim hover:text-phosphor"
-              }`}
+              data-active={depth === value}
+              className="wallet-segment h-8 min-w-[70px]"
               aria-pressed={depth === value}
             >
               {value} hop{value > 1 ? "s" : ""}
@@ -202,7 +199,7 @@ export function WalletFlowGraph({
           ))}
         </div>
 
-        <span className="ml-2 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">Min ETH</span>
+        <span className="ml-2 text-[12px] text-dim">Min ETH</span>
         <input
           value={minInput}
           onChange={(event) => setMinInput(event.target.value.replace(/[^0-9.]/g, ""))}
@@ -211,7 +208,7 @@ export function WalletFlowGraph({
           }}
           inputMode="decimal"
           aria-label="Minimum edge value in ETH"
-          className="w-20 border border-frame bg-panel px-2 py-0.5 font-mono text-[0.6rem] text-phosphor outline-none focus:border-hazard-hair"
+          className="wallet-control h-8 w-20"
         />
         <Button
           variant="outline"
@@ -221,26 +218,26 @@ export function WalletFlowGraph({
           Apply
         </Button>
 
-        <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-dim">
+        <label className="ml-auto inline-flex h-8 cursor-pointer items-center gap-2 px-1 text-[12.5px] text-dim">
           <input
             type="checkbox"
             checked={hideSinks}
             onChange={(event) => setHideSinks(event.target.checked)}
-            className="h-3 w-3 accent-[var(--hazard)]"
+            className="h-3.5 w-3.5 accent-[var(--hazard)]"
           />
           Hide sinks
         </label>
-        <label className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-dim">
+        <label className="inline-flex h-8 cursor-pointer items-center gap-2 px-1 text-[12.5px] text-dim">
           <input
             type="checkbox"
             checked={riskyOnly}
             onChange={(event) => setRiskyOnly(event.target.checked)}
-            className="h-3 w-3 accent-[var(--hazard)]"
+            className="h-3.5 w-3.5 accent-[var(--hazard)]"
           />
           Risky only
         </label>
 
-        <div className="flex gap-px">
+        <div className="flex gap-1">
           <Button
             variant="ghost"
             size="sm"
@@ -248,7 +245,7 @@ export function WalletFlowGraph({
             title="Fit graph"
             aria-label="Fit graph"
           >
-            <Maximize2 className="h-3 w-3" />
+            <Maximize2 className="h-3.5 w-3.5" />
           </Button>
           <Button
             variant="ghost"
@@ -257,42 +254,40 @@ export function WalletFlowGraph({
             title="Reset view"
             aria-label="Reset view"
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-3.5 w-3.5" />
           </Button>
           <Button variant="ghost" size="sm" onClick={onReload} title="Reload graph" aria-label="Reload graph">
-            <Target className="h-3 w-3" />
+            <Target className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>
 
       {highlight && highlight.size > 0 && (
-        <div className="flex items-center justify-between gap-2 border-l-2 border-hazard bg-hazard-glass px-2.5 py-1.5">
-          <span className="font-mono text-[0.58rem] uppercase tracking-[0.06em] text-hazard">
-            Finding highlighted // {highlight.size} node{highlight.size === 1 ? "" : "s"}
+        <div className="flex items-center justify-between gap-2 border-l-2 border-hazard bg-hazard-glass px-3 py-2">
+          <span className="text-[12.5px] text-hazard">
+            Highlighted finding · {highlight.size} wallet{highlight.size === 1 ? "" : "s"}
           </span>
           <button
             type="button"
             onClick={onClearHighlight}
-            className="inline-flex items-center gap-1 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-hazard hover:text-phosphor"
+            className="inline-flex items-center gap-1 text-[12px] text-hazard hover:text-phosphor"
           >
-            <X className="h-3 w-3" /> Clear
+            <X className="h-3.5 w-3.5" /> Clear
           </button>
         </div>
       )}
 
-      <div className="relative h-[520px] w-full overflow-hidden border border-frame bg-deck">
+      <div className="relative h-[540px] w-full overflow-hidden border border-frame bg-deck">
         {loading ? (
           <div className="flex h-full flex-col items-center justify-center gap-2">
-            <Loader2 className="h-5 w-5 animate-spin text-dim" />
-            <p className="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">
-              Mapping {depth}-hop flow...
-            </p>
+            <Loader2 className="h-4 w-4 animate-spin text-dim" />
+            <p className="text-[13px] text-dim">Mapping {depth}-hop flow…</p>
           </div>
         ) : error ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <AlertTriangle className="h-6 w-6 text-hazard" strokeWidth={1.5} />
-            <p className="font-mono text-[0.62rem] uppercase tracking-[0.06em] text-hazard">Graph unavailable</p>
-            <p className="max-w-sm font-mono text-[0.58rem] text-dim">{error}</p>
+            <AlertTriangle className="h-5 w-5 text-hazard" strokeWidth={1.5} />
+            <p className="text-[13px] text-hazard">Graph unavailable</p>
+            <p className="max-w-sm text-[12.5px] text-dim">{error}</p>
             <Button variant="outline" size="sm" onClick={onReload}>
               Retry
             </Button>
@@ -439,7 +434,7 @@ export function WalletFlowGraph({
                           x={position.x}
                           y={position.y + 3}
                           textAnchor="middle"
-                          fontSize={8}
+                          fontSize={10}
                           fontFamily="var(--font-mono)"
                           style={{ fill: dimmed ? "var(--ghost)" : "var(--dim)", pointerEvents: "none" }}
                         >
@@ -451,7 +446,7 @@ export function WalletFlowGraph({
                           x={position.x}
                           y={position.y + position.r + 11}
                           textAnchor="middle"
-                          fontSize={9}
+                          fontSize={11}
                           fontFamily="var(--font-mono)"
                           style={{ fill: dimmed ? "var(--ghost)" : "var(--dim)", pointerEvents: "none" }}
                         >
@@ -475,29 +470,29 @@ export function WalletFlowGraph({
 
             {tooltip && (
               <div
-                className="pointer-events-none absolute z-10 w-56 border border-frame bg-canvas/95 p-2 font-mono text-[0.58rem] leading-relaxed text-dim"
+                className="pointer-events-none absolute z-10 w-64 border border-frame bg-canvas/95 p-3 text-[12px] leading-relaxed text-dim"
                 style={{ left: tooltip.left, top: tooltip.top }}
               >
-                <p className="break-all text-phosphor">{tooltip.node.label || tooltip.node.id}</p>
-                <p className="break-all text-ghost">{tooltip.node.id}</p>
-                <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5">
+                <p className="break-all text-[13px] text-phosphor">{tooltip.node.label || tooltip.node.id}</p>
+                <p className="mt-0.5 break-all font-mono text-[11px] text-ghost">{tooltip.node.id}</p>
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
                   <span className="text-ghost">Entity</span>
                   <span className="text-right">{tooltip.node.entity_type}</span>
                   <span className="text-ghost">Risk</span>
-                  <span className="text-right text-hazard">
+                  <span className="text-right font-mono text-hazard">
                     {Number(tooltip.node.risk_score || 0).toFixed(1)}
                   </span>
                   <span className="text-ghost">In / Out</span>
-                  <span className="text-right">
+                  <span className="text-right font-mono">
                     {Number(tooltip.node.in_value_eth || 0).toFixed(4)} /{" "}
                     {Number(tooltip.node.out_value_eth || 0).toFixed(4)} ETH
                   </span>
-                  <span className="text-ghost">TX / Hop</span>
-                  <span className="text-right">
+                  <span className="text-ghost">Transfers / hop</span>
+                  <span className="text-right font-mono">
                     {tooltip.node.tx_count} / {tooltip.node.hop}
                   </span>
                 </div>
-                <div className="mt-1 flex flex-wrap gap-1">
+                <div className="mt-2 flex flex-wrap gap-1">
                   {tooltip.node.is_blacklisted && <Badge variant="critical">Blacklist</Badge>}
                   {tooltip.node.is_sink && <Badge variant="outline">Sink</Badge>}
                   {tooltip.node.invalid_address && <Badge variant="medium">Invalid</Badge>}
@@ -509,22 +504,20 @@ export function WalletFlowGraph({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.52rem] uppercase tracking-[0.06em] text-ghost">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 border border-hazard bg-canvas" /> Risk ≥ 70
+      <div className="flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-ghost">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 border border-hazard bg-canvas" /> Risk ≥ 70
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 border border-dim bg-canvas" /> Risk 50–69
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 border border-dim bg-canvas" /> Risk 50–69
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 border border-ghost bg-canvas" /> Risk &lt; 50
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 border border-ghost bg-canvas" /> Risk &lt; 50
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 border border-dashed border-hazard" /> Blacklist
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 border border-dashed border-hazard" /> Blacklisted
           </span>
-          <span>Edge width = tx volume</span>
-          <span>Arrow = direction</span>
         </div>
         <div className="flex items-center gap-3">
           {truncated && (

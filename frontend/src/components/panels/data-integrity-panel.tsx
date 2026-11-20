@@ -103,29 +103,26 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
 
   return (
     <>
-    <Zone label="DATA INTEGRITY">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-phosphor">Data integrity controls</p>
-            <p className="mt-1 text-xs text-ghost">Database readiness per module: verifies every role has the seed data it needs. Auto-fix fills gaps; export downloads the report.</p>
-          </div>
-          <span className={cn("rounded-none border px-2.5 py-1 text-xs font-mono font-bold uppercase tracking-wider", report.overall_ok ? "bg-hair/40 text-dim border-frame" : "bg-hazard-glass text-hazard border-hazard-hair")}>
-            {report.overall_ok ? "ALL OK" : `${missing.length} GAPS`}
+          <p className="text-[13px] text-dim">Seed-data readiness by module.</p>
+          <span className={cn("border px-2.5 py-1 font-mono text-[12px] font-semibold", report.overall_ok ? "bg-hair/40 text-dim border-frame" : "bg-hazard-glass text-hazard border-hazard-hair")}>
+            {report.overall_ok ? "All ok" : `${missing.length} gap${missing.length === 1 ? "" : "s"}`}
           </span>
         </div>
 
         <ZoneGrid cols={4} className="hidden sm:grid">
-          <ZoneCell className="p-2.5">
+          <ZoneCell>
             <MetricBlock label="Checks" value={formatCompact(report.checks.length)} helper="Total controls" tone="teal" />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
+          <ZoneCell>
             <MetricBlock label="Missing" value={formatCompact(missing.length)} helper="Need seeding/config" tone={missing.length ? "amber" : "slate"} />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
+          <ZoneCell>
             <MetricBlock label="Roles ready" value={formatCompact(Object.values(report.role_readiness || {}).filter(Boolean).length)} helper="Out of 4 roles" tone="teal" />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
+          <ZoneCell>
             <MetricBlock label="Diagnostics rows" value={formatCompact(report.counts?.diagnostic_events ?? 0)} helper="Persistent logs" tone="slate" />
           </ZoneCell>
         </ZoneGrid>
@@ -133,17 +130,17 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" onClick={() => void handleAutoFix()} disabled={isFixing || missing.length === 0} variant="destructive" size="sm">
             {isFixing ? <RotateCw className="h-3 w-3 animate-spin" /> : <ShieldCheck className="h-3 w-3" />}
-            {isFixing ? "AUTO-FIXING…" : `AUTO-FIX MISSING (${missing.length})`}
+            {isFixing ? "Auto-fixing" : `Auto-fix missing (${missing.length})`}
           </Button>
           <Button type="button" onClick={() => void handleExportIntegrity("csv")} disabled={isExporting} variant="outline" size="sm">
-            <Download className="h-3 w-3" /> EXPORT CSV
+            <Download className="h-3 w-3" /> Export CSV
           </Button>
           <Button type="button" onClick={() => void handleExportIntegrity("json")} disabled={isExporting} variant="outline" size="sm">
-            <Download className="h-3 w-3" /> EXPORT JSON
+            <Download className="h-3 w-3" /> Export JSON
           </Button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-auto border border-frame rounded-none">
+        <div className="min-h-0 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -161,14 +158,14 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
                 </TableRow>
               ) : (rows.map((item) => (
                 <TableRow key={`${item.key}:${item.owner_role}`}>
-                  <TableCell className="font-mono text-[0.65rem]">{item.key}</TableCell>
-                  <TableCell className="font-mono text-[0.65rem] uppercase text-ghost">{item.owner_role}</TableCell>
-                  <TableCell className="font-mono text-[0.65rem]">{item.actual} / {item.required_min}</TableCell>
+                  <TableCell className="font-mono text-[12.5px]">{item.key}</TableCell>
+                  <TableCell className="font-mono text-[12.5px] text-ghost">{item.owner_role}</TableCell>
+                  <TableCell className="font-mono text-[12.5px]">{item.actual} / {item.required_min}</TableCell>
                   <TableCell>
-                    <Badge variant={item.severity === "ok" ? "safe" : "medium"}>{String(item.severity).toUpperCase()}</Badge>
+                    <Badge variant={item.severity === "ok" ? "safe" : "medium"}><span className="capitalize">{String(item.severity)}</span></Badge>
                   </TableCell>
                   <TableCell>
-                    <Button variant="ghost" size="sm" className="justify-start" onClick={() => setSelectedRow(item)}>INSPECT</Button>
+                    <Button variant="ghost" size="sm" className="justify-start" onClick={() => setSelectedRow(item)}>Inspect</Button>
                   </TableCell>
                 </TableRow>
               )))}
@@ -182,7 +179,7 @@ function DataIntegrityPanel({ report, onRefresh }: { report: DataIntegrityReport
         open={selectedRow !== null}
         onClose={() => setSelectedRow(null)}
         title={selectedRow ? selectedRow.key : "CONTROL"}
-        subtitle={selectedRow ? `${selectedRow.owner_role.toUpperCase()} · ${selectedRow.severity.toUpperCase()}` : undefined}
+        subtitle={selectedRow ? `${selectedRow.owner_role} · ${selectedRow.severity}` : undefined}
       >
         {selectedRow ? (
           <div>

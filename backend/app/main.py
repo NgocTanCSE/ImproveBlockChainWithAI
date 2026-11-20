@@ -9,7 +9,6 @@ from io import StringIO
 import csv
 from typing import Dict, List, Any, Optional
 import uuid
-import redis
 import json
 
 from fastapi import Body, FastAPI, Depends, HTTPException, Query, Request, status
@@ -54,19 +53,6 @@ logger = logging.getLogger(__name__)
 for handler in logging.root.handlers:
     handler.addFilter(CorrelationIdFilter())
 
-# Redis client for Caching
-_redis_default = "redis://redis:6379/0" if not os.getenv("SPACE_ID") else None
-REDIS_URL = os.getenv("REDIS_URL", _redis_default)
-if REDIS_URL:
-    try:
-        cache = redis.from_url(REDIS_URL, decode_responses=True)
-        logger.info(f"Redis connected at {REDIS_URL}")
-    except Exception as e:
-        logger.warning(f"Failed to connect to Redis: {e}. Caching will be disabled.")
-        cache = None
-else:
-    logger.info("Redis not configured. Caching disabled.")
-    cache = None
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session

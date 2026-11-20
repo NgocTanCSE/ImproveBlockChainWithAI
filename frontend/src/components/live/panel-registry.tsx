@@ -70,15 +70,15 @@ export function getPanel(featureId: number, data: DashboardData): JSX.Element | 
         />
       );
     case 4:
-      return <AlertQueuePanel alerts={data.recentAlerts} totalCount={data.totalAlertCount} alertsSummary={data.alertsSummary} contextQuery={contextQuery} />;
+      return <AlertQueuePanel alerts={data.recentAlerts} totalCount={data.totalAlertCount} alertsSummary={data.alertsSummary} contextQuery={contextQuery} isLoading={data.isLoading} />;
     case 5:
-      return <CaseQueuePanel cases={data.caseItems} totalCount={data.totalCaseCount} caseSummary={data.caseSummary} contextQuery={contextQuery} />;
+      return <CaseQueuePanel cases={data.caseItems} totalCount={data.totalCaseCount} caseSummary={data.caseSummary} contextQuery={contextQuery} isLoading={data.isLoading} />;
     case 6:
       return <NotificationTable notifications={data.notificationEvents} />;
     case 7:
-      return <PolicyRulesPanel policies={data.policyRules} reportingSummary={data.reportingSummary} contextQuery={contextQuery} />;
+      return <PolicyRulesPanel policies={data.policyRules} reportingSummary={data.reportingSummary} contextQuery={contextQuery} isLoading={data.isLoading} />;
     case 8:
-      return <AuditPanel auditCompleteness={data.auditCompleteness} auditGaps={data.auditGaps} onRefresh={refresh} />;
+      return <AuditPanel auditCompleteness={data.auditCompleteness} auditGaps={data.auditGaps} onRefresh={refresh} isLoading={data.isLoading} />;
     case 9:
       return <BatchUploadPanel />;
     case 10:
@@ -94,13 +94,13 @@ export function getPanel(featureId: number, data: DashboardData): JSX.Element | 
     case 15:
       return <PipelineTable metrics={data.pipelineMetrics} summary={data.pipelineSummary} />;
     case 16:
-      return <DiagnosticsLogsPanel logs={data.diagnosticsLogs} />;
+      return <DiagnosticsLogsPanel logs={data.diagnosticsLogs} isLoading={data.isLoading} />;
     case 17:
       return <SloPanel sloMetrics={data.sloMetrics} />;
     case 18:
       return <DataIntegrityPanel report={data.dataIntegrity} onRefresh={refresh} />;
     case 21:
-      return <WalletIntelligencePanel alerts={data.recentAlerts} contextQuery={contextQuery} />;
+      return <WalletIntelligencePanel alerts={data.recentAlerts} contextQuery={contextQuery} isLoading={data.isLoading} />;
     default:
       return null;
   }

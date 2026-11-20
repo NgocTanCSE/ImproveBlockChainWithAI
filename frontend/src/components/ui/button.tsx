@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  */
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-mono font-bold uppercase tracking-[0.05em] transition-all active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hazard/40 disabled:pointer-events-none disabled:opacity-35 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-sans font-semibold normal-case tracking-normal transition-all active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hazard/40 disabled:pointer-events-none disabled:opacity-35 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {

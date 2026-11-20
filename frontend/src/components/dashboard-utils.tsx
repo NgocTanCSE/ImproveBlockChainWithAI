@@ -338,7 +338,7 @@ export function LiveIndicator({ status }: { status?: keyof typeof STATUS_LIGHTS 
 export function StatPill({ label, value, tone = "info" }: { label: string; value: string; tone?: keyof typeof STATUS_LIGHTS }) {
   const t = STATUS_LIGHTS[tone] ?? STATUS_LIGHTS.info;
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-none px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider uppercase", t.bg, "text-phosphor")}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-none px-2 py-0.5 text-[12px] font-mono font-semibold tracking-normal", t.bg, "text-phosphor")}>
       {label}
       <span className="opacity-60">{value}</span>
     </span>
@@ -355,9 +355,9 @@ export function SLOBar({ label, value, target }: { label: string; value: string 
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-ghost">{label}</span>
-        <span className="text-[11px] font-medium text-dim">
-          {value} <span className="text-[10px] text-ghost">/ {target}</span>
+        <span className="text-[12px] font-medium text-ghost">{label}</span>
+        <span className="text-[12px] font-medium text-dim">
+          {value} <span className="text-[12px] text-ghost">/ {target}</span>
         </span>
       </div>
       <div className="h-1.5 w-full rounded-none bg-hair overflow-hidden">
@@ -379,7 +379,7 @@ export function StatusBadge({ status, label }: { status: "success" | "danger" | 
     neutral: "text-dim bg-panel border-frame",
   };
   return (
-    <span className={cn("inline-flex items-center rounded-none px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-wider uppercase border", cls[status], label && "gap-1")}>
+    <span className={cn("inline-flex items-center rounded-none px-1.5 py-0.5 text-[12px] font-mono font-semibold tracking-normal border", cls[status], label && "gap-1")}>
       {label}
       {status}
     </span>
@@ -399,7 +399,7 @@ export function SectionHeader({
     <div className="flex items-center justify-between pb-2 mb-2 border-b border-hair font-sans shrink-0">
       <div>
         <h4 className="text-sm font-semibold text-phosphor">{title}</h4>
-        {subtitle && <p className="text-[11px] text-ghost mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-[12px] text-ghost mt-0.5">{subtitle}</p>}
       </div>
       {right && <div>{right}</div>}
     </div>
@@ -409,6 +409,7 @@ export function SectionHeader({
 /* Severity pill — delegates to the .tag classes in globals.css. */
 export function SeverityPill({ severity }: { severity: string }) {
   const s = severity?.toUpperCase() || "UNKNOWN";
+  const label = s.toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
   const variant: Record<string, "critical" | "high" | "medium" | "low" | "outline"> = {
     CRITICAL: "critical",
     HIGH: "high",
@@ -417,7 +418,7 @@ export function SeverityPill({ severity }: { severity: string }) {
     LOW: "low",
     SAFE: "low",
   };
-  return <Badge variant={variant[s] ?? "outline"}>{s}</Badge>;
+  return <Badge variant={variant[s] ?? "outline"}>{label}</Badge>;
 }
 
 export function CardShell({
@@ -462,47 +463,49 @@ export function MetricCard({ label, value, hint, accentClass }: { label: string;
 
   return (
     <div className={cn("border border-frame bg-panel rounded-none p-4 transition-all hover:border-frame/60 group", accentClass)}>
-      <p className="text-[11px] font-medium text-ghost tracking-wide">{label}</p>
+      <p className="text-[12px] font-medium text-ghost tracking-wide">{label}</p>
       <p className={`mt-2 text-2xl font-bold font-mono tracking-tight ${valueColor} group-hover:scale-[1.01] transition-transform`}>{value}</p>
       <p className="mt-1.5 text-xs text-dim/80">{hint}</p>
     </div>
   );
 }
 
-/* MetricBlock — tone used to be a no-op. It now selects a real step of
-   the monochrome ladder; hazard is the only accent. */
-const TONE_MAP: Record<string, { bg: string; border: string; text: string }> = {
-  hazard:  { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
-  amber:   { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
-  rose:    { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
-  red:     { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
-  orange:  { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
-  warning: { bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard-muted" },
-  danger:  { bg: "bg-hazard", border: "border-hazard", text: "text-hazard" },
-  critical:{ bg: "bg-hazard-glass", border: "border-hazard-hair", text: "text-hazard" },
-  teal:    { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
-  emerald: { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
-  green:   { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
-  blue:    { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
-  success: { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
-  slate:   { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
-  gray:    { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
-  grey:    { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
-  neutral: { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
-  info:    { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
-  violet:  { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
-  purple:  { bg: "bg-deck", border: "border-frame", text: "text-ghost" },
-  dim:     { bg: "bg-hair/40", border: "border-hair", text: "text-dim" },
-};
-const DEFAULT_TONE = { bg: "bg-hair/40", border: "border-hair", text: "text-dim" };
+/* MetricBlock — flat KPI text block. The surrounding strip supplies the
+   frame and dividers; hazard is applied only to a non-zero value. */
+const HAZARD_TONES = new Set(["hazard", "amber", "rose", "red", "orange", "danger", "critical"]);
 
-export function MetricBlock({ label, value, helper, tone }: { label: string; value: string; helper: string; tone?: string }) {
-  const t = TONE_MAP[(tone || "").toLowerCase()] ?? DEFAULT_TONE;
+export function MetricBlock({
+  label,
+  value,
+  helper,
+  tone,
+  compact = false,
+}: {
+  label: string;
+  value: string;
+  helper: string;
+  tone?: string;
+  /** Long textual values (attack vectors, status names) that must stay on one line. */
+  compact?: boolean;
+}) {
+  const numeric = Number(value.replace(/[^0-9.,-]/g, "").replace(/,/g, ""));
+  const isZero = Number.isFinite(numeric) && numeric === 0;
+  const isHazard = HAZARD_TONES.has((tone || "").toLowerCase()) && !isZero;
   return (
-    <div className={cn("border border-frame bg-panel rounded-none p-4 transition-all hover:border-frame/60", t.bg, t.border)}>
-      <p className="text-[11px] font-medium text-ghost tracking-wide">{label}</p>
-      <p className={`mt-2 text-2xl font-bold font-mono tracking-tight ${t.text}`}>{value}</p>
-      <p className="mt-1.5 text-xs text-dim/80">{helper}</p>
+    <div className="kpi-cell">
+      <p className="kpi-label">{label}</p>
+      <p
+        className={cn(
+          isHazard ? "text-hazard" : "text-phosphor",
+          compact
+            ? "truncate font-sans text-[15px] font-semibold leading-tight"
+            : "kpi-value",
+        )}
+        title={compact ? value : undefined}
+      >
+        {value}
+      </p>
+      <p className="kpi-hint">{helper}</p>
     </div>
   );
 }
@@ -534,8 +537,8 @@ export function TablePager({
   const end = Math.min(itemCount, page * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-deck/60 border border-frame rounded-none text-xs">
-      <span className="text-ghost">
+    <div className="table-pager">
+      <span>
         Showing <span className="font-mono text-dim font-medium">{start}-{end}</span> of <span className="font-mono text-dim font-medium">{itemCount}</span>
       </span>
       <div className="flex items-center gap-2">
@@ -544,7 +547,7 @@ export function TablePager({
             value={pageSize}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
             aria-label="Items per page"
-            className="terminal-input w-auto py-1 px-2 text-xs"
+            className="terminal-input w-auto py-1 px-2 text-[12.5px]"
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>{size}/page</option>
@@ -556,18 +559,18 @@ export function TablePager({
             type="button"
             onClick={onPrev}
             disabled={page <= 1}
-            className="px-2.5 py-1 rounded-none bg-elev border border-frame text-dim hover:text-phosphor disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="min-h-8 px-3 py-1.5 border border-frame bg-panel text-dim transition-colors hover:text-phosphor disabled:opacity-30 disabled:pointer-events-none"
           >
             Prev
           </button>
-          <span className="px-2 text-xs font-mono text-ghost">
+          <span className="px-2 font-mono text-[12.5px] text-ghost">
             {page} / {Math.max(1, totalPages)}
           </span>
           <button
             type="button"
             onClick={onNext}
             disabled={page >= totalPages}
-            className="px-2.5 py-1 rounded-none bg-elev border border-frame text-dim hover:text-phosphor disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="min-h-8 px-3 py-1.5 border border-frame bg-panel text-dim transition-colors hover:text-phosphor disabled:opacity-30 disabled:pointer-events-none"
           >
             Next
           </button>

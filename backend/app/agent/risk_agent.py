@@ -10,36 +10,36 @@ sys.path.insert(0, __import__("os").path.dirname(
 
 from typing import Any, Dict, List, Optional
 
-from app.agent.base import AgentResult, AgentAction
-from app.agent.trace import trace_event, new_trace_id
+from app.agent.base import AgentResult
 
 logger = logging.getLogger(__name__)
 
 
 def run_risk_agent(message, context=None, session=None, **kwargs):
     """Run the local risk agent on a report message. Offline, no LLM needed."""
-    from app.agent.tools import analyze_wallet as _analyze
     from ai.ai_engine import MLRiskPredictor
 
     context = context or {}
     wallet = _extract_wallet(message)
-    trace_id = new_trace_id()
+    transactions = context.get("transactions") or []
 
     ml_predictor = MLRiskPredictor() if True else None
     ml_score, ml_available = 0.0, False
-    if ml_predictor is not None and ml_predictor.is_available:
-        transactions = context.get("transactions") or []
-        if wallet and transactions:
-            prediction = ml_predictor.predict_risk(wallet, transactions)
-            ml_score = float(prediction.get("ml_score", 0.0))
-            ml_available = bool(prediction.get("ml_available", False))
+    if ml_predictor is not None and ml_predictor.is_available and wallet and transactions:
+        prediction = ml_predictor.predict_risk(wallet, transactions)
+        ml_score = float(prediction.get("ml_score", 0.0))
+        ml_available = bool(prediction.get("ml_available", False))
 
     result = _analyze_wallet(wallet, transactions, context)
     if not result.get("risk_level"):
         result = _heuristic_risk(message, wallet, context)
     _build_results(result, ml_score, ml_available)
 
-    return AgentResult(content=result, action=AgentAction.NONE, trace_id=trace_id)
+    summary = result.get("summary") or (
+        f"{result.get('risk_level', 'LOW')} risk "
+        f"(score {float(result.get('total_score', 0.0) or 0.0):.0f})"
+    )
+    return AgentResult(answer=summary, metadata=result, provider="local_offline")
 
 
 def _extract_wallet(message):
@@ -92,9 +92,16 @@ def _build_results(analysis, ml_score, ml_available):
     return analysis
 
 
-def _approval_gate(message, context=None, session=None):
-    result = run_risk_agent(message=message, context=context, session=session)
-    if isinstance(result, dict):
-        score = float(result.get("total_score", 0.0) or 0.0)
-        return score >= 90 or result.get("risk_level") == "CRITICAL"
-    return False
+def _approval_gate(score, level):
+    """Phase 3 compliance approval gate over a risk score.
+
+    Returns ``(requires_approval, reason)`` — score-based because that is how
+    ``ComplianceAgent`` (crew.py) calls it.
+    """
+    score = float(score or 0.0)
+    requires = score >= 90 or (level or "").upper() == "CRITICAL"
+    if requires:
+        reason = f"Rủi ro {level} (score={score:.0f}) vượt ngưỡng — cần phê duyệt thủ công"
+    else:
+        reason = f"Rủi ro {level} (score={score:.0f}) trong ngưỡng cho phép"
+    return requires, reason

@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /*
- * Razor data table — 1px hairline grid, mono, uppercase headers.
+ * Razor data table — 1px hairline grid, sentence-case headers.
  * API-compatible with the shadcn Table.
  */
 
@@ -43,7 +43,7 @@ const TableFooter = React.forwardRef<
   <tfoot
     ref={ref}
     className={cn(
-      "border-t border-frame bg-elev font-mono font-bold uppercase tracking-[0.06em] text-[0.625rem] text-dim [&>tr]:last:border-b-0",
+      "border-t border-frame bg-elev font-sans text-[12px] font-medium text-dim [&>tr]:last:border-b-0",
       className
     )}
     {...props}
@@ -70,7 +70,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "px-2.5 py-1.5 text-left font-mono font-bold uppercase tracking-[0.07em] text-dim whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+      "px-3 py-2 text-left font-sans text-[12px] font-medium tracking-normal text-ghost whitespace-nowrap [&:has([role=checkbox])]:pr-0",
       className
     )}
     {...props}
@@ -96,7 +96,7 @@ const TableCaption = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <caption
     ref={ref}
-    className={cn("mt-3 text-left font-mono text-[0.65rem] font-bold uppercase tracking-[0.08em] text-ghost", className)}
+    className={cn("mt-3 text-left font-sans text-[12px] text-ghost", className)}
     {...props}
   />
 ));

@@ -77,3 +77,14 @@ Nguồn kế hoạch: `/home/ngoctan/.opencode/plan/wallet-intelligence-v2.md`.
 - [x] `docs/wallet-intelligence.md` + README section.
 - [x] `npx tsc --noEmit`, `next lint`, `jest`, `next build` (84 test pass, build OK).
 - [x] Docker build + curl checklist + hard refresh.
+
+## P8 — UI/UX workbench polish
+
+- [x] Max-width 1440px shell + 14px grid; wallet page no longer edge-to-edge.
+- [x] Bỏ tab nhãn `[ ZONE ]`, dùng panel title sentence-case 15px.
+- [x] Typography lớn hơn: address 20px, score 48px, KPI 22px, table 12.5px; bỏ phần lớn micro-label 8–9px.
+- [x] Palette ổn định: hazard chỉ dùng cho risk ≥70, blacklist, phá huỷ; filter/tab active dùng neutral.
+- [x] Tắt CRT scanline trên trang wallet (`no-grain`) để dữ liệu rõ hơn.
+- [x] Controls 34px, focus ring, hover/active; tabs wrap trên mobile.
+- [x] Chart/graph dùng label 10–11px; node radius tăng nhẹ.
+- [x] Screenshot kiểm tra desktop + mobile bằng Chromium headless.

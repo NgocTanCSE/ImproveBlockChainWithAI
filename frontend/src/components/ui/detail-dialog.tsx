@@ -24,18 +24,18 @@ export function DetailDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="max-w-2xl border-hair bg-panel p-5 text-phosphor">
+      <DialogContent className="wallet-dialog max-w-2xl border-hair bg-panel p-5 text-phosphor">
         <DialogHeader>
-          <DialogTitle className="font-mono text-[0.8rem] font-bold uppercase tracking-[0.08em] text-phosphor">
+          <DialogTitle className="font-sans text-[16px] font-semibold normal-case tracking-normal text-phosphor">
             {title}
           </DialogTitle>
           {subtitle ? (
-            <DialogDescription className="font-mono text-[0.65rem] uppercase tracking-[0.06em] text-ghost">
+            <DialogDescription className="font-mono text-[11.5px] normal-case tracking-normal text-ghost">
               {subtitle}
             </DialogDescription>
           ) : null}
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto font-mono text-[0.7rem] text-dim">
+        <div className="max-h-[60vh] overflow-y-auto text-[13px] text-dim">
           {children}
         </div>
       </DialogContent>

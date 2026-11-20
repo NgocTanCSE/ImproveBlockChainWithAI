@@ -2,17 +2,15 @@
 
 ## 📁 Structure
 
-This directory contains both the legacy FastAPI monolith and the extracted AI service router.
+This directory contains the FastAPI backend.
 
 ### Files
 ```
 backend/
 ├── app/
-│   ├── main.py                 # Legacy monolith (being phased out)
-│   ├── ai_router.py            # ✅ NEW: AI-only router (extracted from main.py)
+│   ├── main.py                 # FastAPI application (all routes)
 │   ├── auth.py                 # Authentication middleware & schemas
 │   ├── case_management.py      # Case management endpoints (Phase 2)
-│   ├── phase2_ops.py           # Operations endpoints (Phase 2)
 │   ├── phase3_governance.py    # Governance endpoints (Phase 3)
 │   ├── phase4_reporting.py     # Reporting endpoints (Phase 4)
 │   ├── admin_diagnostics.py    # Admin diagnostic utilities
@@ -26,17 +24,12 @@ backend/
 │   │   ├── security_analyst.py
 │   │   └── assistant_knowledge_base.py
 │   └── utils/                  # Helper utilities
-├── tests/                      # pytest test suite
 └── requirements.txt            # Python dependencies
 ```
 
-### ai_router.py vs main.py
+### AI / detection endpoints
 
-| Aspect | ai_router.py | main.py |
-|--------|---------|---------|
-| Purpose | AI/ML endpoints only | Legacy monolith with all endpoints |
-| Status | ✅ Active (extracted) | ⚠️ Phasing out |
-| Contains | `/analyze`, `/predict`, `/assistant/chat`, `/feedback`, `/diagnostics/chain` | All other endpoints (auth, wallets, alerts, transfers, orgs, etc.) |
+Các endpoint AI/ML (`/analyze`, `/predict`, `/assistant/chat`, `/feedback`, `/diagnostics/chain`, `/ops/ai/*`) hiện được đăng ký trực tiếp trong `main.py`.
 
 ### Backend Services (Microservices)
 

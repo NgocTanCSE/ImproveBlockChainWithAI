@@ -1,44 +1,51 @@
 "use client";
 
-import { PipelineMetricItem, MetricCard, formatCompact } from "../dashboard-utils";
-import { Zone, ZoneBody } from "@/components/ui/zone";
+import { PipelineMetricItem, formatCompact } from "../dashboard-utils";
+import { MetricBlock } from "../dashboard-utils";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
 
 function PipelineTable({ metrics, summary }: { metrics: PipelineMetricItem[]; summary: { total_points: number; avg_throughput_tps: number | null; avg_ingestion_latency_ms: number | null; avg_decode_latency_ms: number | null; last_block_number: number | null } | null }) {
   return (
-    <Zone label="PIPELINE">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <MetricCard label="Points" value={summary ? formatCompact(summary.total_points) : "-"} hint="Pipeline samples" accentClass="border-hair bg-panel" />
-        <MetricCard label="Avg TPS" value={summary?.avg_throughput_tps != null ? summary.avg_throughput_tps.toFixed(1) : "-"} hint="Throughput" accentClass="border-hair bg-elev" />
-        <MetricCard label="Ingest latency" value={summary?.avg_ingestion_latency_ms != null ? `${summary.avg_ingestion_latency_ms.toFixed(0)} ms` : "-"} hint="Average" accentClass="border-hazard-hair bg-elev" />
-        <MetricCard label="Last block" value={summary?.last_block_number != null ? formatCompact(summary.last_block_number) : "-"} hint="Latest signal" accentClass="border-hair bg-elev" />
-      </div>
-      <div className="flex-1 min-h-0 overflow-auto rounded-none border border-hair">
-        <table className="min-w-full border-t-2 border-hair text-sm">
-          <thead className="bg-panel text-ghost">
-            <tr>
-              <th className="px-4 py-3 text-left font-medium">Chain</th>
-              <th className="px-4 py-3 text-left font-medium">Block</th>
-              <th className="px-4 py-3 text-left font-medium">TPS</th>
-              <th className="px-4 py-3 text-left font-medium">Ingest</th>
-              <th className="px-4 py-3 text-left font-medium">Decode</th>
-            </tr>
-          </thead>
-          <tbody className="border-t-2 border-hair bg-panel text-phosphor">
-            {metrics.map((metric, i) => (
-              <tr key={metric.id} className="    fill-mode-both" style={{ animationDelay: `${i * 30}ms` }}>
-                <td className="px-4 py-3">{metric.chain}</td>
-                <td className="px-4 py-3">{metric.block_number ?? "-"}</td>
-                <td className="px-4 py-3">{metric.throughput_tps != null ? metric.throughput_tps.toFixed(1) : "-"}</td>
-                <td className="px-4 py-3">{metric.ingestion_latency_ms ?? "-"}</td>
-                <td className="px-4 py-3">{metric.decode_latency_ms ?? "-"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+        <ZoneGrid cols={4} className="grid-cols-2 md:grid-cols-4">
+          <ZoneCell><MetricBlock label="Points" value={summary ? formatCompact(summary.total_points) : "—"} helper="Pipeline samples" tone="slate" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Average TPS" value={summary?.avg_throughput_tps != null ? summary.avg_throughput_tps.toFixed(1) : "—"} helper="Throughput" tone="teal" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Ingest latency" value={summary?.avg_ingestion_latency_ms != null ? `${summary.avg_ingestion_latency_ms.toFixed(0)} ms` : "—"} helper="Average" tone="slate" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Last block" value={summary?.last_block_number != null ? formatCompact(summary.last_block_number) : "—"} helper="Latest signal" tone="slate" /></ZoneCell>
+        </ZoneGrid>
+
+        {metrics.length === 0 ? (
+          <div className="empty-note">
+            <p className="text-[13px] text-dim">No pipeline samples in the current window</p>
+            <p className="text-[12px] text-ghost">Throughput and latency rows appear once the ingest service reports data.</p>
+          </div>
+        ) : (
+          <div className="min-h-0 overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Chain</th>
+                  <th>Block</th>
+                  <th>TPS</th>
+                  <th>Ingest</th>
+                  <th>Decode</th>
+                </tr>
+              </thead>
+              <tbody>
+                {metrics.map((metric, index) => (
+                  <tr key={index}>
+                    <td className="font-mono">{metric.chain}</td>
+                    <td className="font-mono">{metric.block_number ?? "—"}</td>
+                    <td className="font-mono">{metric.throughput_tps != null ? metric.throughput_tps.toFixed(1) : "—"}</td>
+                    <td className="font-mono">{metric.ingestion_latency_ms ?? "—"}</td>
+                    <td className="font-mono">{metric.decode_latency_ms ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </ZoneBody>
     </Zone>
   );

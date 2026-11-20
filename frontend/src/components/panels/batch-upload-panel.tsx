@@ -2,7 +2,8 @@
 
 import { useState, useRef } from "react";
 import { useToast } from "@/lib/toast-context";
-import { Zone, ZoneBody } from "@/components/ui/zone";
+import { Panel } from "@/components/dashboard/dash-primitives";
+import { UploadCloud } from "lucide-react";
 
 interface TransferRow {
   sender: string;
@@ -20,7 +21,7 @@ function parseCsvFile(csvText: string): TransferRow[] {
   const amountIdx = header.findIndex((h) => h === "amount" || h === "amount_eth" || h === "value");
 
   if (senderIdx === -1 || receiverIdx === -1 || amountIdx === -1) {
-    throw new Error("CSV phải có cột: sender/from_address, receiver/to_address, amount/amount_eth");
+    throw new Error("CSV must include sender/from_address, receiver/to_address and amount/amount_eth columns");
   }
 
   const transfers: TransferRow[] = [];
@@ -64,7 +65,7 @@ function BatchUploadPanel() {
 
       const transfers = parseCsvFile(text);
       if (transfers.length === 0) {
-        throw new Error("Không tìm thấy giao dịch hợp lệ trong file");
+        throw new Error("No valid transfers were found in the file");
       }
       setProgress(50);
 
@@ -95,76 +96,81 @@ function BatchUploadPanel() {
         setFile(null);
         setProgress(0);
         if (fileInputRef.current) fileInputRef.current.value = "";
-        notify(`Hoàn thành: ${processed} giao dịch đã xử lý, ${blocked} bị chặn.`, "success");
+        notify(`Completed: ${processed} transfers processed, ${blocked} blocked.`, "success");
       }, 500);
     } catch (error) {
       console.error("Batch upload error:", error);
       setIsUploading(false);
       setProgress(0);
       const message = error instanceof Error ? error.message : "Upload failed";
-      notify(`Lỗi: ${message}`, "error");
+      notify(`Upload failed: ${message}`, "error");
     }
   };
 
   return (
-    <Zone label="BATCH UPLOAD">
-      <ZoneBody>
-    <div className="flex flex-col items-center justify-center p-12 border-2 border-dashed border-hair rounded-none bg-elev">
-      <div className="h-16 w-16 bg-elev rounded-none flex items-center justify-center mb-6">
-        <svg className="w-8 h-8 text-dim" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
-      </div>
-      <h3 className="text-xl font-bold text-phosphor mb-2">Upload Transaction Data</h3>
-      <p className="text-ghost text-center max-w-sm mb-2">Supported formats: .csv. Max file size: 100MB.</p>
-      <p className="text-phosphor text-center text-xs max-w-sm mb-8">
-        CSV phải có cột: sender/from_address, receiver/to_address, amount/amount_eth
-      </p>
+    <Panel padded={false}>
+      <div className="flex flex-col items-center justify-center gap-4 px-6 py-16 text-center">
+        <div className="flex h-14 w-14 items-center justify-center border border-frame bg-deck">
+          <UploadCloud className="h-7 w-7 text-dim" />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <h3 className="text-[17px] font-semibold text-phosphor">Upload transaction data</h3>
+          <p className="max-w-md text-[13px] leading-relaxed text-dim">
+            Drop a CSV file to score transfers in bulk. The file must include sender, receiver and amount columns.
+          </p>
+        </div>
 
-      {isUploading ? (
-        <div className="w-full max-w-md space-y-4">
-          <div className="h-2 w-full bg-elev rounded-none overflow-hidden">
-            <div className="h-full bg-hazard-glass transition-none" style={{ width: `${progress}%` }} />
+        {isUploading ? (
+          <div className="w-full max-w-md space-y-3">
+            <div className="h-1.5 w-full overflow-hidden bg-hair">
+              <div className="h-full bg-phosphor transition-[width]" style={{ width: `${progress}%` }} />
+            </div>
+            <p className="text-center font-mono text-[12px] text-dim">Processing {progress}%</p>
           </div>
-          <p className="text-center text-xs text-phosphor font-mono uppercase tracking-widest">Processing {progress}%</p>
-        </div>
-      ) : result ? (
-        <div className="text-center space-y-3">
-          <div className="p-4 rounded-none bg-elev border border-hazard-hair">
-            <p className="text-dim font-semibold">Hoàn thành!</p>
-            <p className="text-dim text-sm mt-1">
-              {result.processed} giao dịch đã xử lý, {result.blocked} bị chặn
-            </p>
-          </div>
-          <button
-            onClick={() => { setResult(null); setFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
-            className="text-sm text-ghost hover:text-phosphor underline"
-          >
-            Upload thêm
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center gap-4">
-          <label className="cursor-pointer group">
-            <span className="rounded-none bg-elev border border-hair px-8 py-3 text-dim font-semibold group-hover:bg-elev group-hover:text-phosphor transition-none">
-              {file ? file.name : "Select CSV File"}
-            </span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="hidden"
-              onChange={handleFileChange}
-              accept=".csv"
-            />
-          </label>
-          {file && (
-            <button onClick={handleUpload} className="text-sm text-dim underline hover:text-phosphor">
-              Confirm and Upload
+        ) : result ? (
+          <div className="flex flex-col items-center gap-3">
+            <div className="border border-frame bg-deck px-6 py-4">
+              <p className="text-[13px] font-medium text-phosphor">Upload complete</p>
+              <p className="mt-1 text-[12.5px] text-dim">
+                {result.processed} transfers processed, {result.blocked} blocked
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setResult(null); setFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
+              className="text-[12.5px] text-dim underline underline-offset-4 hover:text-phosphor"
+            >
+              Upload another file
             </button>
-          )}
-        </div>
-      )}
-    </div>
-      </ZoneBody>
-    </Zone>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-3">
+            <label className="group cursor-pointer">
+              <span className="inline-flex min-h-10 items-center border border-frame bg-panel px-5 text-[13px] font-medium text-dim transition-colors group-hover:border-phosphor/25 group-hover:text-phosphor">
+                {file ? file.name : "Select CSV file"}
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleFileChange}
+                accept=".csv"
+              />
+            </label>
+            {file ? (
+              <button
+                type="button"
+                onClick={handleUpload}
+                className="inline-flex min-h-10 items-center border border-hazard-hair bg-hazard-glass px-5 text-[13px] font-medium text-hazard"
+              >
+                Confirm and upload
+              </button>
+            ) : null}
+            <p className="text-[11.5px] text-ghost">CSV up to 100 MB · sender, receiver, amount</p>
+          </div>
+        )}
+      </div>
+    </Panel>
   );
 }
 

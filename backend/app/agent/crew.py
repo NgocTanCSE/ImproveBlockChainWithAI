@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 
 from app.agent.base import AgentResult, AgentAction
 from app.agent.risk_agent import run_risk_agent, _approval_gate
-from app.agent.trace import trace_event, new_trace_id, save_session, now_iso
+from app.agent.trace import new_trace_id
 
 logger = logging.getLogger(__name__)
 
@@ -165,8 +165,6 @@ class AgentCrew:
         intent = _intent(message)
         sid = session_id or (context or {}).get("session_id")
         trace_id = new_trace_id()
-        if sid:
-            trace_event(sid, trace_id, "crew.start", {"message": (message or "")[:200], "intent": intent})
 
         if intent == "risk":
            
@@ -194,12 +192,6 @@ class AgentCrew:
             requires_approval=requires_approval, approval_reason=approval_reason,
             trace_id=trace_id, metadata={**meta, "session_id": sid},
         )
-        if sid:
-            save_session(sid, {"intent": intent, "dispatch": dispatch, "trace_id": trace_id,
-                               "requires_approval": requires_approval, "provider": provider,
-                               "answer": (answer or "")[:200], "updated_at": now_iso()})
-            trace_event(sid, trace_id, "crew.respond", {"dispatch": dispatch,
-                    "requires_approval": requires_approval, "provider": provider, "intent": intent})
         return out
 
 

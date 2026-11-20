@@ -3,9 +3,10 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { unwrapPayload } from "../dashboard-utils";
 import { useToast } from "@/lib/toast-context";
-import { Zone, ZoneBody } from "@/components/ui/zone";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
 import { fetchAPI } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { MetricBlock } from "../dashboard-utils";
 
 interface OrgItem {
   id: string | number;
@@ -13,7 +14,7 @@ interface OrgItem {
   slug: string;
   category: "Banking" | "Exchange" | "Fintech" | "Sandbox";
   tier: "Tier 1 Enterprise" | "Global Exchange" | "Fintech Partner" | "Sandbox Gateway";
-  status: "ACTIVE" | "STANDBY" | "MAINTENANCE";
+  status: "Active" | "STANDBY" | "MAINTENANCE";
   api_calls: number;
   sla: string;
   chains: string[];
@@ -26,7 +27,7 @@ const DEFAULT_ENTERPRISE_ORGS: OrgItem[] = [
     slug: "techcombank-onchain",
     category: "Banking",
     tier: "Tier 1 Enterprise",
-    status: "ACTIVE",
+    status: "Active",
     api_calls: 1842500,
     sla: "99.99%",
     chains: ["ETH", "BSC"],
@@ -37,7 +38,7 @@ const DEFAULT_ENTERPRISE_ORGS: OrgItem[] = [
     slug: "binance-custody",
     category: "Exchange",
     tier: "Global Exchange",
-    status: "ACTIVE",
+    status: "Active",
     api_calls: 1421300,
     sla: "99.99%",
     chains: ["ETH", "BSC", "ARB"],
@@ -48,7 +49,7 @@ const DEFAULT_ENTERPRISE_ORGS: OrgItem[] = [
     slug: "vietinbank-clearing",
     category: "Banking",
     tier: "Tier 1 Enterprise",
-    status: "ACTIVE",
+    status: "Active",
     api_calls: 892100,
     sla: "99.95%",
     chains: ["ETH"],
@@ -59,7 +60,7 @@ const DEFAULT_ENTERPRISE_ORGS: OrgItem[] = [
     slug: "okx-institution",
     category: "Exchange",
     tier: "Global Exchange",
-    status: "ACTIVE",
+    status: "Active",
     api_calls: 452000,
     sla: "99.90%",
     chains: ["ETH", "OP"],
@@ -70,7 +71,7 @@ const DEFAULT_ENTERPRISE_ORGS: OrgItem[] = [
     slug: "blockchain-sentinel-demo",
     category: "Sandbox",
     tier: "Sandbox Gateway",
-    status: "ACTIVE",
+    status: "Active",
     api_calls: 125400,
     sla: "100.0%",
     chains: ["EVM Local"],
@@ -92,7 +93,7 @@ const DEFAULT_ENTERPRISE_ORGS: OrgItem[] = [
     slug: "coinbase-prime-node",
     category: "Exchange",
     tier: "Global Exchange",
-    status: "ACTIVE",
+    status: "Active",
     api_calls: 318000,
     sla: "99.99%",
     chains: ["ETH"],
@@ -103,7 +104,7 @@ function OrganizationPanel() {
   const [apiOrgs, setApiOrgs] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<string>("All");
   const { notify } = useToast();
 
 
@@ -141,10 +142,10 @@ function OrganizationPanel() {
       slug: o.slug || "unnamed-org",
       category: o.category || "Fintech",
       tier: o.tier || "Fintech Partner",
-      status: (["ACTIVE", "STANDBY", "MAINTENANCE"].includes(o.status)
+      status: (["Active", "STANDBY", "MAINTENANCE"].includes(o.status)
         ? o.status
         : o.is_active
-          ? "ACTIVE"
+          ? "Active"
           : "STANDBY") as OrgItem["status"],
       api_calls: typeof o.api_calls === "number" ? o.api_calls : Number(o.api_calls || 0),
       sla: o.sla || "99.9%",
@@ -164,7 +165,7 @@ function OrganizationPanel() {
         org.slug.toLowerCase().includes(searchTerm.toLowerCase()) ||
         org.tier.toLowerCase().includes(searchTerm.toLowerCase());
       const matchCategory =
-        categoryFilter === "ALL" || org.category === categoryFilter;
+        categoryFilter === "All" || org.category === categoryFilter;
       return matchSearch && matchCategory;
     });
   }, [displayOrgs, searchTerm, categoryFilter]);
@@ -200,50 +201,15 @@ function OrganizationPanel() {
   };
 
   return (
-    <Zone label="ORGANIZATION">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="p-3 rounded-none bg-elev/70 border border-hair">
-          <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
-            <span>Total Multi-Tenants</span>
-                      </div>
-          <div className="text-xl font-bold font-mono text-phosphor">
-            {allOrgs.length} <span className="text-xs font-normal text-ghost">Partners</span>
-          </div>
-          <p className="text-[10px] text-ghost mt-1">● {allOrgs.filter(o => o.status === "ACTIVE").length} Active Gateways</p>
-        </div>
-
-        <div className="p-3 rounded-none bg-elev/70 border border-hair">
-          <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
-            <span>30-Day Aggregated API</span>
-                      </div>
-          <div className="text-xl font-bold font-mono text-phosphor">
-            {allOrgs.reduce((sum, o) => sum + (o.api_calls || 0), 0).toLocaleString()} <span className="text-xs font-normal text-ghost">calls</span>
-          </div>
-          <p className="text-[10px] text-ghost mt-1">+18.4% vs last cycle</p>
-        </div>
-
-        <div className="p-3 rounded-none bg-elev/70 border border-hair">
-          <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
-            <span>Enterprise SLA</span>
-                      </div>
-          <div className="text-xl font-bold font-mono text-phosphor">
-            99.98% <span className="text-xs font-normal text-ghost">Passing</span>
-          </div>
-          <p className="text-[10px] text-ghost mt-1">Zero latency breaches</p>
-        </div>
-
-        <div className="p-3 rounded-none bg-elev/70 border border-hair">
-          <div className="flex items-center justify-between text-ghost mb-1 text-[11px]">
-            <span>Cross-Chain Rails</span>
-                      </div>
-          <div className="text-xl font-bold font-mono text-phosphor">
-            3 Chains <span className="text-xs font-normal text-ghost">Synced</span>
-          </div>
-          <p className="text-[10px] text-ghost mt-1">Ethereum · BSC · Arbitrum</p>
-        </div>
-      </div>
+      <ZoneGrid cols={4} className="grid-cols-2 md:grid-cols-4">
+        <ZoneCell><MetricBlock label="Total partners" value={String(allOrgs.length)} helper={`${allOrgs.filter(o => o.status === "Active").length} active gateways`} tone="teal" /></ZoneCell>
+        <ZoneCell><MetricBlock label="30-day API calls" value={allOrgs.reduce((sum, o) => sum + (o.api_calls || 0), 0).toLocaleString()} helper="Across all partners" tone="slate" /></ZoneCell>
+        <ZoneCell><MetricBlock label="Enterprise SLA" value="99.98%" helper="Zero latency breaches" tone="teal" /></ZoneCell>
+        <ZoneCell><MetricBlock label="Cross-chain rails" value="3" helper="Ethereum · BSC · Arbitrum" tone="slate" /></ZoneCell>
+      </ZoneGrid>
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex items-center gap-2 flex-1 min-w-[240px]">
@@ -258,16 +224,16 @@ function OrganizationPanel() {
           </div>
 
           <div className="flex items-center gap-1">
-            {["ALL", "Banking", "Exchange", "Fintech"].map((cat) => (
+            {["All", "Banking", "Exchange", "Fintech"].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
                 className={cn(
-                  "px-2.5 py-1 rounded-none text-[11px] font-mono transition-colors",
+                  "px-2.5 py-1 rounded-none text-[12px] font-mono transition-colors",
                   categoryFilter === cat
-                    ? "bg-hazard-glass text-hazard border border-hazard-hair font-semibold"
-                    : "bg-elev/60 text-ghost hover:text-phosphor border border-hair"
+                    ? "border border-frame bg-elev text-phosphor font-semibold"
+                    : "border border-transparent bg-transparent text-ghost hover:text-phosphor"
                 )}
               >
                 {cat}
@@ -279,16 +245,16 @@ function OrganizationPanel() {
         <button
           type="button"
           onClick={handleCreateOrg}
-          className="inline-flex items-center gap-1.5 bg-hazard hover:bg-hazard-dim text-canvas px-3 py-1.5 text-xs font-bold rounded-none shadow-none transition-colors cursor-pointer"
+          className="inline-flex min-h-9 items-center gap-2 border border-frame bg-phosphor px-3 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90"
         >
-          Create New Organization
+          Create organization
         </button>
       </div>
 
-      <div className="shrink-0 rounded-none border border-hair bg-panel/80">
-        <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
-          <table className="min-w-full text-left text-xs font-mono">
-            <thead className="bg-elev/90 text-ghost uppercase text-[10px] tracking-wider sticky top-0 z-10 border-b border-hair">
+      <div className="shrink-0 overflow-x-auto">
+        <div className="overflow-x-auto">
+          <table className="data-table text-left">
+            <thead className="sticky top-0 z-10">
               <tr>
                 <th className="px-4 py-3">Organization & Tier</th>
                 <th className="px-4 py-3">Slug / Tenant ID</th>
@@ -308,52 +274,46 @@ function OrganizationPanel() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
                                             <div>
-                        <div className="font-semibold text-phosphor text-xs font-sans group-hover:text-hazard transition-colors">
+                        <div className="font-sans text-[13px] font-semibold text-phosphor transition-colors group-hover:text-phosphor">
                           {org.name}
                         </div>
-                        <div className="text-[10px] text-ghost font-mono flex items-center gap-1.5 mt-0.5">
-                          <span className="px-1.5 py-0.2 rounded-none bg-hair border border-hair text-dim">
-                            {org.tier}
-                          </span>
-                          <span>·</span>
-                          <span>{org.chains.join(", ")}</span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ghost">
+                          <span>{org.tier}</span>
+                          <span className="text-hair">·</span>
+                          <span className="font-mono">{org.chains.join(", ")}</span>
                         </div>
                       </div>
                     </div>
                   </td>
 
-                  <td className="px-4 py-3 text-ghost text-[11px]">
-                    <span className="bg-elev px-2 py-0.5 rounded-none border border-hair/60">
-                      {org.slug}
-                    </span>
+                  <td className="px-4 py-3 text-ghost text-[12px]">
+                    <span className="font-mono text-[12px] text-dim">{org.slug}</span>
                   </td>
 
                   <td className="px-4 py-3">
-                    <span className="text-[11px] text-dim font-sans font-medium">
+                    <span className="text-[12px] text-dim font-sans font-medium">
                       {org.category}
                     </span>
                   </td>
 
-                  <td className="px-4 py-3 text-right font-bold text-phosphor text-[11px]">
+                  <td className="px-4 py-3 text-right font-bold text-phosphor text-[12px]">
                     {org.api_calls.toLocaleString()}
                   </td>
 
                   <td className="px-4 py-3 text-center">
-                    <span className="text-hazard font-semibold text-[11px]">
-                      {org.sla}
-                    </span>
+                    <span className="font-mono text-[12px] text-dim">{org.sla}</span>
                   </td>
 
                   <td className="px-4 py-3 text-center">
                     {org.status === "MAINTENANCE" ? (
-                      <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-none bg-hazard-glass border border-hazard-hair text-hazard text-[9px] font-mono font-bold uppercase tracking-wider">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-hazard-hair bg-hazard-glass font-mono text-[12px] font-semibold capitalize text-hazard">
                         <span className="h-1.5 w-1.5 rounded-none bg-hazard" />
-                        {org.status}
+                        {org.status.toLowerCase()}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-none bg-panel border border-frame text-dim text-[9px] font-mono font-bold uppercase tracking-wider">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-frame bg-panel font-mono text-[12px] font-semibold capitalize text-dim">
                         <span className="h-1.5 w-1.5 rounded-none bg-dim" />
-                        {org.status}
+                        {org.status.toLowerCase()}
                       </span>
                     )}
                   </td>
@@ -363,7 +323,7 @@ function OrganizationPanel() {
                       <button
                         type="button"
                         onClick={() => setConfigOrg(org)}
-                        className="text-[11px] text-hazard hover:underline cursor-pointer"
+                        className="text-[12px] text-dim hover:text-phosphor cursor-pointer"
                       >
                         View
                       </button>
@@ -371,7 +331,7 @@ function OrganizationPanel() {
                       <button
                         type="button"
                         onClick={() => { setEditOrg(org); setEditDraft({ ...org }); }}
-                        className="text-[11px] text-ghost hover:text-phosphor cursor-pointer"
+                        className="text-[12px] text-ghost hover:text-phosphor cursor-pointer"
                       >
                         Edit
                       </button>
@@ -390,7 +350,7 @@ function OrganizationPanel() {
           style={{ backgroundColor: "rgba(9,10,12,0.75)" }}
         >
           <div className="bg-panel border border-frame rounded-none w-full max-w-3xl p-5 text-phosphor mx-4 max-h-[85vh] overflow-y-auto">
-            <h3 className="text-[11px] font-mono uppercase tracking-wider text-dim mb-3">
+            <h3 className="text-[12px] font-mono tracking-wider text-dim mb-3">
               Organization Overview
             </h3>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
@@ -444,7 +404,7 @@ function OrganizationPanel() {
           style={{ backgroundColor: "rgba(9,10,12,0.75)" }}
         >
           <div className="bg-panel border border-frame rounded-none w-full max-w-2xl p-5 text-phosphor mx-4 max-h-[85vh] overflow-y-auto">
-            <h3 className="text-[11px] font-mono uppercase tracking-wider text-dim mb-3">
+            <h3 className="text-[12px] font-mono tracking-wider text-dim mb-3">
               Edit Organization
             </h3>
             <div className="grid grid-cols-2 gap-3 text-xs">
@@ -494,7 +454,7 @@ function OrganizationPanel() {
                     })
                   }
                 >
-                  {(["ACTIVE", "STANDBY", "MAINTENANCE"] as OrgItem["status"][]).map(
+                  {(["Active", "STANDBY", "MAINTENANCE"] as OrgItem["status"][]).map(
                     (s) => (
                       <option key={s} value={s}>
                         {s}

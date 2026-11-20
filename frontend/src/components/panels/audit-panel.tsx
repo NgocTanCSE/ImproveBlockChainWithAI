@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { AuditCompleteness, AuditGaps } from "../dashboard-utils";
-import { Zone, ZoneBody } from "@/components/ui/zone";
+import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
 import {
   EmptyState,
   MetricBlock,
@@ -15,10 +15,12 @@ export default function AuditPanel({
   auditCompleteness,
   auditGaps,
   onRefresh,
+  isLoading = false,
 }: {
   auditCompleteness: AuditCompleteness | null;
   auditGaps: AuditGaps | null;
   onRefresh?: () => void;
+  isLoading?: boolean;
 }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [checksPage, setChecksPage] = useState(1);
@@ -67,14 +69,14 @@ export default function AuditPanel({
   }, [checkedMissing, missingPage, missingPageSize]);
 
   return (
-    <Zone label="AUDIT">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
-      <div className="grid gap-3 md:grid-cols-4">
-        <MetricBlock label="Completeness" value={formatPercent(auditCompleteness?.completeness_pct ?? 0)} helper="Audit coverage" tone="teal" />
-        <MetricBlock label="Required" value={formatCompact(auditCompleteness?.required_actions ?? 0)} helper="Required actions" tone="teal" />
-        <MetricBlock label="Present" value={formatCompact(auditCompleteness?.present_actions ?? 0)} helper="Captured actions" tone="teal" />
-        <MetricBlock label="Missing" value={formatCompact(auditGaps?.missing_count ?? 0)} helper="Outstanding gaps" tone="teal" />
-      </div>
+      <ZoneGrid cols={4} className="grid-cols-2 md:grid-cols-4">
+        <ZoneCell><MetricBlock label="Completeness" value={formatPercent(auditCompleteness?.completeness_pct ?? 0)} helper="Audit coverage" tone="teal" /></ZoneCell>
+        <ZoneCell><MetricBlock label="Required" value={formatCompact(auditCompleteness?.required_actions ?? 0)} helper="Required actions" tone="teal" /></ZoneCell>
+        <ZoneCell><MetricBlock label="Present" value={formatCompact(auditCompleteness?.present_actions ?? 0)} helper="Captured actions" tone="teal" /></ZoneCell>
+        <ZoneCell><MetricBlock label="Missing" value={formatCompact(auditGaps?.missing_count ?? 0)} helper="Outstanding gaps" tone="amber" /></ZoneCell>
+      </ZoneGrid>
 
       <div className="flex items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
@@ -100,20 +102,26 @@ export default function AuditPanel({
         )}
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-2">
-        <div className="flex min-h-0 flex-col gap-3">
+      <div className="grid min-h-0 flex-1 gap-6 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-3 [&>.table-pager]:mt-auto">
           <p className="text-sm font-semibold text-phosphor">Audit checks</p>
-          <div className="flex-1 min-h-0 overflow-auto rounded-none border border-hair">
-            <table className="min-w-full border-t-2 border-hair text-sm">
-              <thead className="bg-panel text-ghost">
+          <div className="min-h-0 overflow-x-auto">
+            <table className="data-table [&_td]:whitespace-normal [&_th]:whitespace-normal">
+              <thead>
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Action</th>
                   <th className="px-4 py-3 text-left font-medium">Count</th>
                   <th className="px-4 py-3 text-left font-medium">Present</th>
                 </tr>
               </thead>
-              <tbody className="border-t-2 border-hair bg-panel text-phosphor">
-                {pagedChecks.length ? pagedChecks.map((check) => (
+              <tbody>
+                {isLoading && pagedChecks.length === 0 ? (
+                  Array.from({ length: checksPageSize }).map((_, index) => (
+                    <tr key={`skeleton-${index}`}>
+                      <td colSpan={3} className="px-4 py-2"><span className="skeleton block h-6 w-full" /></td>
+                    </tr>
+                  ))
+                ) : pagedChecks.length ? pagedChecks.map((check) => (
                   <tr key={check.action_type}>
                     <td className="px-4 py-3">{check.action_type}</td>
                     <td className="px-4 py-3">{check.count}</td>
@@ -127,7 +135,7 @@ export default function AuditPanel({
               </tbody>
             </table>
           </div>
-          <TablePager
+          {isLoading && checksTotal === 0 ? null : <TablePager
             page={checksPage}
             totalPages={checksTotalPages}
             onPrev={() => setChecksPage((prev) => Math.max(1, prev - 1))}
@@ -139,26 +147,32 @@ export default function AuditPanel({
               setChecksPageSize(size);
               setChecksPage(1);
             }}
-          />
+          />}
         </div>
 
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="flex min-h-0 min-w-0 flex-col gap-3 [&>.table-pager]:mt-auto">
           <p className="text-sm font-semibold text-phosphor">Missing actions</p>
-          <div className="flex-1 min-h-0 overflow-auto rounded-none border border-hair">
-            <table className="min-w-full border-t-2 border-hair text-sm">
-              <thead className="bg-panel text-ghost">
+          <div className="min-h-0 overflow-x-auto">
+            <table className="data-table [&_td]:whitespace-normal [&_th]:whitespace-normal">
+              <thead>
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Action</th>
-                  <th className="px-4 py-3 text-left font-medium">Owner</th>
+                  <th className="hidden px-4 py-3 text-left font-medium sm:table-cell">Owner</th>
                   <th className="px-4 py-3 text-left font-medium">Reason</th>
                 </tr>
               </thead>
-              <tbody className="border-t-2 border-hair bg-panel text-phosphor">
-                {pagedMissing.length ? pagedMissing.map((item) => (
+              <tbody>
+                {isLoading && pagedMissing.length === 0 ? (
+                  Array.from({ length: missingPageSize }).map((_, index) => (
+                    <tr key={`skeleton-${index}`}>
+                      <td colSpan={3} className="px-4 py-2"><span className="skeleton block h-6 w-full" /></td>
+                    </tr>
+                  ))
+                ) : pagedMissing.length ? pagedMissing.map((item) => (
                   <tr key={`${item.action_type}-${item.reason}`}>
                     <td className="px-4 py-3">{item.action_type}</td>
-                    <td className="px-4 py-3">{item.owner_role}</td>
-                    <td className="px-4 py-3">{item.reason}</td>
+                    <td className="hidden px-4 py-3 sm:table-cell">{item.owner_role}</td>
+                    <td className="px-4 py-3" style={{ whiteSpace: "normal" }}>{item.reason}</td>
                   </tr>
                 )) : (
                   <tr>
@@ -168,7 +182,7 @@ export default function AuditPanel({
               </tbody>
             </table>
           </div>
-          <TablePager
+          {isLoading && missingTotal === 0 ? null : <TablePager
             page={missingPage}
             totalPages={missingTotalPages}
             onPrev={() => setMissingPage((prev) => Math.max(1, prev - 1))}
@@ -180,7 +194,7 @@ export default function AuditPanel({
               setMissingPageSize(size);
               setMissingPage(1);
             }}
-          />
+          />}
         </div>
       </div>
     </ZoneBody>

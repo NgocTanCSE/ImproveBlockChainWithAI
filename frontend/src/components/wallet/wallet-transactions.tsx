@@ -72,8 +72,8 @@ export function WalletTransactions({
   if (loading) {
     return (
       <div className="flex items-center justify-center gap-2 py-16">
-        <Loader2 className="h-5 w-5 animate-spin text-dim" />
-        <span className="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">Loading transfers...</span>
+        <Loader2 className="h-4 w-4 animate-spin text-dim" />
+        <span className="text-[13px] text-dim">Loading transfers…</span>
       </div>
     );
   }
@@ -81,8 +81,8 @@ export function WalletTransactions({
   if (error) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
-        <AlertTriangle className="h-6 w-6 text-hazard" strokeWidth={1.5} />
-        <p className="font-mono text-[0.62rem] uppercase tracking-[0.06em] text-hazard">{error}</p>
+        <AlertTriangle className="h-5 w-5 text-hazard" strokeWidth={1.5} />
+        <p className="text-[13px] text-hazard">{error}</p>
         <Button variant="outline" size="sm" onClick={onReload}>
           Retry
         </Button>
@@ -91,59 +91,64 @@ export function WalletTransactions({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex items-center">
-          <Search className="pointer-events-none absolute left-2 h-3 w-3 text-ghost" />
-          <input
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Search hash / counterparty"
-            aria-label="Search transactions"
-            className="w-56 border border-frame bg-panel py-1 pl-7 pr-2 font-mono text-[0.6rem] text-phosphor outline-none placeholder:text-ghost focus:border-hazard-hair"
-          />
-        </div>
-        <div className="flex gap-px">
-          {(["all", "sent", "received"] as DirectionFilter[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => {
-                setDirection(value);
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex items-center">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ghost" />
+            <input
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
                 setPage(1);
               }}
-              className={`border px-2 py-0.5 font-mono text-[0.55rem] uppercase tracking-[0.06em] ${
-                direction === value
-                  ? "border-hazard-hair bg-hazard-glass text-hazard"
-                  : "border-frame bg-panel text-dim hover:text-phosphor"
-              }`}
-            >
-              {value}
-            </button>
-          ))}
+              placeholder="Search hash or counterparty"
+              aria-label="Search transactions"
+              className="wallet-control w-[260px] pl-8"
+            />
+          </div>
+          <div className="flex gap-1">
+            {(["all", "sent", "received"] as DirectionFilter[]).map((value) => (
+              <button
+                key={value}
+                type="button"
+                data-active={direction === value}
+                onClick={() => {
+                  setDirection(value);
+                  setPage(1);
+                }}
+                className="wallet-segment min-w-[62px]"
+              >
+                {value === "all" ? "All" : value === "sent" ? "Sent" : "Received"}
+              </button>
+            ))}
+          </div>
+          <label className="inline-flex h-[34px] cursor-pointer items-center gap-2 border border-frame bg-panel px-3 text-[12.5px] text-dim">
+            <input
+              type="checkbox"
+              checked={flaggedOnly}
+              onChange={(event) => {
+                setFlaggedOnly(event.target.checked);
+                setPage(1);
+              }}
+              className="h-3.5 w-3.5 accent-[var(--hazard)]"
+            />
+            Flagged only
+          </label>
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-dim">
-          <input
-            type="checkbox"
-            checked={flaggedOnly}
-            onChange={(event) => {
-              setFlaggedOnly(event.target.checked);
-              setPage(1);
-            }}
-            className="h-3 w-3 accent-[var(--hazard)]"
-          />
-          Flagged only
-        </label>
-        <span className="ml-auto font-mono text-[0.55rem] uppercase tracking-[0.06em] text-ghost">
-          {rows.length} / {transactions.length} rows
+        <span className="text-[12px] text-ghost">
+          {rows.length} of {transactions.length} transfers
         </span>
       </div>
 
       {rows.length === 0 ? (
-        <Empty message={transactions.length ? "No transfers match the current filter." : "No transactions found for this address."} />
+        <Empty
+          message={
+            transactions.length
+              ? "No transfers match the current filter."
+              : "No transactions found for this address."
+          }
+        />
       ) : (
         <div className="border border-frame">
           <Table>
@@ -154,7 +159,7 @@ export function WalletTransactions({
                 <TableHead className="text-right">Risk</TableHead>
                 <TableHead className="text-right">Value</TableHead>
                 <TableHead>Flag</TableHead>
-                <TableHead className="text-right">Block time</TableHead>
+                <TableHead className="text-right">Timestamp</TableHead>
                 <TableHead className="text-right">Case</TableHead>
               </TableRow>
             </TableHeader>
@@ -162,11 +167,11 @@ export function WalletTransactions({
               {pageRows.map((tx) => {
                 const invalid = !/^0x[a-f0-9]{40}$/.test((tx.counterparty || "").toLowerCase());
                 return (
-                  <TableRow key={tx.tx_hash} className={tx.is_flagged ? "bg-elev" : undefined}>
+                  <TableRow key={tx.tx_hash} className={tx.is_flagged ? "bg-elev/60" : undefined}>
                     <TableCell>
                       <span
-                        className={`inline-flex items-center gap-1.5 font-mono text-[0.58rem] uppercase tracking-[0.05em] ${
-                          tx.direction === "sent" ? "text-hazard" : "text-dim"
+                        className={`inline-flex items-center gap-1.5 text-[12.5px] ${
+                          tx.direction === "sent" ? "text-phosphor" : "text-dim"
                         }`}
                       >
                         {tx.direction === "sent" ? (
@@ -174,7 +179,7 @@ export function WalletTransactions({
                         ) : (
                           <ArrowDownLeft className="h-3.5 w-3.5" />
                         )}
-                        {tx.direction === "sent" ? "Send" : "Recv"}
+                        {tx.direction === "sent" ? "Sent" : "Received"}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -183,20 +188,24 @@ export function WalletTransactions({
                           <button
                             type="button"
                             onClick={() => onInvalidAddress?.(tx.counterparty)}
-                            className="font-mono text-[0.58rem] text-ghost hover:text-hazard"
+                            className="block max-w-[260px] truncate text-left text-[13px] text-dim hover:text-phosphor"
                           >
                             {tx.counterparty_label || shortAddress(tx.counterparty)}
                           </button>
                         ) : (
                           <Link
                             href={`/insights/wallet/${tx.counterparty}${contextQuery}`}
-                            className="block truncate font-mono text-[0.58rem] text-dim transition-colors hover:text-hazard"
+                            className="block max-w-[260px] truncate text-[13px] text-phosphor transition-colors hover:text-hazard"
                           >
                             {tx.counterparty_label || shortAddress(tx.counterparty)}
                           </Link>
                         )}
-                        <p className="truncate font-mono text-[0.5rem] text-ghost">{tx.counterparty}</p>
-                        {invalid && <Badge variant="medium" className="mt-0.5">Invalid</Badge>}
+                        <p className="max-w-[260px] truncate font-mono text-[11.5px] text-ghost">{tx.counterparty}</p>
+                        {invalid && (
+                          <Badge variant="medium" className="mt-1">
+                            Invalid
+                          </Badge>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
@@ -204,32 +213,33 @@ export function WalletTransactions({
                         {Number(tx.counterparty_risk || 0).toFixed(0)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-[0.6rem] font-bold text-phosphor">
+                    <TableCell className="text-right font-mono text-[13px] font-semibold text-phosphor">
                       {formatEth(tx.value_eth)}
+                      <span className="ml-1 font-sans text-[10.5px] font-normal text-ghost">ETH</span>
                     </TableCell>
                     <TableCell>
                       {tx.is_flagged ? (
-                        <span className="inline-flex items-center gap-1 font-mono text-[0.52rem] uppercase tracking-[0.05em] text-hazard">
-                          <AlertTriangle className="h-3 w-3" />
-                          {tx.flag_reason || "Flagged"}
+                        <span className="inline-flex items-center gap-1.5 text-[12px] text-hazard">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          <span className="max-w-[180px] truncate">{tx.flag_reason ? tx.flag_reason.replace(/_/g, " ") : "Flagged"}</span>
                         </span>
                       ) : (
-                        <span className="font-mono text-[0.52rem] text-ghost">—</span>
+                        <span className="text-[12px] text-ghost">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-[0.55rem] text-ghost">
+                    <TableCell className="text-right text-[12px] text-dim">
                       {tx.timestamp ? new Date(tx.timestamp).toLocaleString() : "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       {tx.is_flagged && tx.tx_hash ? (
                         <Link
                           href={`/insights/case/${tx.tx_hash}`}
-                          className="inline-flex items-center gap-1 font-mono text-[0.55rem] uppercase tracking-[0.05em] text-dim hover:text-hazard"
+                          className="inline-flex items-center gap-1 text-[12px] text-dim hover:text-hazard"
                         >
                           Open <ExternalLink className="h-3 w-3" />
                         </Link>
                       ) : (
-                        <span className="font-mono text-[0.55rem] text-ghost">—</span>
+                        <span className="text-[12px] text-ghost">—</span>
                       )}
                     </TableCell>
                   </TableRow>
@@ -237,25 +247,27 @@ export function WalletTransactions({
               })}
             </TableBody>
           </Table>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-frame bg-deck px-2.5 py-2 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-ghost">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-frame bg-deck px-3 py-2.5 text-[11.5px] text-ghost">
             <span>
-              Showing {(safePage - 1) * PAGE_SIZE + 1}-{Math.min(rows.length, safePage * PAGE_SIZE)} of {rows.length}
+              Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(rows.length, safePage * PAGE_SIZE)} of {rows.length}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 disabled={safePage <= 1}
-                className="border border-frame bg-panel px-2 py-0.5 text-dim hover:text-phosphor disabled:opacity-30"
+                className="wallet-segment h-8 min-w-[60px]"
               >
-                Prev
+                Previous
               </button>
-              <span className="px-1 text-dim">{safePage} / {totalPages}</span>
+              <span className="px-1.5 text-dim">
+                {safePage} / {totalPages}
+              </span>
               <button
                 type="button"
                 onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                 disabled={safePage >= totalPages}
-                className="border border-frame bg-panel px-2 py-0.5 text-dim hover:text-phosphor disabled:opacity-30"
+                className="wallet-segment h-8 min-w-[60px]"
               >
                 Next
               </button>

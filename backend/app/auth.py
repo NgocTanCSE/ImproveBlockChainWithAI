@@ -17,7 +17,6 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 import bcrypt 
-import hashlib
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, text
@@ -63,7 +62,6 @@ _login_attempts_lock = Lock()
 
 
 
-cache = None
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
@@ -837,86 +835,6 @@ def update_profile_preferences(
 
 
 
-
-
-from app.core.config import REDIS_URL
-import secrets
-import hashlib
-import time
-
-@router.post("/forgot-password", tags=["Auth"])
-def forgot_password(
-    payload: Dict[str, Any],
-    db: Session = Depends(get_db)
-) -> Dict[str, Any]:
-    """Generate password reset token for user."""
-    email = payload.get("email", "").strip().lower()
-    
-    if not email:
-        raise HTTPException(status_code=400, detail="Email is required")
-    
-    user = db.query(User).filter(User.email.ilike(email)).first()
-    if not user:
-       
-        return {"success": True, "message": "If email exists, reset link will be sent"}
-    
-   
-    reset_token = secrets.token_urlsafe(32)
-    token_hash = hashlib.sha256(reset_token.encode()).hexdigest()
-    expires_at = int(time.time()) + 3600 
-    
-   
-    if cache:
-        cache.setex(f"pwd_reset:{user.id}", 3600, f"{token_hash}:{expires_at}:{user.id}")
-    
-   
-   
-    return {
-        "success": True,
-        "message": "Reset token generated",
-        "reset_token": None
-    }
-
-
-@router.post("/reset-password", tags=["Auth"])
-def reset_password(
-    payload: Dict[str, Any],
-    db: Session = Depends(get_db)
-) -> Dict[str, Any]:
-    """Reset password using token."""
-    token = payload.get("token", "").strip()
-    new_password = payload.get("new_password", "")
-    
-    if not token or not new_password:
-        raise HTTPException(status_code=400, detail="Token and new password are required")
-    
-    if len(new_password) < 8:
-        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
-    
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
-    
-   
-    found_user_id = None
-    if cache:
-        for key in cache.scan_iter(match="pwd_reset:*"):
-            value = cache.get(key)
-            if value and value.startswith(token_hash):
-                found_user_id = value.split(":")[-1]
-                cache.delete(key)
-                break
-    
-    if not found_user_id:
-        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
-    
-    user = db.query(User).filter(User.id == found_user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    
-   
-    user.password_hash = get_password_hash(new_password)
-    db.commit()
-    
-    return {"success": True, "message": "Password reset successfully"}
 
 
 @router.post("/change-password", tags=["Auth"])

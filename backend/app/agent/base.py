@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from app.core.config import CLOUDFLARE_REQUEST_TIMEOUT_SECONDS
-from app.agent.trace import trace_event, new_trace_id 
 
 logger = logging.getLogger(__name__)
 
@@ -60,29 +59,14 @@ class BaseAgent:
         context = context or {}
         observation: Dict[str, Any] = {}
         steps = 0
-        if session_id:
-            trace_id = trace_id or new_trace_id()
-            trace_event(session_id, trace_id, "start", {"message": (message or "")[:200]})
         for _ in range(self.max_steps):
             action = self.plan(message=message, context={**context, "observation": observation})
             if action is None:
                 break
-            if session_id:
-                trace_event(session_id, trace_id, "plan", {"tool": action.tool, "reason": (action.reason or "")[:200]})
             observation = {**observation, **self.act(action, session)}
-            if session_id:
-                _obs = observation.get("observation", {})
-                _risk = _obs.get("risk") if isinstance(_obs.get("risk"), dict) else {}
-                trace_event(session_id, trace_id, "act", {"wallet": _obs.get("wallet"), "ok": _obs.get("ok"),
-                        "risk_score": _risk.get("total_score"), "risk_level": _risk.get("risk_level")})
             steps += 1
             if steps >= self.max_steps:
                 break
         observation["steps"] = steps
         result = self.respond(message=message, observation=observation, context=context)
-        if session_id:
-            trace_event(session_id, trace_id, "respond", {"answer_len": len(result.answer or ""),
-                    "provider": result.provider, "model_used": result.model_used,
-                    "requires_approval": result.requires_approval,
-                    "risk_score": result.metadata.get("risk_score")})
         return result

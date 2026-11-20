@@ -25,7 +25,7 @@ function AssistantPanel({ context }: { context: { overview: Record<string, numbe
       <ZoneGrid cols={4} className="grid-cols-2 sm:grid-cols-4">
         {stats.map((stat) => (
           <ZoneCell key={stat.label} className="p-2.5">
-            <span className="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">
+            <span className="font-sans text-[12px] text-ghost">
               {stat.label}
             </span>
             <Readout value={stat.value} tone={stat.tone} className="mt-1.5" />
@@ -35,17 +35,17 @@ function AssistantPanel({ context }: { context: { overview: Record<string, numbe
 
       <div className="border border-frame bg-panel">
         <div className="border-b border-frame px-3 py-2">
-          <p className="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-ghost">
+          <p className="font-sans text-[12px] text-ghost">
             Assistant channel
           </p>
         </div>
         <div className="flex items-center gap-2 px-3 py-4">
           <span className="h-1.5 w-1.5 shrink-0 bg-hazard" />
-          <p className="font-mono text-[0.65rem] uppercase tracking-[0.05em] text-dim">
+          <p className="font-sans text-[13px] text-dim">
             Ask anything about the console — query the operator channel.
           </p>
         </div>
-        <div className="border-t border-frame px-3 py-2 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+        <div className="border-t border-frame px-3 py-2 font-sans text-[12px] text-ghost">
           Model: sentinel-ops // read-only telemetry
         </div>
       </div>
@@ -69,7 +69,7 @@ export default function GlobalAssistantWidget() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-[60] inline-flex h-12 w-12 items-center justify-center border border-hazard-hair bg-hazard-glass text-hazard transition-colors hover:bg-hazard hover:text-canvas"
+        className="fixed bottom-5 right-5 z-[60] inline-flex h-11 w-11 items-center justify-center border border-frame bg-panel text-dim shadow-none transition-colors hover:border-hazard-hair hover:text-phosphor"
         aria-label="Open assistant"
       >
         <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
@@ -81,12 +81,12 @@ export default function GlobalAssistantWidget() {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Badge variant="live">Online</Badge>
-                <p className="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-ghost">
+                <p className="font-sans text-[12px] text-ghost">
                   Global
                 </p>
               </div>
               <h2 className="mt-1.5 text-phosphor">Operator Assistant</h2>
-              <p className="mt-1 truncate font-mono text-[0.6rem] text-ghost">
+              <p className="mt-1 truncate font-mono text-[12px] text-ghost">
                 Context: {pathname}
               </p>
             </div>

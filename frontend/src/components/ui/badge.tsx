@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  */
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono font-bold text-[0.625rem] uppercase tracking-[0.06em] border shrink-0",
+  "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono font-semibold text-[11px] normal-case tracking-normal border shrink-0",
   {
     variants: {
       variant: {

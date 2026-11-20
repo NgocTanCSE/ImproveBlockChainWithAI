@@ -24,32 +24,32 @@ export default function NotificationTable({ notifications }: { notifications: No
 
   if (!notifications.length) {
     return (
-      <Zone label="NOTIFICATIONS">
+      <Zone>
         <ZoneBody className="flex items-center justify-center"><EmptyState message="No notification events have been recorded yet." /></ZoneBody>
       </Zone>
     );
   }
 
   return (
-    <Zone label="NOTIFICATIONS">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
-        <div className="flex-1 min-h-0 overflow-auto border border-frame rounded-none">
+        <div className="min-h-0 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>CHANNEL</TableHead>
-                <TableHead>RECIPIENT</TableHead>
-                <TableHead>SEVERITY</TableHead>
-                <TableHead>STATUS</TableHead>
+                <TableHead>Channel</TableHead>
+                <TableHead>Recipient</TableHead>
+                <TableHead>Severity</TableHead>
+                <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pagedNotifications.map((notification) => (
                 <tr key={notification.id} className="border-b border-hair hover:bg-elev/40 transition-colors">
-                  <TableCell className="font-mono text-[0.65rem] uppercase tracking-wider text-ghost">{notification.channel}</TableCell>
-                  <TableCell className="font-mono text-[0.65rem]">{notification.recipient}</TableCell>
+                  <TableCell className="font-mono text-[12.5px] tracking-wider text-ghost">{notification.channel}</TableCell>
+                  <TableCell className="font-mono text-[12.5px]">{notification.recipient}</TableCell>
                   <TableCell><SeverityPill severity={notification.severity} /></TableCell>
-                  <TableCell className="font-mono text-[0.65rem] uppercase tracking-wider text-dim">{notification.status}</TableCell>
+                  <TableCell className="font-mono text-[12.5px] tracking-wider text-dim">{notification.status}</TableCell>
                 </tr>
               ))}
             </TableBody>

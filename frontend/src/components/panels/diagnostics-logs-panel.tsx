@@ -15,8 +15,10 @@ import { Search, Download, Archive, Archive as Unarchive, RefreshCw } from "luci
 
 function DiagnosticsLogsPanel({
   logs,
+  isLoading = false,
 }: {
   logs: Array<{ id?: string; timestamp: string; log_type: string; message: string; status_code?: number; endpoint?: string; details?: Record<string, unknown> }>;
+  isLoading?: boolean;
 }) {
   const [mutableLogs, setMutableLogs] = useState(logs);
   const [searchFilter, setSearchFilter] = useState("");
@@ -139,20 +141,20 @@ function DiagnosticsLogsPanel({
   };
 
   return (
-    <Zone label="DIAGNOSTICS LOGS">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
 
         <ZoneGrid cols={4} className="hidden sm:grid">
-          <ZoneCell className="p-2.5">
+          <ZoneCell>
             <MetricBlock label="Total logs" value={formatCompact(mutableLogs.length)} helper="All diagnostic entries" tone="slate" />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
+          <ZoneCell>
             <MetricBlock label="Errors" value={formatCompact(errorCount)} helper="Error logs" tone={errorCount > 0 ? "amber" : "slate"} />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
+          <ZoneCell>
             <MetricBlock label="Endpoints" value={formatCompact(new Set(mutableLogs.map((log) => log.endpoint).filter(Boolean)).size)} helper="Unique endpoints" tone="blue" />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
+          <ZoneCell>
             <MetricBlock label="Log types" value={formatCompact(uniqueTypes.length)} helper="Different log categories" tone="amber" />
           </ZoneCell>
         </ZoneGrid>
@@ -160,13 +162,13 @@ function DiagnosticsLogsPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Input type="date" value={exportDate} onChange={(event) => setExportDate(event.target.value)} className="w-auto" />
           <Button type="button" disabled={isExporting} onClick={() => void handleExport()} variant="outline" size="sm">
-            <Download className="h-3 w-3" /> EXPORT CSV
+            <Download className="h-3.5 w-3.5" /> Export CSV
           </Button>
           <Button type="button" disabled={isArchiving || filteredLogs.length === 0} onClick={() => void handleArchivefiltered(true)} variant="destructive" size="sm">
             <Archive className="h-3 w-3" /> {isArchiving ? "ARCHIVING…" : `ARCHIVE FILTERED (${filteredLogs.length})`}
           </Button>
           <Button type="button" disabled={isArchiving || filteredLogs.length === 0} onClick={() => void handleArchivefiltered(false)} variant="outline" size="sm">
-            <Unarchive className="h-3 w-3" /> UNARCHIVE FILTERED
+            <Unarchive className="h-3.5 w-3.5" /> Unarchive filtered
           </Button>
           <label className="inline-flex items-center gap-2 rounded-none border border-frame bg-deck px-3 py-1.5 text-xs text-dim">
             <input
@@ -206,7 +208,7 @@ function DiagnosticsLogsPanel({
           </select>
         </div>
 
-        <div className="overflow-auto border border-frame rounded-none">
+        <div className="max-h-[min(480px,calc(100dvh-380px))] overflow-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10">
           <Table>
             <TableHeader>
               <TableRow>
@@ -218,26 +220,34 @@ function DiagnosticsLogsPanel({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredLogs.length === 0 ? (
+              {isLoading && filteredLogs.length === 0 ? (
+                Array.from({ length: 8 }).map((_, index) => (
+                  <TableRow key={`skeleton-${index}`}>
+                    <TableCell colSpan={5} className="py-2">
+                      <span className="skeleton block h-6 w-full" />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : filteredLogs.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-ghost">No logs match current filters.</TableCell>
                 </TableRow>
               ) : (filteredLogs.slice(0, 50).map((log, idx) => (
                 <TableRow key={idx} className="hover:bg-elev/40">
-                  <TableCell className="font-mono text-[0.65rem] text-ghost whitespace-nowrap">{new Date(log.timestamp).toLocaleTimeString()}</TableCell>
+                  <TableCell className="font-mono text-[12.5px] text-ghost whitespace-nowrap">{new Date(log.timestamp).toLocaleTimeString()}</TableCell>
                   <TableCell>
-                    <span className={cn("inline-block rounded-none border px-2 py-0.5 text-[0.6rem] font-mono font-medium", logTypeColors[(log.log_type || "").toLowerCase()] || "bg-panel text-phosphor border-frame")}>
-                      {(log.log_type || "unknown").toUpperCase()}
+                    <span className={cn("inline-block rounded-none border px-2 py-0.5 text-[12px] font-mono font-medium", logTypeColors[(log.log_type || "").toLowerCase()] || "bg-panel text-phosphor border-frame")}>
+                      {log.log_type || "unknown"}
                     </span>
                   </TableCell>
                   <TableCell className="max-w-sm truncate text-dim">{log.message}</TableCell>
                   <TableCell className="whitespace-nowrap">
                     {log.status_code ? (
-                      <span className={cn("inline-block rounded-none px-2 py-0.5 text-[0.6rem] font-mono font-semibold border", statusBadgeClass(log.status_code))}>
+                      <span className={cn("inline-block rounded-none px-2 py-0.5 text-[12px] font-mono font-semibold border", statusBadgeClass(log.status_code))}>
                         {log.status_code}
                       </span>
                     ) : (
-                      <span className="text-[0.6rem] font-mono text-ghost">—</span>
+                      <span className="text-[12px] font-mono text-ghost">—</span>
                     )}
                   </TableCell>
                   <TableCell className="max-w-xs truncate text-xs text-ghost">{log.endpoint || "—"}</TableCell>
@@ -247,9 +257,11 @@ function DiagnosticsLogsPanel({
           </Table>
         </div>
 
-        <div className="text-xs text-phosphor font-mono">
-          Showing {Math.min(50, filteredLogs.length)} of {filteredLogs.length} logs • Total in system: {mutableLogs.length}
-        </div>
+        {isLoading && mutableLogs.length === 0 ? null : (
+          <div className="table-pager">
+            Showing {Math.min(50, filteredLogs.length)} of {filteredLogs.length} logs • Total in system: {mutableLogs.length}
+          </div>
+        )}
       </ZoneBody>
     </Zone>
   );

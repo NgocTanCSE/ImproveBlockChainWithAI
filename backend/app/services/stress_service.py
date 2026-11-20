@@ -10,7 +10,7 @@ Design constraints honoured:
   * Pure-Python generation + lazy AI import -> survives environments where
     sklearn/scikit-learn/joblib are absent (detection degrades to rules).
   * In-process background thread + rolling in-memory event deque -> no external
-    queue/Redis dependency (keeps the app self-contained).
+    queue/backend dependency (keeps the app self-contained).
   * All routes are no-auth (demo/evaluation harness). `require_admin` in the
     rest of the app already runs in "no-auth mode" on anonymous FE consoles.
 """

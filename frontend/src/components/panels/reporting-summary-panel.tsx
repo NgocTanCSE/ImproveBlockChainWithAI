@@ -1,11 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { AuditCompleteness, ControlEffectiveness, ReportingSummary } from "../dashboard-utils";
-import { CHART_THEME, EmptyState, MetricBlock, formatCompact, formatEth, formatPercent } from "../dashboard-utils";
+import { EmptyState, MetricBlock, formatCompact, formatEth, formatPercent } from "../dashboard-utils";
 
-import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
+import { Zone, ZoneBody } from "@/components/ui/zone";
 import { Button } from "@/components/ui/button";
 
 export default function ReportingSummaryPanel({
@@ -53,46 +52,46 @@ export default function ReportingSummaryPanel({
   }, [reportingSummary]);
 
   return (
-    <Zone label="REPORTING SUMMARY">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold text-phosphor">30-Day Governance & Compliance Posture</span>
           <Button variant="outline" size="sm" onClick={() => void handleExport()} disabled={isExporting}>
-            {isExporting ? "EXPORTING…" : ""} EXPORT COMPLIANCE REPORT (CSV)
+            {isExporting ? "Exporting" : "Export compliance report"}
           </Button>
         </div>
 
         {!reportingSummary ? (
           <EmptyState message="Reporting summary is loading or not available yet..." />
         ) : (
-          <div className="grid min-h-0 flex-1 gap-[var(--zone-gap)] xl:grid-cols-[1fr_320px]">
-            <div className="flex min-h-0 flex-col border border-frame bg-panel p-4">
-              <div className="flex items-center justify-between pb-2 border-b border-hair mb-3">
-                <h4 className="text-sm font-semibold text-phosphor">Operational Pillars Volume</h4>
-                <span className="text-xs text-ghost">Multi-metric snapshot</span>
+          <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hair pb-2.5">
+                <h4 className="text-[13.5px] font-semibold text-phosphor">Operational pillars volume</h4>
+                <span className="text-[12px] text-ghost">30-day snapshot</span>
               </div>
-              <div className="min-h-[280px] flex-1 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 25, right: 20, left: -10, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_THEME.grid} vertical={false} />
-                    <XAxis dataKey="name" tick={{ fill: CHART_THEME.axis, fontSize: 11 }} tickLine={false} axisLine={{ stroke: CHART_THEME.grid }} />
-                    <YAxis tick={{ fill: CHART_THEME.axis, fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip
-                      cursor={{ fill: "rgba(255, 255, 255, 0.04)" }}
-                      contentStyle={{ backgroundColor: CHART_THEME.tooltipBg, borderColor: CHART_THEME.tooltipBorder, borderRadius: 0, color: CHART_THEME.text, fontSize: "12px" }}
-                      formatter={(value: number, _: any, entry: any) => [`${value} events`, entry.payload.label]}
-                    />
-                    <Bar dataKey="value" radius={[0, 0, 0, 0]} maxBarSize={72} label={{ position: "top", fill: CHART_THEME.text, fontSize: 11 }}>
-                      {chartData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="mt-5 flex flex-col gap-5">
+                {chartData.map((entry) => {
+                  const max = Math.max(1, ...chartData.map((item) => item.value));
+                  const pct = Math.min(100, Math.max(0, (entry.value / max) * 100));
+                  return (
+                    <div key={entry.name} className="flex flex-col gap-2">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[13px] text-phosphor">{entry.label}</span>
+                        <span className="font-mono text-[12.5px] tabular-nums text-dim">
+                          {formatCompact(entry.value)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full bg-hair" role="presentation">
+                        <div className="h-full" style={{ width: `${pct}%`, background: entry.color }} />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="grid min-h-0 auto-rows-fr gap-3">
+            <div className="kpi-strip grid-cols-1 content-start self-start">
               <MetricBlock label="Audit completeness" value={auditCompleteness ? formatPercent(auditCompleteness.completeness_pct) : "-"} helper="Evidence coverage" tone="teal" />
               <MetricBlock label="Block rate" value={controlEffectiveness ? formatPercent(controlEffectiveness.metrics?.block_rate_pct ?? 0) : "-"} helper="Compliance outcomes" tone="teal" />
               <MetricBlock label="Blocked value" value={formatEth(reportingSummary?.kpis?.blocked_value_eth ?? 0)} helper="Live risk impact" tone="amber" />

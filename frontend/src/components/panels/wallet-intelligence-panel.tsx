@@ -10,7 +10,7 @@ import { Zone, ZoneBody } from "@/components/ui/zone";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Search, Network, ArrowUpRight } from "lucide-react";
+import { Search, ArrowUpRight } from "lucide-react";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
@@ -33,9 +33,11 @@ type WalletRollup = {
 export default function WalletIntelligencePanel({
   alerts,
   contextQuery,
+  isLoading = false,
 }: {
   alerts: Alert[];
   contextQuery: string;
+  isLoading?: boolean;
 }) {
   const router = useRouter();
   const { notify } = useToast();
@@ -87,19 +89,8 @@ export default function WalletIntelligencePanel({
   }
 
   return (
-    <Zone label="WALLET INTELLIGENCE">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
-        <div className="shrink-0">
-          <div className="flex items-center gap-2">
-            <Network className="h-4 w-4 text-dim" />
-            <h3 className="text-sm font-semibold text-phosphor">Criminal-network detection &amp; AI scoring</h3>
-          </div>
-          <p className="mt-1 text-xs text-ghost">
-            Map counterparties, trace multi-hop flows, and score any wallet with the AI model. Pick a flagged wallet
-            below or enter an address to open the full drill-down.
-          </p>
-        </div>
-
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Input
@@ -113,18 +104,24 @@ export default function WalletIntelligencePanel({
             />
             <Search className="absolute left-2.5 top-2.5 h-3 w-3 text-dim" />
           </div>
-          <Button type="button" onClick={() => openWallet(query)} className="justify-center">
-            ANALYZE WALLET
+          <Button type="button" size="sm" variant="outline" onClick={() => openWallet(query)} className="justify-center min-h-[34px]">
+            Analyze wallet
           </Button>
         </div>
 
-        <div className="shrink-0 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
-          Flagged wallets from the current alert stream
+        <div className="shrink-0 text-[12.5px] text-ghost">
+          Flagged wallets in the current alert stream
         </div>
 
-        <div className="shrink-0 border border-frame rounded-none">
-          {wallets.length === 0 ? (
-            <div className="p-8 text-center font-mono text-xs text-ghost">NO WALLETS IN THE CURRENT ALERT STREAM</div>
+        <div className="shrink-0 overflow-x-auto">
+          {isLoading && wallets.length === 0 ? (
+            <div className="flex flex-col gap-2 py-1" aria-hidden="true">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <span key={index} className="skeleton h-8 w-full" />
+              ))}
+            </div>
+          ) : wallets.length === 0 ? (
+            <div className="empty-note">No wallets in the current alert stream</div>
           ) : (
             <div className="divide-y divide-frame">
               {wallets.map((wallet) => (
@@ -132,33 +129,36 @@ export default function WalletIntelligencePanel({
                   key={wallet.address}
                   type="button"
                   onClick={() => openWallet(wallet.address)}
-                  className="flex w-full items-center justify-between gap-3 bg-panel p-3 text-left text-xs transition-colors hover:bg-elev/40"
+                  className="flex w-full items-center gap-3 px-2 py-2.5 text-left transition-colors hover:bg-elev/30"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-mono font-bold text-phosphor">{formatAddress(wallet.address)}</span>
-                      <Badge variant={wallet.severity === "CRITICAL" || wallet.severity === "HIGH" ? "critical" : "medium"}>
-                        {wallet.severity}
-                      </Badge>
-                    </div>
-                    <p className="mt-0.5 font-mono text-[10px] text-ghost">
-                      {wallet.alerts} alert{wallet.alerts === 1 ? "" : "s"} · last seen{" "}
-                      {wallet.lastSeen ? formatDateTime(wallet.lastSeen) : "—"}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-hazard">{Number(wallet.risk).toFixed(0)}%</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-dim" />
-                  </div>
+                  <span className="w-[132px] shrink-0 truncate font-mono text-[13px] font-semibold text-phosphor">
+                    {formatAddress(wallet.address)}
+                  </span>
+                  <Badge
+                    variant={wallet.severity === "CRITICAL" || wallet.severity === "HIGH" ? "critical" : "medium"}
+                    className="shrink-0 capitalize"
+                  >
+                    {wallet.severity.toLowerCase()}
+                  </Badge>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ghost">
+                    {wallet.alerts} alert{wallet.alerts === 1 ? "" : "s"} · last seen{" "}
+                    {wallet.lastSeen ? formatDateTime(wallet.lastSeen) : "—"}
+                  </span>
+                  <span className="shrink-0 font-mono text-[12.5px] font-semibold text-hazard">
+                    {Number(wallet.risk).toFixed(0)}%
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-dim" />
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        <div className="shrink-0 font-mono text-[0.65rem] uppercase tracking-[0.06em] text-ghost">
-          Drill-down includes: flow graph · counterparty mix · AI deep scan · neural verdict
-        </div>
+        {isLoading && wallets.length === 0 ? null : (
+          <div className="shrink-0 border-t border-hair pt-3 text-[12px] text-ghost">
+            Drill-down includes flow graph, counterparty mix, AI deep scan and neural verdict.
+          </div>
+        )}
       </ZoneBody>
     </Zone>
   );

@@ -32,10 +32,8 @@ export function Zone({ label, meta, header, framed = true, className, children }
       ) : label ? (
         <div className="zone-head">
           <span className="zone-label">
-            {framed && "[ "}
             {label}
-            {meta && <span className="opacity-60">{meta}</span>}
-            {framed && " ]"}
+            {meta && <span className="opacity-70">{meta}</span>}
           </span>
         </div>
       ) : null}
@@ -49,12 +47,12 @@ export function ZoneBody({ className, children }: { className?: string; children
 }
 ZoneBody.displayName = "ZoneBody";
 
-/* Zone.Grid — 1px hairline grid (metric ribbons, ticker rows) */
+/* Zone.Grid — one divided strip (KPI ribbon, metrics). */
 export function ZoneGrid({ cols = 6, className, children }: { cols?: number; className?: string; children: React.ReactNode }) {
   return (
     <div
       className={cn(
-        "grid gap-px bg-frame",
+        "kpi-strip",
         { "grid-cols-2": cols === 2, "grid-cols-3": cols === 3, "grid-cols-4": cols === 4, "grid-cols-5": cols === 5, "grid-cols-6": cols === 6 },
         className
       )}
@@ -64,10 +62,11 @@ export function ZoneGrid({ cols = 6, className, children }: { cols?: number; cla
   );
 }
 
-/* Zone.Cell — one tile inside a ZoneGrid */
+/* Zone.Cell — one tile inside a ZoneGrid. Padding comes from the cell
+   content primitive so there is only one inset. */
 export function ZoneCell({ span = 1, className, children }: { span?: number; className?: string; children: React.ReactNode }) {
   return (
-    <div className={cn("bg-panel min-h-0", span !== 1 && `col-span-${span}`, className)}>
+    <div className={cn("min-h-0 min-w-0", span !== 1 && `col-span-${span}`, className)}>
       {children}
     </div>
   );

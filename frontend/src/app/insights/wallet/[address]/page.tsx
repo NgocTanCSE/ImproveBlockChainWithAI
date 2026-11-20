@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Database,
   Loader2,
+  RefreshCw,
   ShieldCheck,
   Terminal,
 } from "lucide-react";
@@ -30,9 +31,7 @@ import { useToast } from "@/lib/toast-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
-import { Readout } from "@/components/ui/readout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Zone, ZoneBody, ZoneCell } from "@/components/ui/zone";
 import { WalletIdentity } from "@/components/wallet/wallet-identity";
 import { WalletFlowGraph } from "@/components/wallet/wallet-flow-graph";
 import { WalletNetworkFindings } from "@/components/wallet/wallet-network-findings";
@@ -40,22 +39,23 @@ import { WalletCounterpartyMix } from "@/components/wallet/wallet-counterparty-m
 import { WalletDeepScan } from "@/components/wallet/wallet-deep-scan";
 import { WalletVerdict } from "@/components/wallet/wallet-verdict";
 import { WalletTransactions } from "@/components/wallet/wallet-transactions";
+import { WalletPanel } from "@/components/wallet/wallet-panel";
 import { formatEth } from "@/components/wallet/wallet-analytics";
 
 const ADDRESS_RE = /^0x[a-f0-9]{40}$/;
 
 function InsightFallback({ title }: { title: string }) {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-canvas text-ghost">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-canvas text-dim">
       <div className="flex flex-col items-center gap-3">
-        <Loader2 className="h-6 w-6 animate-spin text-dim" />
-        <p className="font-mono text-[0.6rem] uppercase tracking-[0.08em]">{title} initializing...</p>
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <p className="text-[13px]">{title} is loading</p>
       </div>
     </div>
   );
 }
 
-function KpiCell({
+function KpiCard({
   label,
   value,
   unit,
@@ -67,16 +67,23 @@ function KpiCell({
   tone?: "default" | "hazard" | "dim";
 }) {
   return (
-    <ZoneCell className="p-2.5">
-      <span className="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">{label}</span>
-      <Readout value={value} unit={unit} tone={tone} className="mt-1.5" />
-    </ZoneCell>
+    <div className="wallet-kpi">
+      <span className="wallet-kpi-label">{label}</span>
+      <span
+        className={`wallet-kpi-value ${
+          tone === "hazard" ? "text-hazard" : tone === "dim" ? "text-dim" : "text-phosphor"
+        }`}
+      >
+        {value}
+        {unit ? <span className="ml-1.5 font-sans text-[11px] font-normal text-ghost">{unit}</span> : null}
+      </span>
+    </div>
   );
 }
 
 export default function WalletInsightPage() {
   return (
-    <Suspense fallback={<InsightFallback title="Wallet Drill-down" />}>
+    <Suspense fallback={<InsightFallback title="Wallet intelligence" />}>
       <WalletInsightContent />
     </Suspense>
   );
@@ -108,6 +115,14 @@ function WalletInsightContent() {
 
   const autoScanRef = useRef<string>("");
   const scanLockRef = useRef(false);
+
+  // The workbench is a reading surface: drop the global CRT scanline/noise
+  // overlay while this page is mounted so data stays crisp, then restore it.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("no-grain");
+    return () => root.classList.remove("no-grain");
+  }, []);
 
   const riskQuery = useQuery({
     queryKey: ["walletRisk", address],
@@ -290,111 +305,128 @@ function WalletInsightContent() {
 
   const tabs = useMemo(
     () => [
-      { value: "transactions", label: "Transactions" },
-      { value: "graph", label: `Flow Graph${network ? ` · ${network.stats.nodes}` : ""}` },
-      { value: "ai", label: "AI Deep Scan" },
-      { value: "rpc", label: "Raw Chain Data" },
+      { value: "transactions", label: "Transactions", count: txsQuery.data?.length },
+      { value: "graph", label: "Flow graph", count: network?.stats.nodes },
+      { value: "ai", label: "AI deep scan" },
+      { value: "rpc", label: "Raw data" },
     ],
-    [network],
+    [network, txsQuery.data],
   );
 
   if (!valid) {
     return (
-      <div className="flex min-h-[100dvh] flex-col gap-3 bg-canvas p-3 text-phosphor md:p-4">
-        <div className="flex items-center gap-1.5 font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">
-          <Link href={`/reporting/dashboard${contextQuery}`} className="hover:text-hazard">
-            Sentinel
-          </Link>
-          <ChevronRight className="h-3 w-3" />
-          <span className="text-dim">Wallet Intelligence</span>
+      <div className="wallet-page min-h-[100dvh] bg-canvas px-4 py-6 text-phosphor md:px-6">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
+          <div className="flex items-center gap-2 text-[12.5px] text-dim">
+            <Link href={`/reporting/dashboard${contextQuery}`} className="transition-colors hover:text-phosphor">
+              Sentinel
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 text-ghost" />
+            <span className="text-phosphor">Wallet intelligence</span>
+          </div>
+          <WalletPanel title="Invalid address">
+            <div className="flex flex-col items-center gap-4 py-16 text-center">
+              <p className="max-w-lg break-all font-mono text-[15px] text-hazard">{rawAddress || "(empty)"}</p>
+              <p className="max-w-md text-[13px] leading-relaxed text-dim">
+                Expected a 42-character hex address (0x + 40 hex digits). Navigation and graph links are disabled for
+                malformed addresses.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => router.push(`/reporting/dashboard${contextQuery}`)}>
+                Back to dashboard
+              </Button>
+            </div>
+          </WalletPanel>
         </div>
-        <Zone label="INVALID ADDRESS">
-          <ZoneBody className="flex flex-col items-center gap-3 py-16 text-center">
-            <p className="font-mono text-[0.7rem] text-hazard">{rawAddress || "(empty)"}</p>
-            <p className="max-w-md font-mono text-[0.6rem] uppercase leading-relaxed tracking-[0.06em] text-ghost">
-              Expected a 42-character hex address (0x + 40 hex digits). Navigation and graph links are disabled for
-              malformed addresses.
-            </p>
-            <Button variant="outline" size="sm" onClick={() => router.push(`/reporting/dashboard${contextQuery}`)}>
-              Back to dashboard
-            </Button>
-          </ZoneBody>
-        </Zone>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-[100dvh] flex-col gap-[var(--zone-gap)] bg-canvas p-3 text-phosphor md:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.58rem] uppercase tracking-[0.08em]">
-        <div className="flex items-center gap-1.5 text-ghost">
+    <div className="wallet-page min-h-[100dvh] bg-canvas px-4 py-5 text-phosphor md:px-6 md:py-6">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-[var(--wallet-gap)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav className="flex items-center gap-2 text-[12.5px] text-dim" aria-label="Breadcrumb">
+            <Link
+              href={`/reporting/dashboard${contextQuery}`}
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-phosphor"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" /> Sentinel
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 text-ghost" />
+            <span className="text-phosphor">Wallet intelligence</span>
+          </nav>
           <Link
             href={`/reporting/dashboard${contextQuery}`}
-            className="flex items-center gap-1 text-ghost transition-colors hover:text-hazard"
+            className="inline-flex items-center gap-1.5 text-[12.5px] text-dim transition-colors hover:text-phosphor"
           >
-            <ShieldCheck className="h-3 w-3" /> Sentinel
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to dashboard
           </Link>
-          <ChevronRight className="h-3 w-3" />
-          <span className="text-dim">Wallet Intelligence</span>
         </div>
-        <Link
-          href={`/reporting/dashboard${contextQuery}`}
-          className="inline-flex items-center gap-1.5 text-ghost transition-colors hover:text-phosphor"
+
+        <WalletIdentity
+          address={address}
+          chain={chain}
+          result={result}
+          stats={stats}
+          loading={riskQuery.isLoading}
+          scanning={scanning}
+          error={riskError}
+          onRescan={() => void runScan(true)}
+          onExport={exportJson}
+        />
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <KpiCard
+            label="Net flow"
+            value={statsQuery.isLoading ? "—" : formatEth(netFlow, 2)}
+            unit="ETH"
+            tone="dim"
+          />
+          <KpiCard label="Total in" value={statsQuery.isLoading ? "—" : formatEth(totalIn, 2)} unit="ETH" />
+          <KpiCard label="Total out" value={statsQuery.isLoading ? "—" : formatEth(totalOut, 2)} unit="ETH" />
+          <KpiCard
+            label="Transactions"
+            value={statsQuery.isLoading ? "—" : String(transactionCount)}
+            tone="dim"
+          />
+          <KpiCard
+            label="Detections"
+            value={riskQuery.isLoading ? "—" : String(detectionCount)}
+            tone={detectionCount > 0 ? "hazard" : "dim"}
+          />
+        </div>
+
+        <Tabs
+          defaultValue="transactions"
+          className="w-full"
+          onValueChange={(value) => {
+            if (value === "rpc" && !chainData && !chainLoading) void loadChainData();
+          }}
         >
-          <ArrowLeft className="h-3 w-3" /> Back to context
-        </Link>
-      </div>
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-1 border border-frame bg-panel p-1">
+            {tabs.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className="h-9 flex-none gap-2 border-0 px-4 font-sans text-[12.5px] font-semibold normal-case tracking-normal text-dim transition-colors data-[state=active]:border-0 data-[state=active]:bg-elev data-[state=active]:text-phosphor hover:text-phosphor"
+              >
+                {tab.label}
+                {typeof tab.count === "number" ? (
+                  <span className="font-mono text-[11px] font-normal text-ghost">{tab.count}</span>
+                ) : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-      <WalletIdentity
-        address={address}
-        chain={chain}
-        result={result}
-        stats={stats}
-        loading={riskQuery.isLoading}
-        scanning={scanning}
-        error={riskError}
-        onRescan={() => void runScan(true)}
-        onExport={exportJson}
-      />
-
-      <div className="grid grid-cols-2 gap-px bg-frame lg:grid-cols-5">
-        <KpiCell
-          label="Net flow"
-          value={statsQuery.isLoading ? "—" : formatEth(netFlow)}
-          unit="ETH"
-          tone={netFlow < 0 ? "hazard" : "default"}
-        />
-        <KpiCell label="Total in" value={statsQuery.isLoading ? "—" : formatEth(totalIn)} unit="ETH" tone="dim" />
-        <KpiCell label="Total out" value={statsQuery.isLoading ? "—" : formatEth(totalOut)} unit="ETH" />
-        <KpiCell label="Transactions" value={statsQuery.isLoading ? "—" : String(transactionCount)} tone="dim" />
-        <KpiCell
-          label="Detections"
-          value={riskQuery.isLoading ? "—" : String(detectionCount)}
-          tone={detectionCount > 0 ? "hazard" : "dim"}
-        />
-      </div>
-
-      <Tabs
-        defaultValue="transactions"
-        className="w-full"
-        onValueChange={(value) => {
-          if (value === "rpc" && !chainData && !chainLoading) void loadChainData();
-        }}
-      >
-        <TabsList className="w-full justify-start">
-          {tabs.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-        <TabsContent value="transactions">
-          <Zone
-            label="TRANSFERS"
-            meta={<Badge variant="outline">{txsQuery.data?.length ?? 0} ROWS</Badge>}
-          >
-            <ZoneBody className="p-2">
+          <TabsContent value="transactions" className="mt-4">
+            <WalletPanel
+              title="Transfers"
+              meta={
+                txsQuery.data
+                  ? `${txsQuery.data.length} loaded${txsQuery.data.length >= 100 ? " (latest 100)" : ""}`
+                  : "Loading"
+              }
+            >
               <WalletTransactions
                 transactions={txsQuery.data ?? []}
                 loading={txsQuery.isLoading}
@@ -403,22 +435,24 @@ function WalletInsightContent() {
                 onReload={() => void txsQuery.refetch()}
                 onInvalidAddress={openInvalidAddress}
               />
-            </ZoneBody>
-          </Zone>
-        </TabsContent>
+            </WalletPanel>
+          </TabsContent>
 
-        <TabsContent value="graph">
-          <div className="flex flex-col gap-[var(--zone-gap)]">
-            <Zone
-              label="MULTI-HOP FLOW GRAPH"
-              meta={
-                <span className="ml-2 inline-flex items-center gap-1">
-                  <Badge variant="outline">{depth} HOPS</Badge>
-                  {highlightCount > 0 && <Badge variant="high">{highlightCount} HIGHLIGHTED</Badge>}
-                </span>
-              }
-            >
-              <ZoneBody className="p-2">
+          <TabsContent value="graph" className="mt-4">
+            <div className="flex flex-col gap-[var(--wallet-gap)]">
+              <WalletPanel
+                title="Flow graph"
+                meta={
+                  network
+                    ? `${network.stats.nodes} wallets · ${network.stats.edges} links · ${network.stats.total_edge_value_eth.toFixed(2)} ETH`
+                    : undefined
+                }
+                actions={
+                  highlightCount > 0 ? (
+                    <span className="text-[12px] text-hazard">{highlightCount} highlighted</span>
+                  ) : null
+                }
+              >
                 <WalletFlowGraph
                   network={network}
                   loading={networkQuery.isLoading || networkQuery.isFetching}
@@ -439,11 +473,9 @@ function WalletInsightContent() {
                   }}
                   onInvalidAddress={openInvalidAddress}
                 />
-              </ZoneBody>
-            </Zone>
+              </WalletPanel>
 
-            <Zone label="NETWORK FINDINGS">
-              <ZoneBody className="p-2">
+              <WalletPanel title="Network findings">
                 <WalletNetworkFindings
                   network={network}
                   loading={networkQuery.isLoading}
@@ -451,11 +483,9 @@ function WalletInsightContent() {
                   onHighlight={setHighlight}
                   onOpen={(value) => router.push(`/insights/wallet/${value}${contextQuery}`)}
                 />
-              </ZoneBody>
-            </Zone>
+              </WalletPanel>
 
-            <Zone label="COUNTERPARTY MIX">
-              <ZoneBody className="p-2">
+              <WalletPanel title="Counterparty mix">
                 <WalletCounterpartyMix
                   network={network}
                   loading={networkQuery.isLoading}
@@ -464,15 +494,13 @@ function WalletInsightContent() {
                   onInvalidAddress={openInvalidAddress}
                   onReload={() => void networkQuery.refetch()}
                 />
-              </ZoneBody>
-            </Zone>
-          </div>
-        </TabsContent>
+              </WalletPanel>
+            </div>
+          </TabsContent>
 
-        <TabsContent value="ai">
-          <div className="grid grid-cols-1 gap-[var(--zone-gap)] xl:grid-cols-12">
-            <Zone label="AI DEEP SCAN" className="xl:col-span-7">
-              <ZoneBody className="p-2">
+          <TabsContent value="ai" className="mt-4">
+            <div className="grid grid-cols-1 gap-[var(--wallet-gap)] xl:grid-cols-12">
+              <WalletPanel title="AI deep scan" className="xl:col-span-7">
                 <WalletDeepScan
                   result={result}
                   history={historyQuery.data ?? []}
@@ -481,88 +509,83 @@ function WalletInsightContent() {
                   scanning={scanning}
                   onRescan={() => void runScan(true)}
                 />
-              </ZoneBody>
-            </Zone>
+              </WalletPanel>
 
-            <Zone label="NEURAL VERDICT" className="xl:col-span-5">
-              <ZoneBody className="p-2">
+              <WalletPanel title="Verdict" className="xl:col-span-5 self-start">
                 <WalletVerdict
                   result={result}
                   loading={riskQuery.isLoading}
                   actionBusy={actionBusy}
                   onAction={(kind) => void handleAction(kind)}
                 />
-              </ZoneBody>
-            </Zone>
-          </div>
-        </TabsContent>
+              </WalletPanel>
+            </div>
+          </TabsContent>
 
-        <TabsContent value="rpc">
-          <Zone
-            label="RAW CHAIN DATA"
-            meta={<Badge variant="outline">DATABASE SNAPSHOT</Badge>}
-          >
-            <ZoneBody className="p-2">
+          <TabsContent value="rpc" className="mt-4">
+            <WalletPanel
+              title="Database snapshot"
+              actions={
+                <Button variant="outline" size="sm" onClick={() => void loadChainData()} disabled={chainLoading}>
+                  {chainLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  Refresh
+                </Button>
+              }
+            >
               {chainLoading ? (
                 <div className="flex flex-col items-center justify-center gap-3 py-16">
-                  <Loader2 className="h-6 w-6 animate-spin text-dim" />
-                  <p className="font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost">
-                    Reading balance, stats, risk and graph payloads...
-                  </p>
+                  <Loader2 className="h-5 w-5 animate-spin text-dim" />
+                  <p className="text-[13px] text-dim">Reading balance, stats, risk and graph payloads…</p>
                 </div>
               ) : chainData ? (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <Database className="h-4 w-4 text-dim" />
-                    <span className="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-dim">
-                      Local database payload — no external RPC is configured
-                    </span>
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-2 text-[12.5px] text-dim">
+                    <Database className="h-4 w-4" />
+                    <span>Exact rows behind this page, fetched from the backend API.</span>
                   </div>
-                  <pre className="max-h-[560px] overflow-auto border border-frame bg-deck p-3 font-mono text-[0.62rem] leading-relaxed text-dim">
+                  <pre className="max-h-[560px] overflow-auto border border-frame bg-canvas p-4 font-mono text-[12px] leading-relaxed text-dim">
                     {JSON.stringify(chainData, null, 2)}
                   </pre>
                   <div className="flex justify-end">
                     <Button variant="outline" size="sm" onClick={() => void loadChainData()} disabled={chainLoading}>
-                      <Terminal className="h-3 w-3" /> Refresh payload
+                      <Terminal className="h-3.5 w-3.5" /> Reload payload
                     </Button>
                   </div>
                 </div>
               ) : chainError ? (
                 <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-                  <p className="font-mono text-[0.62rem] uppercase tracking-[0.06em] text-hazard">{chainError}</p>
+                  <p className="text-[13px] text-hazard">{chainError}</p>
                   <Button variant="outline" size="sm" onClick={() => void loadChainData()}>
                     Retry
                   </Button>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+                <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
                   <Database className="h-8 w-8 text-ghost" strokeWidth={1.25} />
-                  <p className="max-w-sm font-mono text-[0.62rem] uppercase leading-relaxed tracking-[0.06em] text-ghost">
-                    Inspect the exact rows behind this page: balance, aggregate stats, risk assessment, 2-hop graph and
-                    the latest transactions.
+                  <p className="max-w-sm text-[13px] leading-relaxed text-dim">
+                    Inspect the exact rows behind this page: balance, aggregate stats, risk assessment, graph and the
+                    latest transactions.
                   </p>
                   <Button variant="outline" size="sm" onClick={() => void loadChainData()}>
-                    Load database snapshot
+                    Load snapshot
                   </Button>
                 </div>
               )}
-            </ZoneBody>
-          </Zone>
-        </TabsContent>
-      </Tabs>
+            </WalletPanel>
+          </TabsContent>
+        </Tabs>
 
-      {riskQuery.isLoading && !result && (
-        <div className="flex items-center justify-center gap-2 border border-frame bg-deck py-2">
-          <Loader2 className="h-3 w-3 animate-spin text-dim" />
-          <span className="font-mono text-[0.55rem] uppercase tracking-[0.06em] text-ghost">
-            Fetching assessment...
-          </span>
-        </div>
-      )}
+        {riskQuery.isLoading && !result && (
+          <div className="flex items-center justify-center gap-2 border border-frame bg-panel py-3">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-dim" />
+            <span className="text-[12.5px] text-dim">Fetching assessment…</span>
+          </div>
+        )}
 
-      {!riskQuery.isLoading && !network && !networkError && (
-        <Empty message="Network data will appear once the wallet has transactions in the selected chain." />
-      )}
+        {!riskQuery.isLoading && !network && !networkError && (
+          <Empty message="Network data will appear once the wallet has transactions in the selected chain." />
+        )}
+      </div>
     </div>
   );
 }

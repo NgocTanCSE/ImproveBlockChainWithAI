@@ -26,10 +26,12 @@ export default function PolicyRulesPanel({
   policies,
   reportingSummary,
   contextQuery,
+  isLoading = false,
 }: {
   policies: PolicyRuleItem[];
   reportingSummary: ReportingSummary | null;
   contextQuery: string;
+  isLoading?: boolean;
 }) {
   const { notify } = useToast();
   const [mutablePolicies, setMutablePolicies] = useState(policies);
@@ -197,7 +199,7 @@ export default function PolicyRulesPanel({
     setIsMutating(true);
     try {
       const response = await fetchAPI(`/api/ops/compliance/policy-rules/${encodeURIComponent(policy.id)}`, {
-        method: "DELETE",
+        method: "Delete",
       });
       if (!response.ok) {
         const message = await response.text();
@@ -220,57 +222,51 @@ export default function PolicyRulesPanel({
 
   return (
     <>
-    <Zone label="POLICY RULES">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
 
         <ZoneGrid cols={4} className="hidden sm:grid">
-          <ZoneCell className="p-2.5"><MetricBlock label="Active rules" value={formatCompact(reportingSummary?.kpis?.policy_rules_active ?? mutablePolicies.filter((item) => item.is_active).length)} helper="Enforcement surface" tone="amber" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Total policies" value={formatCompact(policies.length)} helper="All policy records" tone="teal" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Avg threshold" value={`${avgThreshold.toFixed(1)}`} helper="Risk floor" tone="slate" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Blocked total" value={formatCompact(reportingSummary?.kpis?.blocked_total ?? 0)} helper="30-day impact" tone="rose" /></ZoneCell>
-        </ZoneGrid>
-        <ZoneGrid cols={4} className="hidden sm:grid">
-          <ZoneCell className="p-2.5"><MetricBlock label="Notifications sent" value={formatCompact(reportingSummary?.kpis?.notifications_sent ?? 0)} helper="Delivery trail" tone="violet" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Audit events" value={formatCompact(reportingSummary?.kpis?.audit_events ?? 0)} helper="Evidence trail" tone="emerald" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Notify-on-block" value={formatCompact(rulesWithNotify)} helper="Governance enabled" tone="teal" /></ZoneCell>
-          <ZoneCell className="p-2.5"><MetricBlock label="Inactive" value={formatCompact(inactivePolicies)} helper="Needs review" tone="amber" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Active rules" value={formatCompact(reportingSummary?.kpis?.policy_rules_active ?? mutablePolicies.filter((item) => item.is_active).length)} helper="Enforcement surface" tone="amber" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Total policies" value={formatCompact(policies.length)} helper="All policy records" tone="teal" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Avg threshold" value={`${avgThreshold.toFixed(1)}`} helper="Risk floor" tone="slate" /></ZoneCell>
+          <ZoneCell><MetricBlock label="Blocked total" value={formatCompact(reportingSummary?.kpis?.blocked_total ?? 0)} helper="30-day impact" tone="rose" /></ZoneCell>
         </ZoneGrid>
 
         <div className="flex flex-wrap items-center gap-2">
           <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
             <Button type="button" onClick={() => setIsModalOpen(true)} variant="outline" size="sm">
-              <Plus className="h-3 w-3" /> ADD POLICY
+              <Plus className="h-3 w-3" /> Add policy
             </Button>
             <DialogContent className="border-hair bg-panel text-phosphor sm:max-w-[480px]">
               <DialogHeader>
-                <DialogTitle className="text-xl font-semibold">CREATE NEW POLICY RULE</DialogTitle>
-                <DialogDescription className="text-ghost font-mono text-[0.65rem] uppercase tracking-wider">
+                <DialogTitle className="text-xl font-semibold">Create policy rule</DialogTitle>
+                <DialogDescription className="text-ghost font-mono text-[12.5px] tracking-wider">
                   Define a new guardrail for automated transaction enforcement.
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-5 py-4">
                 <div className="grid gap-2">
-                  <Label htmlFor="rule_name" className="text-xs uppercase tracking-wider text-phosphor">Rule Name</Label>
+                  <Label htmlFor="rule_name" className="text-xs tracking-wider text-phosphor">Rule Name</Label>
                   <Input id="rule_name" placeholder="e.g. Block High Velocity Wallet" value={newPolicy.rule_name} onChange={(e) => setNewPolicy({ ...newPolicy, rule_name: e.target.value })} className="border-hair bg-elev" />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="description" className="text-xs uppercase tracking-wider text-phosphor">Description (Optional)</Label>
+                  <Label htmlFor="description" className="text-xs tracking-wider text-phosphor">Description (Optional)</Label>
                   <Input id="description" placeholder="Detailed rationale for this rule" value={newPolicy.description} onChange={(e) => setNewPolicy({ ...newPolicy, description: e.target.value })} className="border-hair bg-elev" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label htmlFor="min_risk" className="text-xs uppercase tracking-wider text-phosphor">Min Risk Score (0-100)</Label>
+                    <Label htmlFor="min_risk" className="text-xs tracking-wider text-phosphor">Min Risk Score (0-100)</Label>
                     <Input id="min_risk" type="number" min="0" max="100" value={newPolicy.min_risk_score} onChange={(e) => setNewPolicy({ ...newPolicy, min_risk_score: Number(e.target.value) })} className="border-hair bg-elev" />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="priority" className="text-xs uppercase tracking-wider text-phosphor">Priority</Label>
+                    <Label htmlFor="priority" className="text-xs tracking-wider text-phosphor">Priority</Label>
                     <Input id="priority" type="number" value={newPolicy.priority} onChange={(e) => setNewPolicy({ ...newPolicy, priority: Number(e.target.value) })} className="border-hair bg-elev" />
                   </div>
                 </div>
               </div>
               <DialogFooter className="mt-2 flex items-center justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsModalOpen(false)}>CANCEL</Button>
-                <Button disabled={isMutating} onClick={() => void handleCreatePolicySubmit()}>{isMutating ? "CREATING…" : "CREATE POLICY"}</Button>
+                <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+                <Button disabled={isMutating} onClick={() => void handleCreatePolicySubmit()}>{isMutating ? "Creating" : "Create policy"}</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -285,50 +281,58 @@ export default function PolicyRulesPanel({
             <option value="inactive">Inactive only</option>
           </select>
           <Button type="button" onClick={() => void reloadPolicies()} variant="ghost" size="sm">
-            <RefreshCw className="h-3 w-3" /> REFRESH
+            <RefreshCw className="h-3 w-3" /> Refresh
           </Button>
         </div>
 
-        <div className="shrink-0 border border-frame rounded-none">
+        <div className="shrink-0 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead><button type="button" onClick={() => onSort("rule")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">Rule</button></TableHead>
-                <TableHead><button type="button" onClick={() => onSort("threshold")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">Threshold</button></TableHead>
-                <TableHead><button type="button" onClick={() => onSort("priority")} className="hover:text-phosphor uppercase text-[0.625rem] tracking-wider">Priority</button></TableHead>
-                <TableHead>NOTIFY</TableHead>
-                <TableHead>ACTIVE</TableHead>
-                <TableHead>ACTIONS</TableHead>
-                <TableHead>DETAIL</TableHead>
+                <TableHead><button type="button" onClick={() => onSort("rule")} className="hover:text-phosphor text-[12px] tracking-wider">Rule</button></TableHead>
+                <TableHead><button type="button" onClick={() => onSort("threshold")} className="hover:text-phosphor text-[12px] tracking-wider">Threshold</button></TableHead>
+                <TableHead><button type="button" onClick={() => onSort("priority")} className="hover:text-phosphor text-[12px] tracking-wider">Priority</button></TableHead>
+                <TableHead>Notify</TableHead>
+                <TableHead>Active</TableHead>
+                <TableHead>Actions</TableHead>
+                <TableHead>Detail</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pagedPolicies.map((policy) => (
+              {isLoading && pagedPolicies.length === 0 ? (
+                Array.from({ length: 8 }).map((_, index) => (
+                  <TableRow key={`skeleton-${index}`}>
+                    <TableCell colSpan={7} className="py-2">
+                      <span className="skeleton block h-6 w-full" />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : pagedPolicies.map((policy) => (
                 <tr key={policy.id} className="border-b border-hair hover:bg-elev/40 transition-colors">
-                  <TableCell className="font-mono text-[0.65rem]">{policy.rule_name}</TableCell>
-                  <TableCell className="font-mono text-[0.65rem] text-right">{policy.min_risk_score}</TableCell>
-                  <TableCell className="font-mono text-[0.65rem] text-right">{policy.priority}</TableCell>
-                  <TableCell><Badge variant={policy.notify_on_block ? "live" : "medium"}>{policy.notify_on_block ? "YES" : "NO"}</Badge></TableCell>
-                  <TableCell><Badge variant={policy.is_active ? "safe" : "medium"}>{policy.is_active ? "ENABLED" : "DISABLED"}</Badge></TableCell>
+                  <TableCell className="font-mono text-[12.5px]">{policy.rule_name}</TableCell>
+                  <TableCell className="font-mono text-[12.5px] text-right">{policy.min_risk_score}</TableCell>
+                  <TableCell className="font-mono text-[12.5px] text-right">{policy.priority}</TableCell>
+                  <TableCell><Badge variant={policy.notify_on_block ? "live" : "medium"}>{policy.notify_on_block ? "Yes" : "No"}</Badge></TableCell>
+                  <TableCell><Badge variant={policy.is_active ? "safe" : "medium"}>{policy.is_active ? "Enabled" : "Disabled"}</Badge></TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      <Button type="button" disabled={isMutating} onClick={() => void handleTogglePolicy(policy)} variant="outline" size="sm">{policy.is_active ? "DISABLE" : "ENABLE"}</Button>
-                      <Button type="button" disabled={isMutating} onClick={() => void handleDeletePolicy(policy)} variant="ghost" size="sm">DELETE</Button>
+                      <Button type="button" disabled={isMutating} onClick={() => void handleTogglePolicy(policy)} variant="outline" size="sm">{policy.is_active ? "Disable" : "Enable"}</Button>
+                      <Button type="button" disabled={isMutating} onClick={() => void handleDeletePolicy(policy)} variant="ghost" size="sm">Delete</Button>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <button type="button" onClick={() => setSelectedPolicy(policy)} className="text-dim hover:text-hazard font-mono uppercase text-[0.65rem] tracking-wider">POLICY</button>
+                    <button type="button" onClick={() => setSelectedPolicy(policy)} className="text-dim hover:text-hazard font-mono text-[12.5px] tracking-normal">View</button>
                   </TableCell>
                 </tr>
               ))}
-              {pagedPolicies.length === 0 ? (
+              {!isLoading && pagedPolicies.length === 0 ? (
                 <TableRow><TableCell colSpan={7} className="text-center text-ghost">No policies match current filters.</TableCell></TableRow>
               ) : null}
             </TableBody>
           </Table>
         </div>
 
-        <TablePager
+        {isLoading && sortedPolicies.length === 0 ? null : <TablePager
           page={page}
           totalPages={totalPages}
           onPrev={() => setPage((prev) => Math.max(1, prev - 1))}
@@ -337,15 +341,15 @@ export default function PolicyRulesPanel({
           pageSize={pageSize}
           pageSizeOptions={pageSizeOptions}
           onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-        />
+        />}
       </ZoneBody>
     </Zone>
 
       <DetailDialog
         open={selectedPolicy !== null}
         onClose={() => setSelectedPolicy(null)}
-        title={selectedPolicy ? selectedPolicy.rule_name : "POLICY"}
-        subtitle={selectedPolicy ? `${selectedPolicy.is_active ? "ENABLED" : "DISABLED"} · PRIORITY ${selectedPolicy.priority}` : undefined}
+        title={selectedPolicy ? selectedPolicy.rule_name : "Policy"}
+        subtitle={selectedPolicy ? `${selectedPolicy.is_active ? "Enabled" : "Disabled"} · priority ${selectedPolicy.priority}` : undefined}
       >
         {selectedPolicy ? (
           <div>

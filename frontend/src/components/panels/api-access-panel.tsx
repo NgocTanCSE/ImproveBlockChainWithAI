@@ -155,7 +155,7 @@ function ApiAccessPanel() {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k.id);
     if (isUuid) {
       try {
-        const res = await fetchAPI(`/api/ops/system/api-keys/${encodeURIComponent(k.id)}`, { method: "DELETE" });
+        const res = await fetchAPI(`/api/ops/system/api-keys/${encodeURIComponent(k.id)}`, { method: "Delete" });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.detail || "Failed to revoke API key");
@@ -194,32 +194,32 @@ function ApiAccessPanel() {
 
   if (isLoading) {
     return (
-      <Zone label="API ACCESS">
+      <Zone>
         <ZoneBody className="flex items-center justify-center py-12">
           <RefreshCw className="h-5 w-5 text-dim animate-spin mr-2" />
-          <span className="font-mono text-xs text-dim uppercase tracking-wider">Loading API credentials…</span>
+          <span className="font-mono text-xs text-dim tracking-wider">Loading API credentials…</span>
         </ZoneBody>
       </Zone>
     );
   }
 
   return (
-    <Zone label="API ACCESS">
+    <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
 
         {/* — Ribbon: 4 macro metrics — */}
         <ZoneGrid cols={4} className="hidden sm:grid">
-          <ZoneCell className="p-2.5">
-            <MetricBlock label="Active API Keys" value={String(displayKeys.length)} helper="Provisioned — 100% authorized" tone="teal" />
+          <ZoneCell>
+            <MetricBlock label="Active API keys" value={String(displayKeys.length)} helper="Provisioned — 100% authorized" tone="teal" />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
-            <MetricBlock label="Daily Rate Usage" value="284.5k" helper="/ 1.0M · 28.4% consumed" tone="slate" />
+          <ZoneCell>
+            <MetricBlock label="Daily rate usage" value="284.5k" helper="/ 1.0M · 28.4% consumed" tone="slate" />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
-            <MetricBlock label="Ingest Latency" value="3.8ms" helper="Target &lt; 20ms · Optimal" tone="teal" />
+          <ZoneCell>
+            <MetricBlock label="Ingest latency" value="3.8ms" helper="Target < 20 ms · optimal" tone="teal" />
           </ZoneCell>
-          <ZoneCell className="p-2.5">
-            <MetricBlock label="Webhook Endpoints" value="3 Active" helper="Receivers · 99.8% delivery SLA" tone="teal" />
+          <ZoneCell>
+            <MetricBlock label="Webhook endpoints" value="3 active" helper="Receivers · 99.8% delivery SLA" tone="teal" compact />
           </ZoneCell>
         </ZoneGrid>
 
@@ -231,12 +231,12 @@ function ApiAccessPanel() {
               <ZoneBody className="flex flex-col gap-3 min-h-0">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-sm font-bold text-phosphor flex items-center gap-2"><Key className="h-3 w-3 text-dim" />Provisioned API Credentials</h4>
-                    <p className="text-xs text-ghost mt-0.5">Cryptographic keys for programmatic risk evaluation</p>
+                    <h4 className="text-sm font-bold text-phosphor flex items-center gap-2"><Key className="h-3 w-3 text-dim" />Provisioned API credentials</h4>
+                    <p className="text-xs text-ghost mt-0.5">Keys for programmatic risk evaluation</p>
                   </div>
                   {!showGenerateModal && (
-                    <Button type="button" onClick={() => setShowGenerateModal(true)} variant="destructive" size="sm">
-                      NEW KEY
+                    <Button type="button" onClick={() => setShowGenerateModal(true)} variant="outline" size="sm">
+                      New key
                     </Button>
                   )}
                 </div>
@@ -256,36 +256,36 @@ function ApiAccessPanel() {
                         ))}
                         <option value="default-tenant">Blockchain Sentinel Default</option>
                       </select>
-                      <Button type="button" onClick={handleGenerateKey} variant="default" size="sm">CREATE</Button>
-                      <Button type="button" onClick={() => setShowGenerateModal(false)} variant="outline" size="sm">CANCEL</Button>
+                      <Button type="button" onClick={handleGenerateKey} variant="default" size="sm">Create</Button>
+                      <Button type="button" onClick={() => setShowGenerateModal(false)} variant="outline" size="sm">Cancel</Button>
                     </div>
                   </div>
                 )}
 
-                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
+                <div className="space-y-1.5 pr-1 sm:max-h-[340px] sm:overflow-y-auto">
                   {displayKeys.map((k) => (
                     <div
                       key={k.id}
-                      className="p-3 rounded-none border border-frame bg-elev/40 hover:border-frame/60 transition-colors flex items-center justify-between gap-3 text-xs font-mono"
+                      className="flex items-center justify-between gap-3 border-b border-hair px-3 py-3 font-mono text-[12px] last:border-0"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="font-sans font-bold text-phosphor truncate">{k.name}</span>
-                          <span className={cn("px-1.5 py-0.2 rounded-none text-[9px] font-bold uppercase border", envBadge(k.environment))}>
+                          <span className={cn("px-1.5 py-0.2 rounded-none text-[12px] font-bold border", envBadge(k.environment))}>
                             {k.environment}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="bg-panel px-2 py-0.5 rounded-none text-[11px] text-dim border border-frame truncate max-w-[280px]">
+                          <span className="max-w-[280px] truncate bg-deck px-2 py-0.5 text-[12px] text-dim">
                             {k.key}
                           </span>
-                          <button type="button" onClick={() => handleCopy(k.key)} className="text-ghost hover:text-hazard transition-colors p-1" title="Copy Key">COPY</button>
+                          <button type="button" onClick={() => handleCopy(k.key)} className="text-ghost hover:text-hazard transition-colors p-1" title="Copy Key">Copy</button>
                         </div>
-                        <div className="text-[10px] text-ghost font-sans mt-1">
+                        <div className="text-[12px] text-ghost font-sans mt-1">
                           Quota: {k.quota_limit} · Used: {k.last_used} · Created {k.created}
                         </div>
                       </div>
-                      <button type="button" onClick={() => handleRevoke(k)} className="text-hazard hover:underline text-[11px] shrink-0 font-sans cursor-pointer">Revoke</button>
+                      <button type="button" onClick={() => handleRevoke(k)} className="text-hazard hover:underline text-[12px] shrink-0 font-sans cursor-pointer">Revoke</button>
                     </div>
                   ))}
                 </div>
@@ -298,30 +298,30 @@ function ApiAccessPanel() {
             <Zone framed={false} className="flex flex-col min-h-0">
               <ZoneBody className="flex flex-col gap-3 min-h-0">
                 <div className="pb-3 border-b border-hair">
-                  <h4 className="text-sm font-bold text-phosphor">Webhook Ingestion Status</h4>
-                  <p className="text-xs text-ghost mt-0.5">Real-time alert delivery status for client endpoints</p>
+                  <h4 className="text-sm font-bold text-phosphor">Webhook ingestion status</h4>
+                  <p className="text-xs text-ghost mt-0.5">Alert delivery status for client endpoints</p>
                 </div>
 
                 <div className="space-y-2 mb-4">
-                  <div className="p-3 rounded-none border border-frame bg-elev/40">
+                  <div className="border-b border-hair px-3 py-3 last:border-0">
                     <div className="flex items-center justify-between text-xs font-mono mb-1">
                       <span className="text-phosphor font-bold">GBV Primary Endpoint</span>
-                      <span className="text-phosphor font-semibold flex items-center gap-1">200 OK</span>
+                      <span className="text-phosphor font-semibold flex items-center gap-1">200 · ok</span>
                     </div>
-                    <p className="text-[11px] text-ghost font-mono truncate">https://api.gbv.com/v1/hooks…</p>
-                    <div className="text-[10px] text-dim flex justify-between mt-2 font-mono">
+                    <p className="text-[12px] text-ghost font-mono truncate">https://api.gbv.com/v1/hooks…</p>
+                    <div className="text-[12px] text-dim flex justify-between mt-2 font-mono">
                       <span>Latency: 34ms</span>
                       <span>Deliveries: 42.1k / day</span>
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-none border border-frame bg-elev/40">
+                  <div className="border-b border-hair px-3 py-3 last:border-0">
                     <div className="flex items-center justify-between text-xs font-mono mb-1">
                       <span className="text-phosphor font-bold">Partner Banking Rail (Techcombank)</span>
-                      <span className="text-phosphor font-semibold flex items-center gap-1">200 OK</span>
+                      <span className="text-phosphor font-semibold flex items-center gap-1">200 · ok</span>
                     </div>
-                    <p className="text-[11px] text-ghost font-mono truncate">https://bank-pay.techcombank.com/v2/webhook…</p>
-                    <div className="text-[10px] text-dim flex justify-between mt-2 font-mono">
+                    <p className="text-[12px] text-ghost font-mono truncate">https://bank-pay.techcombank.com/v2/webhook…</p>
+                    <div className="text-[12px] text-dim flex justify-between mt-2 font-mono">
                       <span>Latency: 48ms</span>
                       <span>Deliveries: 18.4k / day</span>
                     </div>
@@ -330,15 +330,15 @@ function ApiAccessPanel() {
                   <div className="p-3 rounded-none border border-hazard-hair bg-hazard-glass">
                     <div className="flex items-center justify-between text-xs font-mono mb-1">
                       <span className="text-hazard-muted font-bold flex items-center gap-1"><ShieldAlert className="h-3 w-3" />Legacy Backup Webhook</span>
-                      <span className="text-hazard font-semibold flex items-center gap-1">503 ERROR</span>
+                      <span className="text-hazard font-semibold flex items-center gap-1">503 · error</span>
                     </div>
-                    <p className="text-[11px] text-ghost font-mono truncate">https://legacy.testbank.io/v1/webhook…</p>
-                    <p className="text-[10px] text-hazard mt-1">Endpoint returned 503 Service Unavailable (3 consecutive retries)</p>
+                    <p className="text-[12px] text-ghost font-mono truncate">https://legacy.testbank.io/v1/webhook…</p>
+                    <p className="text-[12px] text-hazard mt-1">Endpoint returned 503 Service Unavailable (3 consecutive retries)</p>
                   </div>
                 </div>
 
                 <Button type="button" onClick={handlePingAll} variant="outline" className="w-full justify-center">
-                  <RefreshCw className="h-3 w-3" /> PING ALL WEBHOOK ENDPOINTS
+                  <RefreshCw className="h-3 w-3" /> Ping all webhooks
                 </Button>
               </ZoneBody>
             </Zone>

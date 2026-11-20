@@ -2,7 +2,6 @@
 Rate limiter for transfer endpoints.
 
 Simple in-memory rate limiter with sliding window.
-Redis-ready interface for production scaling.
 """
 
 import time

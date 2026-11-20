@@ -10,7 +10,6 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 from app.agent.base import AgentResult, AgentAction
-from app.agent.trace import trace_event, new_trace_id, now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -70,10 +69,6 @@ class Graph:
             session: Any = None, session_id: Optional[str] = None,
             wallet_address: Optional[str] = None) -> State:
         state = State(message=message, wallet_address=wallet_address)
-        trace_id = new_trace_id()
-        sid = session_id or (context or {}).get("session_id")
-        if sid:
-            trace_event(sid, trace_id, "graph.start", {"graph": self.name, "entry": self._entry})
         node_name = self._entry
         visited = set(); steps = 0; max_steps = 6
         while node_name and node_name in self._nodes and node_name not in visited and steps < max_steps:
@@ -92,9 +87,6 @@ class Graph:
                     nxt = e.dst; break
             node_name = nxt; steps += 1
         state.final_answer = state.analysis[-1]["answer"] if state.analysis else ""
-        if sid:
-            trace_event(sid, trace_id, "graph.done", {"nodes_run": [a["node"] for a in state.analysis],
-                    "final_answer_len": len(state.final_answer)})
         return state
 
 

@@ -37,7 +37,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={item.id}
             className={[
-              "pointer-events-auto flex items-start gap-2 border-l-2 px-3 py-2 font-mono text-[0.65rem] uppercase tracking-[0.05em]",
+              "pointer-events-auto flex items-start gap-2 border-l-2 px-3 py-2 text-[12.5px] leading-relaxed",
               item.tone === "success"
                 ? "border-l-phosphor border-frame bg-deck text-phosphor"
                 : item.tone === "error"

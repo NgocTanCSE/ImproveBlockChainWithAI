@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 
 export function Empty({ message, action }: { message: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
-      <p className="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost max-w-xs">{message}</p>
+    <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+      <p className="max-w-sm text-[13px] leading-relaxed text-ghost">{message}</p>
       {action && <div>{action}</div>}
     </div>
   );
