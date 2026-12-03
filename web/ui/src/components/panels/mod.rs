@@ -201,9 +201,88 @@ pub fn OverviewPanel() -> impl IntoView {
     let alerts = move || data.recent_alerts.get();
     let blocked = move || data.blocked_transfers.get();
     let flow = move || data.flow_stats.get();
+    let critical_share = move || {
+        let stats = data.dashboard_stats.get();
+        let total = stats
+            .as_ref()
+            .map(|value| value.overview.total_alerts)
+            .unwrap_or(0);
+        let critical = stats
+            .as_ref()
+            .map(|value| value.overview.critical_alerts)
+            .unwrap_or(0);
+        if total > 0 {
+            critical as f64 / total as f64 * 100.0
+        } else {
+            0.0
+        }
+    };
+    let threat_rows = move || {
+        let stats = data.dashboard_stats.get();
+        [
+            (
+                "Money laundering",
+                stats
+                    .as_ref()
+                    .map(|value| value.money_laundering.wallet_count)
+                    .unwrap_or(0),
+            ),
+            (
+                "Manipulation",
+                stats
+                    .as_ref()
+                    .map(|value| value.manipulation.wallet_count)
+                    .unwrap_or(0),
+            ),
+            (
+                "Scam / honeypot",
+                stats
+                    .as_ref()
+                    .map(|value| value.scam.wallet_count)
+                    .unwrap_or(0),
+            ),
+        ]
+    };
 
     view! {
         <div class="flex flex-col gap-4">
+            <div class="grid gap-4 xl:grid-cols-[300px_1fr]">
+                <div class="zone flex items-center gap-5 p-5">
+                    <div class="score-ring shrink-0" style=move || format!("--score: {:.1}", critical_share())>
+                        <div class="text-center">
+                            <p class="font-mono text-[30px] font-black leading-none tracking-[-0.06em] text-phosphor">
+                                {move || format!("{:.0}", critical_share())}
+                                <span class="text-[0.8rem] text-ghost">"%"</span>
+                            </p>
+                            <p class="mt-1 font-mono text-[0.5rem] uppercase tracking-[0.1em] text-ghost">"critical"</p>
+                        </div>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-hazard">"Risk posture"</p>
+                        <h2 class="mt-1 text-xl font-black tracking-[-0.04em] text-phosphor">"Live exposure"</h2>
+                        <p class="mt-1 text-[11.5px] leading-relaxed text-ghost">
+                            "Critical share of open alerts, straight from the live API."
+                        </p>
+                    </div>
+                </div>
+                <div class="zone flex flex-col justify-center gap-3 p-5">
+                    <p class="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-ghost">"Threat categories"</p>
+                    {move || {
+                        let rows = threat_rows();
+                        let max = rows.iter().map(|(_, value)| *value).max().unwrap_or(0).max(1);
+                        rows.into_iter().map(|(label, value)| view! {
+                            <div class="flex items-center gap-3">
+                                <span class="w-36 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-dim">{label}</span>
+                                <div class="h-2 flex-1 overflow-hidden rounded-full bg-elev">
+                                    <div class="h-full rounded-full bg-hazard" style=format!("width: {:.1}%", value as f64 / max as f64 * 100.0)></div>
+                                </div>
+                                <span class="w-12 text-right font-mono text-[0.65rem] text-phosphor">{format_compact(value as f64)}</span>
+                            </div>
+                        }).collect_view()
+                    }}
+                </div>
+            </div>
+
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
                 <Kpi label="Wallets" value=format_compact(overview().map(|value| value.total_wallets).unwrap_or(0) as f64) hint="Monitored addresses" />
                 <Kpi label="Alerts" value=format_compact(data.total_alert_count.get() as f64) hint="All open signals" />
