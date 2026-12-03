@@ -22,7 +22,7 @@ import {
   type WalletStats,
   type WalletTransaction,
 } from "@/lib/api";
-import { DEMO_WALLET_ADDRESS } from "@/lib/demo";
+import { DEMO_WALLET_ADDRESS, DEMO_DATA_LABEL } from "@/lib/demo";
 import { formatAddress, formatEthValue, formatDate } from "@/lib/utils";
 import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
 import { Readout } from "@/components/ui/readout";
@@ -75,7 +75,15 @@ export default function UserWallet() {
       <Zone label="WALLET" meta={`// ${riskLabel} RISK`}>
         <ZoneBody className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-phosphor">Wallet Control</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-phosphor">Wallet Control</h1>
+              <span
+                className="border border-hazard-hair bg-hazard-glass px-2 py-0.5 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-hazard"
+                title="Synthetic demo wallet, not a real account"
+              >
+                {DEMO_DATA_LABEL}
+              </span>
+            </div>
             <div className="mt-1.5 flex items-center gap-2">
               <span className="font-mono text-[0.7rem] text-dim">{walletAddress}</span>
               <button

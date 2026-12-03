@@ -67,6 +67,15 @@ function LiveDashboard() {
     data.loadLiveData("manual");
   }, [data]);
 
+  const onLogout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Cookie removal is best-effort; the redirect still clears the UI.
+    }
+    router.replace("/login");
+  }, [router]);
+
   const panelInfo = getPanelInfo(activeFeature);
   const panel = getPanel(activeFeature, data);
   const feature = getFeatureById(activeFeature);
@@ -128,6 +137,9 @@ function LiveDashboard() {
                 <Button variant="outline" size="sm" onClick={refresh} disabled={data.isLoading}>
                   <RefreshCw className={cn("h-3.5 w-3.5", data.isLoading && "animate-spin")} />
                   Refresh
+                </Button>
+                <Button variant="outline" size="sm" onClick={onLogout}>
+                  Log out
                 </Button>
               </div>
             </header>

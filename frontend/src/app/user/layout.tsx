@@ -1,8 +1,8 @@
 "use client";
 
-import { ReactNode } from "react";
+import { ReactNode, useCallback } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -30,6 +30,16 @@ const navItems = [
 
 export default function UserLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const onLogout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Best effort: still leave the authenticated area.
+    }
+    router.replace("/login");
+  }, [router]);
 
   return (
     <div className="min-h-[100dvh] bg-canvas text-phosphor font-sans">
@@ -74,8 +84,15 @@ export default function UserLayout({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="border-t border-frame px-3 py-2.5 font-mono text-[0.55rem] uppercase leading-relaxed tracking-[0.08em] text-ghost">
-            <p>Session // Demo</p>
-            <p className="text-dim">No authentication required</p>
+            <p>Session // Demo wallet</p>
+            <p className="text-dim">Authenticated session</p>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="mt-2 w-full border border-frame px-2 py-1 text-[0.6rem] uppercase tracking-[0.06em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard"
+            >
+              Log out
+            </button>
           </div>
         </aside>
 

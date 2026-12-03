@@ -1,0 +1,16 @@
+# gitleaks configuration for the secret-scan job.
+#
+# All default rules stay enabled. The only allowlist entry is the well-known
+# Anvil/Hardhat default account #0 private key: it is public, funded only on a
+# local throwaway chain, and is used by the traffic-injection dev script. No
+# real credential is allowlisted.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public local test-chain account, not a real credential"
+
+regexes = [
+  '''0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80''',
+]

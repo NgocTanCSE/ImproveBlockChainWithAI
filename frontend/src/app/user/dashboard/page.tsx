@@ -17,7 +17,7 @@ import {
   fetchWalletBalance,
   type UserHistory,
 } from "@/lib/api";
-import { DEMO_WALLET_ADDRESS, demoUser } from "@/lib/demo";
+import { DEMO_WALLET_ADDRESS, DEMO_DATA_LABEL, demoUser } from "@/lib/demo";
 import { formatAddress, formatDate } from "@/lib/utils";
 import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
 import { Readout } from "@/components/ui/readout";
@@ -73,6 +73,12 @@ export default function UserDashboard() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="border border-hazard-hair bg-hazard-glass px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-hazard"
+              title="Synthetic demo wallet, not a real account"
+            >
+              {DEMO_DATA_LABEL}
+            </span>
             <Badge variant="live">Live</Badge>
             <span className="border border-frame bg-deck px-2 py-1 font-mono text-[0.6rem] text-dim">
               {formatAddress(walletAddress)}

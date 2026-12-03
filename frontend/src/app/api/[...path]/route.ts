@@ -1,27 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AUTH_COOKIE_NAME, stripAuthCookie } from "@/lib/auth-cookie";
 
 const GATEWAY_URL = process.env.BACKEND_URL || "http://api-gateway:8001";
 const BACKEND_FALLBACK_URL = process.env.BACKEND_FALLBACK_URL || "http://localhost:8000";
 
-function buildBackendUrl(request: NextRequest, params: { path: string[] }): string {
-  const path = params.path.join("/");
-  const searchParams = request.nextUrl.searchParams.toString();
-  return `${GATEWAY_URL}/${path}${searchParams ? `?${searchParams}` : ""}`;
-}
-
 function forwardHeaders(request: NextRequest): Headers {
   const headers = new Headers();
   const contentType = request.headers.get("content-type");
-  const authorization = request.headers.get("authorization");
   const accept = request.headers.get("accept");
-  const cookie = request.headers.get("cookie") || "";
 
-  if (contentType) headers.set("content-type", contentType);
+  // Prefer an explicit Authorization header; otherwise exchange the httpOnly
+  // login cookie for a Bearer token. The token is never logged.
+  const authorization = request.headers.get("authorization");
+  const cookieToken = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   if (authorization) {
     headers.set("authorization", authorization);
+  } else if (cookieToken) {
+    headers.set("authorization", `Bearer ${cookieToken}`);
   }
+
+  if (contentType) headers.set("content-type", contentType);
   if (accept) headers.set("accept", accept);
-  if (cookie) headers.set("cookie", cookie);
+
+  // Forward only non-auth cookies; the backend must not see sentinel_token.
+  const cookies = stripAuthCookie(request.headers.get("cookie"));
+  if (cookies) headers.set("cookie", cookies);
 
   const origin = request.headers.get("origin");
   const referer = request.headers.get("referer");
@@ -59,9 +62,6 @@ async function proxy(request: NextRequest, params: { path: string[] }, method: s
   const searchParams = request.nextUrl.searchParams.toString();
   const path = params.path.join("/");
   const query = searchParams ? `?${searchParams}` : "";
-
-
-
 
   const requestBody = method === "GET" || method === "DELETE" ? undefined : await request.text();
 

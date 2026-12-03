@@ -3,15 +3,11 @@ const nextConfig = {
   swcMinify: true,
   typescript: { ignoreBuildErrors: false },
   eslint: { ignoreDuringBuilds: false },
-  async rewrites() {
-    const backendUrl = process.env.BACKEND_URL || "http://127.0.0.1:8000";
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${backendUrl}/:path*`,
-      },
-    ];
-  },
+  // `/api/*` is intentionally NOT rewritten here. Every backend call goes
+  // through `src/app/api/[...path]/route.ts`, which is the only place that
+  // exchanges the httpOnly login cookie for an `Authorization: Bearer` header.
+  // A blanket rewrite would bypass that exchange and forward unauthenticated
+  // requests straight to the backend.
 };
 
 export default nextConfig;

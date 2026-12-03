@@ -6,6 +6,7 @@ import { useToast } from "@/lib/toast-context";
 import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
 import { fetchAPI } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Empty } from "@/components/ui/empty";
 import { MetricBlock } from "../dashboard-utils";
 
 interface OrgItem {
@@ -19,86 +20,6 @@ interface OrgItem {
   sla: string;
   chains: string[];
 }
-
-const DEFAULT_ENTERPRISE_ORGS: OrgItem[] = [
-  {
-    id: "org-tcb-01",
-    name: "Techcombank Digital Asset Bridge",
-    slug: "techcombank-onchain",
-    category: "Banking",
-    tier: "Tier 1 Enterprise",
-    status: "Active",
-    api_calls: 1842500,
-    sla: "99.99%",
-    chains: ["ETH", "BSC"],
-  },
-  {
-    id: "org-bin-02",
-    name: "Binance Institutional Custody",
-    slug: "binance-custody",
-    category: "Exchange",
-    tier: "Global Exchange",
-    status: "Active",
-    api_calls: 1421300,
-    sla: "99.99%",
-    chains: ["ETH", "BSC", "ARB"],
-  },
-  {
-    id: "org-vtb-03",
-    name: "VietinBank Web3 Vault Rail",
-    slug: "vietinbank-clearing",
-    category: "Banking",
-    tier: "Tier 1 Enterprise",
-    status: "Active",
-    api_calls: 892100,
-    sla: "99.95%",
-    chains: ["ETH"],
-  },
-  {
-    id: "org-okx-04",
-    name: "OKX Settlement Liquidity Hub",
-    slug: "okx-institution",
-    category: "Exchange",
-    tier: "Global Exchange",
-    status: "Active",
-    api_calls: 452000,
-    sla: "99.90%",
-    chains: ["ETH", "OP"],
-  },
-  {
-    id: "org-demo-05",
-    name: "Blockchain Sentinel Demo Gateway",
-    slug: "blockchain-sentinel-demo",
-    category: "Sandbox",
-    tier: "Sandbox Gateway",
-    status: "Active",
-    api_calls: 125400,
-    sla: "100.0%",
-    chains: ["EVM Local"],
-  },
-  {
-    id: "org-vndc-06",
-    name: "VNDC Digital Payment Rail",
-    slug: "vndc-clearing",
-    category: "Fintech",
-    tier: "Fintech Partner",
-    status: "STANDBY",
-    api_calls: 94200,
-    sla: "99.85%",
-    chains: ["BSC"],
-  },
-  {
-    id: "org-cb-07",
-    name: "Coinbase Prime Institutional Vault",
-    slug: "coinbase-prime-node",
-    category: "Exchange",
-    tier: "Global Exchange",
-    status: "Active",
-    api_calls: 318000,
-    sla: "99.99%",
-    chains: ["ETH"],
-  },
-];
 
 function OrganizationPanel() {
   const [apiOrgs, setApiOrgs] = useState<any[]>([]);
@@ -135,22 +56,23 @@ function OrganizationPanel() {
 
 
   const allOrgs = useMemo(() => {
-    if (!apiOrgs.length) return DEFAULT_ENTERPRISE_ORGS;
-    return apiOrgs.map((o: any): OrgItem => ({
-      id: o.id || `org-${Date.now()}`,
-      name: o.name || "Unnamed Organization",
-      slug: o.slug || "unnamed-org",
-      category: o.category || "Fintech",
-      tier: o.tier || "Fintech Partner",
-      status: (["Active", "STANDBY", "MAINTENANCE"].includes(o.status)
-        ? o.status
-        : o.is_active
-          ? "Active"
-          : "STANDBY") as OrgItem["status"],
-      api_calls: typeof o.api_calls === "number" ? o.api_calls : Number(o.api_calls || 0),
-      sla: o.sla || "99.9%",
-      chains: Array.isArray(o.chains) ? (o.chains as string[]) : ["ETH"],
-    }));
+    return apiOrgs
+      .filter((o: any) => o && (typeof o.id === "string" || typeof o.id === "number") && o.id !== "")
+      .map((o: any): OrgItem => ({
+        id: o.id,
+        name: o.name || "Unnamed Organization",
+        slug: o.slug || "unnamed-org",
+        category: o.category || "Fintech",
+        tier: o.tier || "Fintech Partner",
+        status: (["Active", "STANDBY", "MAINTENANCE"].includes(o.status)
+          ? o.status
+          : o.is_active
+            ? "Active"
+            : "STANDBY") as OrgItem["status"],
+        api_calls: typeof o.api_calls === "number" ? o.api_calls : Number(o.api_calls || 0),
+        sla: o.sla || "n/a",
+        chains: Array.isArray(o.chains) ? (o.chains as string[]) : [],
+      }));
   }, [apiOrgs]);
 
   const displayOrgs = useMemo(
@@ -171,11 +93,11 @@ function OrganizationPanel() {
   }, [displayOrgs, searchTerm, categoryFilter]);
 
   const handleCreateOrg = async () => {
-    const name = window.prompt("Enter Organization Name (ví dụ: Techcombank Custody):");
+    const name = window.prompt("Enter organization name:");
     if (!name || !name.trim()) return;
-    const slug = window.prompt("Enter Unique Slug (lowercase, e.g. techcombank-vault):");
+    const slug = window.prompt("Enter unique slug (lowercase, e.g. partner-vault):");
     if (!slug || !slug.trim()) return;
-    const contactEmail = window.prompt("Enter Contact Email (e.g. ops@partner.com):");
+    const contactEmail = window.prompt("Enter contact email (e.g. ops@partner.com):");
     if (!contactEmail || !contactEmail.trim()) return;
 
     try {
@@ -200,6 +122,22 @@ function OrganizationPanel() {
     }
   };
 
+  const orgSla = useMemo(() => {
+    const values = allOrgs
+      .map((org) => Number.parseFloat(org.sla))
+      .filter((value) => Number.isFinite(value));
+    if (!values.length) return "n/a";
+    return `${Math.min(...values).toFixed(2)}%`;
+  }, [allOrgs]);
+
+  const chainCount = useMemo(() => {
+    const chains = new Set<string>();
+    for (const org of allOrgs) {
+      for (const chain of org.chains) chains.add(chain);
+    }
+    return chains.size;
+  }, [allOrgs]);
+
   return (
     <Zone>
       <ZoneBody className="flex flex-col gap-[var(--zone-gap)]">
@@ -207,8 +145,8 @@ function OrganizationPanel() {
       <ZoneGrid cols={4} className="grid-cols-2 md:grid-cols-4">
         <ZoneCell><MetricBlock label="Total partners" value={String(allOrgs.length)} helper={`${allOrgs.filter(o => o.status === "Active").length} active gateways`} tone="teal" /></ZoneCell>
         <ZoneCell><MetricBlock label="30-day API calls" value={allOrgs.reduce((sum, o) => sum + (o.api_calls || 0), 0).toLocaleString()} helper="Across all partners" tone="slate" /></ZoneCell>
-        <ZoneCell><MetricBlock label="Enterprise SLA" value="99.98%" helper="Zero latency breaches" tone="teal" /></ZoneCell>
-        <ZoneCell><MetricBlock label="Cross-chain rails" value="3" helper="Ethereum · BSC · Arbitrum" tone="slate" /></ZoneCell>
+        <ZoneCell><MetricBlock label="Lowest partner SLA" value={orgSla} helper="Worst configured target" tone="teal" /></ZoneCell>
+        <ZoneCell><MetricBlock label="Cross-chain rails" value={String(chainCount)} helper="Distinct chains in use" tone="slate" /></ZoneCell>
       </ZoneGrid>
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -253,6 +191,26 @@ function OrganizationPanel() {
 
       <div className="shrink-0 overflow-x-auto">
         <div className="overflow-x-auto">
+          {filteredOrgs.length === 0 ? (
+            <Empty
+              message={
+                allOrgs.length === 0
+                  ? "No organizations yet. Create one to issue API keys and track partner activity."
+                  : "No organizations match the current filter."
+              }
+              action={
+                allOrgs.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleCreateOrg}
+                    className="inline-flex min-h-9 items-center gap-2 border border-frame bg-phosphor px-3 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90"
+                  >
+                    Create organization
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : (
           <table className="data-table text-left">
             <thead className="sticky top-0 z-10">
               <tr>
@@ -341,6 +299,7 @@ function OrganizationPanel() {
               ))}
             </tbody>
           </table>
+          )}
         </div>
       </div>
 
@@ -484,21 +443,37 @@ function OrganizationPanel() {
                 type="button"
                 onClick={async () => {
                   const updated = { ...editOrg, ...editDraft } as OrgItem;
+                  const previous = editOrg;
 
-                  setLocalOrgs((prev) => ({ ...prev, [editOrg.id]: updated }));
+                  setLocalOrgs((prev) => ({ ...prev, [updated.id]: updated }));
 
                   try {
-                    await fetchAPI(
-                      `/api/ops/system/organizations/${editOrg.id}`,
+                    const res = await fetchAPI(
+                      `/api/ops/system/organizations/${encodeURIComponent(String(updated.id))}`,
                       {
                         method: "PUT",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(updated),
                       }
-                    ).catch(() => null);
-                  } catch {}
-                  notify(`Organization "${updated.name}" updated`, "success");
-                  setEditOrg(null);
+                    );
+                    if (!res.ok) {
+                      const err = await res.json().catch(() => ({}));
+                      throw new Error(err.detail || "Failed to update organization");
+                    }
+                    notify(`Organization "${updated.name}" updated`, "success");
+                    setEditOrg(null);
+                    fetchOrgs();
+                  } catch (err: any) {
+                    // Roll the optimistic row back so the table never shows an
+                    // edit the backend rejected.
+                    setLocalOrgs((prev) => {
+                      const next = { ...prev };
+                      if (previous) next[String(previous.id)] = previous;
+                      else delete next[String(updated.id)];
+                      return next;
+                    });
+                    notify(err?.message || "Failed to update organization", "error");
+                  }
                 }}
                 className="px-3 py-1.5 text-xs font-bold rounded-none bg-hazard text-canvas hover:bg-hazard/90"
               >

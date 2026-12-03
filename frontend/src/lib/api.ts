@@ -596,6 +596,28 @@ export async function sendProtectedTransfer(
   });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
+    // The backend refuses blocked transfers with HTTP 403 (same contract as /send).
+    // The envelope keeps the structured detail under error.details.
+    if (res.status === 403 && body) {
+      const record = body as { error?: { details?: unknown }; detail?: unknown; status?: string };
+      const fromEnvelope =
+        record.error?.details && typeof record.error.details === "object"
+          ? (record.error.details as Record<string, unknown>)
+          : null;
+      const fromDetail =
+        record.detail && typeof record.detail === "object"
+          ? (record.detail as Record<string, unknown>)
+          : null;
+      const resolved = fromEnvelope ?? fromDetail ?? (body as Record<string, unknown>);
+      if (resolved.blocked === true || resolved.status === "blocked") {
+        return {
+          status: "blocked",
+          requires_confirmation: false,
+          receiver_risk: Number(resolved.receiver_risk ?? resolved.risk ?? 0),
+          message: String(resolved.message ?? resolved.reason ?? "Transfer blocked"),
+        } as TransferResponse;
+      }
+    }
     throw new Error(extractErrorMessage(body, `Failed to send transfer (${res.status})`));
   }
   const payload = await res.json();

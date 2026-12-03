@@ -276,7 +276,7 @@ export function useDashboardData(currentChain: string, { notify }: { notify?: (m
     socket.on("new-threat", (threat) => {
       notify?.(`Critical threat detected on ${threat.chain}: ${threat.address}`, "error");
       setRecentAlerts(prev => [{
-        alert_id: Math.random().toString(36).substring(7),
+        alert_id: globalThis.crypto?.randomUUID?.() ?? "ws-" + Date.now(),
         alert_type: "REAL_TIME_DETECTION",
         severity: threat.level,
         wallet_address: threat.address,

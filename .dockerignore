@@ -15,4 +15,8 @@ frontend/public/*.css
 *.iml
 .git/
 .hg/
+backend/.venv_verify/
+.venv_verify/
+.pytest_cache/
+*.tsbuildinfo
 .DS_Store

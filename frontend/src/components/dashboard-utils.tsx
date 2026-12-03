@@ -471,8 +471,10 @@ export function MetricCard({ label, value, hint, accentClass }: { label: string;
 }
 
 /* MetricBlock — flat KPI text block. The surrounding strip supplies the
-   frame and dividers; hazard is applied only to a non-zero value. */
+   frame and dividers; hazard is applied only to a non-zero value. Quiet tones
+   use the dim step of the monochrome ladder, neutral ones the ghost step. */
 const HAZARD_TONES = new Set(["hazard", "amber", "rose", "red", "orange", "danger", "critical"]);
+const NEUTRAL_TONES = new Set(["slate", "gray", "grey", "neutral", "info", "violet", "purple", "ghost"]);
 
 export function MetricBlock({
   label,
@@ -490,13 +492,19 @@ export function MetricBlock({
 }) {
   const numeric = Number(value.replace(/[^0-9.,-]/g, "").replace(/,/g, ""));
   const isZero = Number.isFinite(numeric) && numeric === 0;
-  const isHazard = HAZARD_TONES.has((tone || "").toLowerCase()) && !isZero;
+  const normalizedTone = (tone || "").toLowerCase();
+  const isHazard = HAZARD_TONES.has(normalizedTone) && !isZero;
+  const valueTone = isHazard
+    ? "text-hazard"
+    : NEUTRAL_TONES.has(normalizedTone)
+      ? "text-ghost"
+      : "text-dim";
   return (
     <div className="kpi-cell">
       <p className="kpi-label">{label}</p>
       <p
         className={cn(
-          isHazard ? "text-hazard" : "text-phosphor",
+          valueTone,
           compact
             ? "truncate font-sans text-[15px] font-semibold leading-tight"
             : "kpi-value",

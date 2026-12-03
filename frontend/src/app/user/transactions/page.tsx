@@ -13,7 +13,7 @@ import {
   fetchWalletTransactionHistory,
   type WalletTransaction,
 } from "@/lib/api";
-import { DEMO_WALLET_ADDRESS } from "@/lib/demo";
+import { DEMO_WALLET_ADDRESS, DEMO_DATA_LABEL } from "@/lib/demo";
 import { formatAddress, formatDate } from "@/lib/utils";
 import { Zone, ZoneBody, ZoneGrid, ZoneCell } from "@/components/ui/zone";
 import { Readout } from "@/components/ui/readout";
@@ -92,7 +92,15 @@ export default function UserTransactions() {
       <Zone label="TRANSACTIONS" meta={<Badge variant="outline">{filteredTxs.length} ROWS</Badge>}>
         <ZoneBody className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-phosphor">Transaction Ledger</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-phosphor">Transaction Ledger</h1>
+              <span
+                className="border border-hazard-hair bg-hazard-glass px-2 py-0.5 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-hazard"
+                title="Synthetic demo wallet, not a real account"
+              >
+                {DEMO_DATA_LABEL}
+              </span>
+            </div>
             <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
               {formatAddress(walletAddress)} {"// full transfer history"}
             </p>

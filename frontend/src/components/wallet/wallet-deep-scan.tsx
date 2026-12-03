@@ -252,6 +252,11 @@ export function WalletDeepScan({
               </RadarChart>
             </ResponsiveContainer>
           </div>
+          <p className="border-t border-frame px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-ghost">
+            Source per axis: agent confidence × 100 · ML fraud = model score · Network = graph risk
+            (risky node share + cycles + hubs + bridges + pass-through + blacklisted); the deep-scan
+            proxy is the fallback while the graph loads.
+          </p>
         </div>
 
         <div className="flex flex-col gap-4 lg:col-span-7">

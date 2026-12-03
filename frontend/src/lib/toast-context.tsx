@@ -1,11 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 
 type ToastTone = "success" | "error" | "info" | "warning";
 
 type ToastItem = {
-  id: number;
+  id: string;
   message: string;
   tone: ToastTone;
 };
@@ -16,11 +16,20 @@ type ToastContextValue = {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+function createToastId(fallbackCounter: number): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    `toast-${Date.now().toString(36)}-${fallbackCounter.toString(36)}`
+  );
+}
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const toastCounter = useRef(0);
 
   const notify = useCallback((message: string, tone: ToastTone = "info") => {
-    const id = Date.now() + Math.floor(Math.random() * 10000);
+    toastCounter.current += 1;
+    const id = createToastId(toastCounter.current);
     setItems((prev) => [...prev, { id, message, tone }]);
     window.setTimeout(() => {
       setItems((prev) => prev.filter((item) => item.id !== id));
@@ -62,5 +71,3 @@ export function useToast() {
   }
   return context;
 }
-
-
