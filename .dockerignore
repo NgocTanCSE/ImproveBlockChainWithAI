@@ -20,3 +20,5 @@ backend/.venv_verify/
 .pytest_cache/
 *.tsbuildinfo
 .DS_Store
+web/.tailwindcss
+web/styles.generated.css

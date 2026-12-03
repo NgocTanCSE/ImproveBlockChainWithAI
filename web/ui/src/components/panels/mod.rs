@@ -1,1 +1,980 @@
-//! Dashboard panels. R3 owns this directory; one module per panel.
+//! Dashboard panels. Feature id -> panel mapping copied from
+//! `frontend/src/components/live/panel-registry.tsx`.
+
+use leptos::prelude::*;
+use serde_json::Value;
+use wasm_bindgen::JsCast;
+use wasm_bindgen_futures::spawn_local;
+
+use crate::api::{
+    self, AuditGap, CaseItem, DiagnosticLog, FeatureConfig, ModelRegistryItem, NotificationEvent,
+    PipelineMetric, PolicyRule, WalletScanResult,
+};
+use crate::components::badge::Badge;
+use crate::components::empty::Empty;
+use crate::components::input::Input;
+use crate::components::table::{Table, TableBody, TableCell, TableHead, TableHeader, TableRow};
+use crate::components::wallet::wallet_flow_graph::WalletFlowGraph;
+use crate::components::zone::{Zone, ZoneBody};
+use crate::dashboard_data::DashboardData;
+use crate::format::{format_address_dash, format_compact, format_date_time, format_eth_units};
+
+pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
+    match feature_id {
+        0 => (
+            "Live Overview",
+            "Wallet population, flow, alerts and transfer interventions",
+        ),
+        3 => ("Sentinel Wallet", "External wallet application"),
+        4 => (
+            "Alert Queue",
+            "Real-time threat alarms with risk-level segregation",
+        ),
+        5 => (
+            "Case Queue",
+            "Active security tickets requiring analyst attention",
+        ),
+        6 => (
+            "Notifications",
+            "Delivery trail for sent security notifications",
+        ),
+        7 => (
+            "Policy Rules",
+            "Active detection triggers and AML guardrails",
+        ),
+        8 => ("Audit", "Audit completeness and assurance gap analysis"),
+        9 => ("Batch Upload", "Bulk CSV ingestion for ML scoring"),
+        10 => ("Reporting", "30-day executive compliance and risk report"),
+        11 => (
+            "Feature Store",
+            "Feature catalog and registered signal expressions",
+        ),
+        12 => (
+            "Model Registry",
+            "Model artifacts, versions and deployment posture",
+        ),
+        13 => ("Organizations", "Partner bank and exchange accounts"),
+        14 => ("API Access", "API keys and connection health"),
+        15 => (
+            "Pipeline Ops",
+            "Throughput and decode latency from the ingest pipeline",
+        ),
+        16 => (
+            "Diagnostics Logs",
+            "System diagnostics, API monitoring and error tracking",
+        ),
+        17 => ("SLO", "Service-level metrics and endpoint health"),
+        18 => (
+            "Data Integrity",
+            "Data integrity controls and module readiness",
+        ),
+        19 => ("Settings", "Project configuration and model updates"),
+        21 => (
+            "Wallet Intelligence",
+            "Criminal-network mapping and AI risk scoring",
+        ),
+        _ => ("Dashboard", "Unified operations console"),
+    }
+}
+
+pub fn render_panel(feature_id: i64) -> Option<AnyView> {
+    match feature_id {
+        0 => Some(OverviewPanel().into_any()),
+        4 => Some(AlertQueuePanel().into_any()),
+        5 => Some(CaseQueuePanel().into_any()),
+        6 => Some(NotificationPanel().into_any()),
+        7 => Some(PolicyRulesPanel().into_any()),
+        8 => Some(AuditPanel().into_any()),
+        9 => Some(BatchUploadPanel().into_any()),
+        10 => Some(ReportingSummaryPanel().into_any()),
+        11 => Some(FeatureStorePanel().into_any()),
+        12 => Some(ModelRegistryPanel().into_any()),
+        13 => Some(OrganizationPanel().into_any()),
+        14 => Some(ApiAccessPanel().into_any()),
+        15 => Some(PipelinePanel().into_any()),
+        16 => Some(DiagnosticsLogsPanel().into_any()),
+        17 => Some(SloPanel().into_any()),
+        18 => Some(DataIntegrityPanel().into_any()),
+        21 => Some(WalletIntelligencePanel().into_any()),
+        _ => None,
+    }
+}
+
+#[component]
+pub fn ExternalRoutePanel(
+    #[prop(into)] route: String,
+    #[prop(into)] label: String,
+) -> impl IntoView {
+    view! {
+        <div class="flex flex-col items-center justify-center gap-4 rounded-[28px] border border-dashed border-frame bg-white/70 px-6 py-16 text-center">
+            <h3 class="text-lg font-bold tracking-tight text-phosphor">{format!("{label} is a dedicated page")}</h3>
+            <p class="max-w-sm text-[12px] leading-relaxed text-ghost">
+                "This module renders inside a separate application route and is not available as an inline panel."
+            </p>
+            <a
+                href=route
+                class="inline-flex items-center gap-2 rounded-full bg-hazard px-5 py-2.5 text-[12.5px] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(255,74,28,0.85)]"
+            >
+                {format!("Open {label}")}
+            </a>
+        </div>
+    }
+}
+
+#[component]
+pub fn SettingsEmptyPanel() -> impl IntoView {
+    view! {
+        <Zone label="SETTINGS">
+            <ZoneBody class="flex flex-col items-center gap-3 py-14 text-center">
+                <p class="text-[13px] leading-relaxed text-dim">
+                    "Settings is not rendered as an inline panel on this surface."
+                </p>
+                <a class="text-[12.5px] text-hazard underline" href="/reporting/dashboard?feature=0">
+                    "Back to Live Overview"
+                </a>
+            </ZoneBody>
+        </Zone>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
+#[component]
+fn Kpi(
+    #[prop(into)] label: String,
+    #[prop(into)] value: String,
+    #[prop(into)] hint: String,
+) -> impl IntoView {
+    view! {
+        <div class="flex flex-col gap-1 rounded-[20px] border border-frame bg-white px-4 py-3">
+            <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">{label}</span>
+            <span class="font-mono text-[22px] font-semibold tracking-[-0.04em] text-phosphor">{value}</span>
+            <span class="text-[11px] text-ghost">{hint}</span>
+        </div>
+    }
+}
+
+fn simple_table(headers: Vec<&'static str>, rows: Vec<Vec<String>>) -> AnyView {
+    if rows.is_empty() {
+        return view! { <Empty message="No rows returned by the API.".to_string() /> }.into_any();
+    }
+    view! {
+        <Table>
+            <TableHeader>
+                <TableRow>
+                    {headers.into_iter().map(|header| view! { <TableHead>{header}</TableHead> }).collect_view()}
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {rows.into_iter().map(|row| view! {
+                    <TableRow>
+                        {row.into_iter().map(|cell| view! { <TableCell><span class="text-[11.5px] text-dim">{cell}</span></TableCell> }).collect_view()}
+                    </TableRow>
+                }).collect_view()}
+            </TableBody>
+        </Table>
+    }.into_any()
+}
+
+fn risk_variant(score: f64) -> &'static str {
+    if score >= 90.0 {
+        "critical"
+    } else if score >= 70.0 {
+        "high"
+    } else if score >= 50.0 {
+        "medium"
+    } else {
+        "low"
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 0 — Overview
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn OverviewPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    let overview = move || data.dashboard_stats.get().map(|stats| stats.overview);
+    let alerts = move || data.recent_alerts.get();
+    let blocked = move || data.blocked_transfers.get();
+    let flow = move || data.flow_stats.get();
+
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
+                <Kpi label="Wallets" value=format_compact(overview().map(|value| value.total_wallets).unwrap_or(0) as f64) hint="Monitored addresses" />
+                <Kpi label="Alerts" value=format_compact(data.total_alert_count.get() as f64) hint="All open signals" />
+                <Kpi label="Critical" value=format_compact(overview().map(|value| value.critical_alerts).unwrap_or(0) as f64) hint="Needs action" />
+                <Kpi label="Blocked" value=format_compact(data.total_blocked_count.get() as f64) hint="Held transfers" />
+                <Kpi label="Flow in" value=format_eth_units(flow().iter().map(|point| point.inflow).sum()) hint="Latest window" />
+                <Kpi label="Flow out" value=format_eth_units(flow().iter().map(|point| point.outflow).sum()) hint="Latest window" />
+            </div>
+
+            <div class="grid gap-4 xl:grid-cols-2">
+                <Zone label="LIVE THREAT STREAM">
+                    <ZoneBody>
+                        {move || {
+                            let rows = alerts();
+                            if rows.is_empty() {
+                                view! { <Empty message="No alerts returned by the API.".to_string() /> }.into_any()
+                            } else {
+                                view! {
+                                    <Table>
+                                        <TableHeader><TableRow>
+                                            <TableHead>"Severity"</TableHead><TableHead>"Wallet"</TableHead>
+                                            <TableHead>"Type"</TableHead><TableHead>"Detected"</TableHead>
+                                        </TableRow></TableHeader>
+                                        <TableBody>
+                                            {rows.into_iter().take(8).map(|alert| {
+                                                let variant = risk_variant(alert.risk_score.unwrap_or(0.0));
+                                                view! {
+                                                    <TableRow>
+                                                        <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
+                                                        <TableCell>
+                                                            <a class="font-mono text-[0.6rem] text-dim hover:text-hazard" href=format!("/insights/wallet/{}", alert.wallet_address)>
+                                                                {format_address_dash(Some(&alert.wallet_address))}
+                                                            </a>
+                                                        </TableCell>
+                                                        <TableCell><span class="text-[11px] text-ghost">{alert.alert_type.clone()}</span></TableCell>
+                                                        <TableCell><span class="font-mono text-[0.58rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
+                                                    </TableRow>
+                                                }
+                                            }).collect_view()}
+                                        </TableBody>
+                                    </Table>
+                                }.into_any()
+                            }
+                        }}
+                    </ZoneBody>
+                </Zone>
+
+                <Zone label="BLOCKED TRANSFERS">
+                    <ZoneBody>
+                        {move || {
+                            let rows = blocked();
+                            if rows.is_empty() {
+                                view! { <Empty message="No blocked transfers returned by the API.".to_string() /> }.into_any()
+                            } else {
+                                view! {
+                                    <Table>
+                                        <TableHeader><TableRow>
+                                            <TableHead>"Sender"</TableHead><TableHead>"Receiver"</TableHead>
+                                            <TableHead>"ETH"</TableHead><TableHead>"Risk"</TableHead>
+                                        </TableRow></TableHeader>
+                                        <TableBody>
+                                            {rows.into_iter().take(8).map(|item| {
+                                                let variant = risk_variant(item.risk_score);
+                                                view! {
+                                                    <TableRow>
+                                                        <TableCell><span class="font-mono text-[0.58rem] text-dim">{format_address_dash(Some(&item.sender_address))}</span></TableCell>
+                                                        <TableCell><span class="font-mono text-[0.58rem] text-dim">{format_address_dash(Some(&item.receiver_address))}</span></TableCell>
+                                                        <TableCell><span class="font-mono text-[0.62rem] text-phosphor">{format!("{:.4}", item.amount_eth)}</span></TableCell>
+                                                        <TableCell><Badge variant=variant>{format!("{:.0}", item.risk_score)}</Badge></TableCell>
+                                                    </TableRow>
+                                                }
+                                            }).collect_view()}
+                                        </TableBody>
+                                    </Table>
+                                }.into_any()
+                            }
+                        }}
+                    </ZoneBody>
+                </Zone>
+            </div>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4 — Alert queue
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn AlertQueuePanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                {move || data.alerts_summary.get().map(|summary| view! {
+                    <Kpi label="Today" value=summary.today.to_string() hint="New alerts" />
+                    <Kpi label="Critical" value=summary.critical.to_string() hint="P1" />
+                    <Kpi label="High" value=summary.high.to_string() hint="P2" />
+                    <Kpi label="Medium" value=summary.medium.to_string() hint="P3" />
+                    <Kpi label="Low" value=summary.low.to_string() hint="P4" />
+                })}
+            </div>
+            <Zone label="ALERT QUEUE">
+                <ZoneBody>
+                    {move || {
+                        let rows = data.recent_alerts.get();
+                        if rows.is_empty() {
+                            view! { <Empty message="No alerts returned by the API.".to_string() /> }.into_any()
+                        } else {
+                            view! {
+                                <Table>
+                                    <TableHeader><TableRow>
+                                        <TableHead>"Severity"</TableHead><TableHead>"Wallet"</TableHead>
+                                        <TableHead>"Type"</TableHead><TableHead>"Message"</TableHead>
+                                        <TableHead>"Risk"</TableHead><TableHead>"Detected"</TableHead>
+                                    </TableRow></TableHeader>
+                                    <TableBody>
+                                        {rows.into_iter().map(|alert| {
+                                            let variant = risk_variant(alert.risk_score.unwrap_or(0.0));
+                                            view! {
+                                                <TableRow>
+                                                    <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
+                                                    <TableCell>
+                                                        <a class="font-mono text-[0.6rem] text-dim hover:text-hazard" href=format!("/insights/wallet/{}", alert.wallet_address)>
+                                                            {format_address_dash(Some(&alert.wallet_address))}
+                                                        </a>
+                                                    </TableCell>
+                                                    <TableCell><span class="text-[11px] text-ghost">{alert.alert_type.clone()}</span></TableCell>
+                                                    <TableCell><span class="text-[11px] text-dim">{alert.message.clone()}</span></TableCell>
+                                                    <TableCell><span class="font-mono text-[0.62rem] text-phosphor">{format!("{:.0}", alert.risk_score.unwrap_or(0.0))}</span></TableCell>
+                                                    <TableCell><span class="font-mono text-[0.58rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
+                                                </TableRow>
+                                            }
+                                        }).collect_view()}
+                                    </TableBody>
+                                </Table>
+                            }.into_any()
+                        }
+                    }}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5 — Case queue
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn CaseQueuePanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Kpi label="Matching" value=data.total_case_count.get().to_string() hint="Cases in scope" />
+                {move || data.case_summary.get().map(|summary| view! {
+                    <Kpi label="Unassigned" value=summary.unassigned.to_string() hint="Awaiting analyst" />
+                    <Kpi label="High-risk" value=summary.high_risk_unassigned.to_string() hint="Unassigned P1" />
+                    <Kpi label="Statuses" value=summary.totals.len().to_string() hint="Distinct states" />
+                })}
+            </div>
+            <Zone label="CASE QUEUE">
+                <ZoneBody>
+                    {move || {
+                        let rows = data.case_items.get();
+                        if rows.is_empty() {
+                            view! { <Empty message="No cases returned by the API.".to_string() /> }.into_any()
+                        } else {
+                            view! {
+                                <Table>
+                                    <TableHeader><TableRow>
+                                        <TableHead>"Tx"</TableHead><TableHead>"Status"</TableHead>
+                                        <TableHead>"Risk"</TableHead><TableHead>"Assigned"</TableHead>
+                                        <TableHead>"Reason"</TableHead>
+                                    </TableRow></TableHeader>
+                                    <TableBody>
+                                        {rows.into_iter().map(|item: CaseItem| {
+                                            let variant = risk_variant(item.risk_score.unwrap_or(0.0));
+                                            view! {
+                                                <TableRow>
+                                                    <TableCell>
+                                                        <a class="font-mono text-[0.6rem] text-dim hover:text-hazard" href=format!("/insights/case/{}", item.tx_hash)>
+                                                            {format_address_dash(Some(&item.tx_hash))}
+                                                        </a>
+                                                    </TableCell>
+                                                    <TableCell><Badge variant="outline">{item.status.clone()}</Badge></TableCell>
+                                                    <TableCell><Badge variant=variant>{format!("{:.0}", item.risk_score.unwrap_or(0.0))}</Badge></TableCell>
+                                                    <TableCell><span class="text-[11px] text-ghost">{item.assigned_to.clone().unwrap_or_else(|| "unassigned".to_string())}</span></TableCell>
+                                                    <TableCell><span class="text-[11px] text-ghost">{item.flag_reason.clone().unwrap_or_else(|| "—".to_string())}</span></TableCell>
+                                                </TableRow>
+                                            }
+                                        }).collect_view()}
+                                    </TableBody>
+                                </Table>
+                            }.into_any()
+                        }
+                    }}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 6 — Notifications
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn NotificationPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <Zone label="NOTIFICATIONS">
+            <ZoneBody>
+                {move || {
+                    let rows: Vec<NotificationEvent> = data.notification_events.get();
+                    simple_table(
+                        vec!["Channel", "Recipient", "Severity", "Status", "Message", "Created"],
+                        rows.into_iter().map(|item| vec![
+                            item.channel, item.recipient, item.severity, item.status, item.message,
+                            format_date_time(item.created_at.as_deref()),
+                        ]).collect(),
+                    )
+                }}
+            </ZoneBody>
+        </Zone>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 7 — Policy rules
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn PolicyRulesPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <Zone label="POLICY RULES">
+            <ZoneBody>
+                {move || {
+                    let rows: Vec<PolicyRule> = data.policy_rules.get();
+                    simple_table(
+                        vec!["Rule", "Min risk", "Blacklist", "Suspended", "Priority", "Active"],
+                        rows.into_iter().map(|item| vec![
+                            item.rule_name, format!("{:.0}", item.min_risk_score),
+                            item.block_blacklisted.to_string(), item.block_suspended.to_string(),
+                            item.priority.to_string(), item.is_active.to_string(),
+                        ]).collect(),
+                    )
+                }}
+            </ZoneBody>
+        </Zone>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 8 — Audit
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn AuditPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {move || data.audit_completeness.get().map(|audit| view! {
+                    <Kpi label="Completeness" value=format!("{:.1}%", audit.completeness_pct) hint="Required actions covered" />
+                    <Kpi label="Present" value=audit.present_actions.to_string() hint="Audit actions seen" />
+                    <Kpi label="Required" value=audit.required_actions.to_string() hint="Required set" />
+                    <Kpi label="Period" value=format!("{}d", audit.period_days) hint="Lookback" />
+                })}
+            </div>
+            <Zone label="COMPLETENESS CHECKS">
+                <ZoneBody>
+                    {move || {
+                        let checks = data.audit_completeness.get().map(|audit| audit.checks).unwrap_or_default();
+                        simple_table(
+                            vec!["Action", "Count", "Present"],
+                            checks.into_iter().map(|check| vec![check.action_type, check.count.to_string(), check.present.to_string()]).collect(),
+                        )
+                    }}
+                </ZoneBody>
+            </Zone>
+            <Zone label="GAPS">
+                <ZoneBody>
+                    {move || {
+                        let gaps: Option<AuditGap> = data.audit_gaps.get();
+                        let rows = gaps.map(|value| value.missing_actions).unwrap_or_default();
+                        simple_table(
+                            vec!["Action", "Owner", "Reason", "Next step"],
+                            rows.into_iter().map(|gap| vec![gap.action_type, gap.owner_role, gap.reason, gap.recommended_next_step]).collect(),
+                        )
+                    }}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 9 — Batch upload
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn BatchUploadPanel() -> impl IntoView {
+    let csv = RwSignal::new(String::new());
+    let result = RwSignal::new(Value::Null);
+    let error = RwSignal::new(None::<String>);
+    let busy = RwSignal::new(false);
+
+    let submit = Callback::new(move |_: web_sys::MouseEvent| {
+        let transfers = parse_csv(&csv.get_untracked());
+        if transfers.is_empty() {
+            error.set(Some(
+                "No valid rows. Expected from_address, to_address, amount.".to_string(),
+            ));
+            return;
+        }
+        busy.set(true);
+        error.set(None);
+        spawn_local(async move {
+            match api::json_init("POST", Some(serde_json::json!({ "transfers": transfers }))) {
+                Ok(init) => match api::fetch_api("/api/transfers/batch", init).await {
+                    Ok(response) => {
+                        let status = response.status();
+                        match crate::dashboard_data::response_json(&response).await {
+                            Ok(value) => result.set(value),
+                            Err(message) => error.set(Some(format!("HTTP {status}: {message}"))),
+                        }
+                    }
+                    Err(message) => error.set(Some(message)),
+                },
+                Err(message) => error.set(Some(message)),
+            }
+            busy.set(false);
+        });
+    });
+
+    view! {
+        <div class="flex flex-col gap-4">
+            <Zone label="BATCH INGEST">
+                <ZoneBody class="flex flex-col gap-3">
+                    <p class="text-[12.5px] leading-relaxed text-dim">
+                        "Paste CSV rows: from_address, to_address, amount. The backend screens all rows and applies the batch all-or-nothing."
+                    </p>
+                    <textarea
+                        class="terminal-input min-h-[160px] w-full font-mono text-[11px]"
+                        placeholder="from_address,to_address,amount"
+                        prop:value=move || csv.get()
+                        on:input=move |ev: web_sys::Event| {
+                            if let Some(target) = ev.target().and_then(|value| value.dyn_into::<web_sys::HtmlTextAreaElement>().ok()) {
+                                csv.set(target.value());
+                            }
+                        }
+                    ></textarea>
+                    <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            class="rounded-full bg-hazard px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
+                            disabled=move || busy.get()
+                            on:click=move |ev| submit.run(ev)
+                        >
+                            {move || if busy.get() { "Uploading…" } else { "Submit batch" }}
+                        </button>
+                        {move || error.get().map(|message| view! {
+                            <span class="text-[11.5px] text-hazard">{message}</span>
+                        })}
+                    </div>
+                </ZoneBody>
+            </Zone>
+            <Zone label="RESULT">
+                <ZoneBody>
+                    {move || {
+                        let value = result.get();
+                        if value.is_null() {
+                            view! { <Empty message="Submit a CSV to see the screening result.".to_string() /> }.into_any()
+                        } else {
+                            view! { <pre class="max-h-[420px] overflow-auto text-[11px] text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
+                        }
+                    }}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+fn parse_csv(text: &str) -> Vec<Value> {
+    let mut rows = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let parts: Vec<&str> = line.split(',').map(str::trim).collect();
+        if parts.len() < 3 || parts[0].eq_ignore_ascii_case("from_address") {
+            continue;
+        }
+        let Ok(amount) = parts[2].parse::<f64>() else {
+            continue;
+        };
+        if amount <= 0.0 || parts[0].is_empty() || parts[1].is_empty() {
+            continue;
+        }
+        rows.push(serde_json::json!({
+            "from_address": parts[0],
+            "to_address": parts[1],
+            "amount_eth": amount,
+        }));
+    }
+    rows
+}
+
+// ---------------------------------------------------------------------------
+// 10 — Reporting summary
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn ReportingSummaryPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {move || data.reporting_summary.get().map(|report| view! {
+                    <Kpi label="Alerts" value=report.kpis.alerts_total.to_string() hint="30-day total" />
+                    <Kpi label="Critical" value=report.kpis.critical_alerts.to_string() hint="30-day total" />
+                    <Kpi label="Blocked" value=report.kpis.blocked_total.to_string() hint="30-day total" />
+                    <Kpi label="Blocked value" value=format_eth_units(report.kpis.blocked_value_eth) hint="ETH" />
+                })}
+            </div>
+            <Zone label="CONTROL EFFECTIVENESS">
+                <ZoneBody class="grid grid-cols-2 gap-3 md:grid-cols-3">
+                    {move || data.control_effectiveness.get().map(|control| view! {
+                        <Kpi label="Block rate" value=format!("{:.1}%", control.metrics.block_rate_pct) hint="Actionable alerts" />
+                        <Kpi label="Precision proxy" value=format!("{:.1}%", control.metrics.fraud_precision_proxy_pct) hint="Fraud cases" />
+                        <Kpi label="Decision coverage" value=control.metrics.decision_coverage.to_string() hint="Cases reviewed" />
+                    })}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 11 — Feature store
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn FeatureStorePanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <Zone label="FEATURE STORE">
+            <ZoneBody>
+                {move || {
+                    let rows: Vec<FeatureConfig> = data.feature_configs.get();
+                    simple_table(
+                        vec!["Feature", "Enabled", "Expression", "Updated"],
+                        rows.into_iter().map(|item| vec![
+                            item.feature_key, item.enabled.to_string(),
+                            item.expression.unwrap_or_else(|| "—".to_string()),
+                            format_date_time(item.updated_at.as_deref()),
+                        ]).collect(),
+                    )
+                }}
+            </ZoneBody>
+        </Zone>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 12 — Model registry
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn ModelRegistryPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <Zone label="MODEL REGISTRY">
+            <ZoneBody>
+                {move || {
+                    let rows: Vec<ModelRegistryItem> = data.model_registry.get();
+                    simple_table(
+                        vec!["Model", "Version", "Framework", "Active", "Promoted"],
+                        rows.into_iter().map(|item| vec![
+                            item.model_name, item.version, item.framework,
+                            item.is_active.to_string(), format_date_time(item.promoted_at.as_deref()),
+                        ]).collect(),
+                    )
+                }}
+            </ZoneBody>
+        </Zone>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 13 — Organizations
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn OrganizationPanel() -> impl IntoView {
+    let items = RwSignal::new(Vec::<Value>::new());
+    let error = RwSignal::new(None::<String>);
+    Effect::new(move |_| {
+        spawn_local(async move {
+            let value =
+                api::fetch_json::<Value>("/api/ops/system/organizations", Value::Null).await;
+            let rows = value
+                .get("items")
+                .and_then(|items| items.as_array())
+                .cloned()
+                .unwrap_or_default();
+            if rows.is_empty() {
+                error.set(Some("No organizations returned by the API.".to_string()));
+            }
+            items.set(rows);
+        });
+    });
+    view! {
+        <Zone label="ORGANIZATIONS">
+            <ZoneBody class="flex flex-col gap-2">
+                {move || error.get().map(|message| view! {
+                    <p class="text-[12px] text-ghost">{message}</p>
+                })}
+                {move || {
+                    let rows = items.get();
+                    if rows.is_empty() {
+                        view! { <Empty message="No partner organizations returned by the API.".to_string() /> }.into_any()
+                    } else {
+                        view! {
+                            <Table>
+                                <TableHeader><TableRow>
+                                    <TableHead>"Name"</TableHead><TableHead>"Type"</TableHead>
+                                    <TableHead>"Status"</TableHead>
+                                </TableRow></TableHeader>
+                                <TableBody>
+                                    {rows.into_iter().map(|row| {
+                                        let name = row.get("name").and_then(|value| value.as_str()).unwrap_or("—").to_string();
+                                        let kind = row.get("type").and_then(|value| value.as_str()).unwrap_or("—").to_string();
+                                        let status = row.get("status").and_then(|value| value.as_str()).unwrap_or("—").to_string();
+                                        view! {
+                                            <TableRow>
+                                                <TableCell><span class="text-[12px] text-phosphor">{name}</span></TableCell>
+                                                <TableCell><span class="text-[11px] text-ghost">{kind}</span></TableCell>
+                                                <TableCell><Badge variant="outline">{status}</Badge></TableCell>
+                                            </TableRow>
+                                        }
+                                    }).collect_view()}
+                                </TableBody>
+                            </Table>
+                        }.into_any()
+                    }
+                }}
+            </ZoneBody>
+        </Zone>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 14 — API access
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn ApiAccessPanel() -> impl IntoView {
+    let stats = RwSignal::new(Value::Null);
+    Effect::new(move |_| {
+        spawn_local(async move {
+            let value =
+                api::fetch_json::<Value>("/api/admin/diagnostics/endpoint-stats", Value::Null)
+                    .await;
+            stats.set(value);
+        });
+    });
+    view! {
+        <Zone label="API ACCESS">
+            <ZoneBody>
+                {move || {
+                    let value = stats.get();
+                    if value.is_null() {
+                        view! { <Empty message="Endpoint statistics unavailable.".to_string() /> }.into_any()
+                    } else {
+                        view! { <pre class="max-h-[460px] overflow-auto text-[11px] text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
+                    }
+                }}
+            </ZoneBody>
+        </Zone>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 15 — Pipeline
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn PipelinePanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {move || data.pipeline_summary.get().map(|summary| view! {
+                    <Kpi label="Points" value=summary.total_points.to_string() hint="Samples" />
+                    <Kpi label="Throughput" value=summary.avg_throughput_tps.map(|value| format!("{value:.1}")).unwrap_or_else(|| "—".to_string()) hint="TPS" />
+                    <Kpi label="Ingest p95" value=summary.avg_ingestion_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()) hint="ms" />
+                    <Kpi label="Decode p95" value=summary.avg_decode_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()) hint="ms" />
+                })}
+            </div>
+            <Zone label="PIPELINE METRICS">
+                <ZoneBody>
+                    {move || {
+                        let rows: Vec<PipelineMetric> = data.pipeline_metrics.get();
+                        simple_table(
+                            vec!["Chain", "Block", "Throughput", "Ingest ms", "Decode ms", "Inserted"],
+                            rows.into_iter().map(|item| vec![
+                                item.chain,
+                                item.block_number.map(|value| value.to_string()).unwrap_or_else(|| "—".to_string()),
+                                item.throughput_tps.map(|value| format!("{value:.1}")).unwrap_or_else(|| "—".to_string()),
+                                item.ingestion_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()),
+                                item.decode_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()),
+                                format_date_time(item.inserted_at.as_deref()),
+                            ]).collect(),
+                        )
+                    }}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 16 — Diagnostics logs
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn DiagnosticsLogsPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <Zone label="DIAGNOSTICS LOGS">
+            <ZoneBody>
+                {move || {
+                    let rows: Vec<DiagnosticLog> = data.diagnostics_logs.get();
+                    simple_table(
+                        vec!["Time", "Type", "Message", "Status", "Endpoint"],
+                        rows.into_iter().map(|item| vec![
+                            item.timestamp, item.log_type, item.message,
+                            item.status_code.map(|value| value.to_string()).unwrap_or_else(|| "—".to_string()),
+                            item.endpoint.unwrap_or_else(|| "—".to_string()),
+                        ]).collect(),
+                    )
+                }}
+            </ZoneBody>
+        </Zone>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 17 — SLO
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn SloPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {move || data.slo_metrics.get().map(|slo| view! {
+                    <Kpi label="Endpoints" value=slo.endpoint_health.total.to_string() hint="Registered" />
+                    <Kpi label="Availability" value=format!("{:.1}%", slo.endpoint_health.availability_pct) hint="Healthy active" />
+                    <Kpi label="Ingest p95" value=format!("{:.0}", slo.latency_slo.ingest_p95_ms) hint="ms" />
+                    <Kpi label="Decode p95" value=format!("{:.0}", slo.latency_slo.decode_p95_ms) hint="ms" />
+                })}
+            </div>
+            <Zone label="ENDPOINT HEALTH">
+                <ZoneBody>
+                    {move || data.node_endpoints.get().into_iter().map(|endpoint| {
+                        let variant = if endpoint.health_status == "healthy" { "low" } else { "high" };
+                        view! {
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hair py-2 last:border-b-0">
+                                <span class="font-mono text-[0.65rem] text-dim">{endpoint.provider_name.clone()}</span>
+                                <span class="text-[11px] text-ghost">{endpoint.endpoint_url.clone()}</span>
+                                <Badge variant=variant>{endpoint.health_status.clone()}</Badge>
+                            </div>
+                        }
+                    }).collect_view()}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 18 — Data integrity
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn DataIntegrityPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                {move || data.data_integrity.get().map(|report| {
+                    let variant = if report.overall_ok { "low" } else { "critical" };
+                    view! {
+                        <Kpi label="Overall" value=if report.overall_ok { "OK".to_string() } else { "GAPS".to_string() } hint="Control readiness" />
+                        <Kpi label="Checks" value=report.checks.len().to_string() hint="Integrity checks" />
+                        <Kpi label="Missing" value=report.missing_controls.len().to_string() hint="Controls below minimum" />
+                        <span class="hidden">{variant}</span>
+                    }
+                })}
+            </div>
+            <Zone label="INTEGRITY CHECKS">
+                <ZoneBody>
+                    {move || {
+                        let checks = data.data_integrity.get().map(|report| report.checks).unwrap_or_default();
+                        simple_table(
+                            vec!["Key", "Required", "Actual", "OK", "Owner"],
+                            checks.into_iter().map(|check| vec![
+                                check.key, check.required_min.to_string(), check.actual.to_string(),
+                                check.ok.to_string(), check.owner_role,
+                            ]).collect(),
+                        )
+                    }}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 21 — Wallet intelligence
+// ---------------------------------------------------------------------------
+
+#[component]
+pub fn WalletIntelligencePanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <Zone label="WALLET INTELLIGENCE">
+            <ZoneBody class="flex flex-col gap-3">
+                <p class="text-[12.5px] leading-relaxed text-dim">
+                    "Alerts with a wallet address link into the wallet intelligence surface."
+                </p>
+                {move || {
+                    let rows = data.recent_alerts.get();
+                    if rows.is_empty() {
+                        view! { <Empty message="No wallet-linked alerts returned by the API.".to_string() /> }.into_any()
+                    } else {
+                        view! {
+                            <Table>
+                                <TableHeader><TableRow>
+                                    <TableHead>"Wallet"</TableHead><TableHead>"Severity"</TableHead>
+                                    <TableHead>"Message"</TableHead><TableHead>"Detected"</TableHead>
+                                </TableRow></TableHeader>
+                                <TableBody>
+                                    {rows.into_iter().map(|alert| {
+                                        let variant = risk_variant(alert.risk_score.unwrap_or(0.0));
+                                        view! {
+                                            <TableRow>
+                                                <TableCell>
+                                                    <a class="font-mono text-[0.62rem] text-hazard underline" href=format!("/insights/wallet/{}", alert.wallet_address)>
+                                                        {alert.wallet_address.clone()}
+                                                    </a>
+                                                </TableCell>
+                                                <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
+                                                <TableCell><span class="text-[11px] text-dim">{alert.message.clone()}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.58rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
+                                            </TableRow>
+                                        }
+                                    }).collect_view()}
+                                </TableBody>
+                            </Table>
+                        }.into_any()
+                    }
+                }}
+            </ZoneBody>
+        </Zone>
+    }
+}

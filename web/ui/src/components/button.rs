@@ -64,7 +64,7 @@ pub fn Button(
     #[prop(optional, into)] aria_label: Option<String>,
     #[prop(optional, into)] aria_expanded: Option<bool>,
     #[prop(optional, into)] aria_haspopup: Option<&'static str>,
-    #[prop(optional)] on_click: Option<Callback<web_sys::MouseEvent>>,
+    #[prop(optional, into)] on_click: Option<Callback<web_sys::MouseEvent>>,
     #[prop(optional, into)] class: Option<String>,
     children: Children,
 ) -> impl IntoView {

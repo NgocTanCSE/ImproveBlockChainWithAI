@@ -22,9 +22,9 @@ pub fn Input(
     #[prop(optional)] readonly: Option<bool>,
     #[prop(optional)] required: Option<bool>,
     #[prop(optional)] autofocus: Option<bool>,
-    #[prop(optional)] on_change: Option<Callback<String>>,
-    #[prop(optional)] on_click: Option<Callback<web_sys::MouseEvent>>,
-    #[prop(optional)] on_keydown: Option<Callback<web_sys::KeyboardEvent>>,
+    #[prop(optional, into)] on_change: Option<Callback<String>>,
+    #[prop(optional, into)] on_click: Option<Callback<web_sys::MouseEvent>>,
+    #[prop(optional, into)] on_keydown: Option<Callback<web_sys::KeyboardEvent>>,
     #[prop(optional, into)] class: Option<String>,
 ) -> impl IntoView {
     let input_type = if r#type.is_empty() { "text" } else { r#type };
