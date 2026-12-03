@@ -129,6 +129,31 @@ pub fn unwrap_payload<T: DeserializeOwned>(v: &serde_json::Value) -> Option<T> {
     }
 }
 
+/// GET a JSON endpoint and unwrap `{data}` when present; `fallback` is used on
+/// network errors, non-2xx responses, or malformed payloads (ports `fetchJson`).
+pub async fn fetch_json<T: DeserializeOwned>(path: &str, fallback: T) -> T {
+    let init = RequestInit::new();
+    init.set_method("GET");
+    match fetch_api(path, init).await {
+        Ok(response) if response.ok() => match try_response_json(&response).await {
+            Some(value) => unwrap_payload::<T>(&value).unwrap_or(fallback),
+            None => fallback,
+        },
+        _ => fallback,
+    }
+}
+
+/// Build a JSON `RequestInit` for POST/PUT/PATCH/DELETE.
+pub fn json_init(method: &str, body: Option<serde_json::Value>) -> Result<RequestInit, String> {
+    let init = RequestInit::new();
+    init.set_method(method);
+    init.set_headers_headers(&json_headers()?);
+    if let Some(body) = body {
+        init.set_body_opt_str(Some(&body.to_string()));
+    }
+    Ok(init)
+}
+
 /// Read `error` → `detail` → `message` → `data.error` → `data.message`.
 pub fn extract_error_message(v: &serde_json::Value, fallback: &str) -> String {
     let obj = match v.as_object() {

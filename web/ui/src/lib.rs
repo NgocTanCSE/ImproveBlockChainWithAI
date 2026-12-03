@@ -1,29 +1,45 @@
-//! Sentinel console (Leptos CSR). Scaffold — pages land in P1/P2 (tasks/plan-fe-rust.md).
+//! Sentinel console (Leptos CSR). Routes are locked here; pages own their views.
 
 use leptos::prelude::*;
+use leptos_router::components::{Redirect, Route, Router, Routes};
+use leptos_router::path;
 
-// Library modules (R2): API client/types, formatters, auth paths, features, toast.
 pub mod api;
 pub mod auth_paths;
+pub mod components;
 pub mod features;
 pub mod format;
+pub mod pages;
 pub mod toast;
-
-// UI primitives (R2). Pages/panels land with R3/R4.
-pub mod components;
 
 #[component]
 pub fn App() -> impl IntoView {
     view! {
-        <main class="console-page">
-            <h1>"Blockchain AI Sentinel"</h1>
-            <p>"Leptos scaffold — build in progress."</p>
-        </main>
+        <Router>
+            <Routes fallback=|| view! { <pages::NotFound/> }>
+                <Route path=path!("/") view=|| view! { <Redirect path="/reporting/dashboard"/> } />
+                <Route path=path!("/login") view=pages::login::LoginPage />
+                <Route path=path!("/reporting/dashboard") view=pages::dashboard::DashboardPage />
+                <Route path=path!("/user") view=pages::user::UserIndexPage />
+                <Route path=path!("/user/dashboard") view=pages::user::UserDashboardPage />
+                <Route path=path!("/user/exchange") view=pages::user::UserExchangePage />
+                <Route path=path!("/user/transactions") view=pages::user::UserTransactionsPage />
+                <Route path=path!("/user/history") view=pages::user::UserHistoryPage />
+                <Route path=path!("/user/profile") view=pages::user::UserProfilePage />
+                <Route path=path!("/user/api") view=pages::user::UserApiPage />
+                <Route path=path!("/user/batch") view=pages::user::UserBatchPage />
+                <Route path=path!("/user/wallet") view=pages::user::UserWalletPage />
+                <Route path=path!("/insights/wallet/:address") view=pages::insights::WalletInsightPage />
+                <Route path=path!("/insights/case/:txHash") view=pages::insights::CaseInsightPage />
+                <Route path=path!("/insights/policy/:policyId") view=pages::insights::PolicyInsightPage />
+                <Route path=path!("/stress") view=pages::stress::StressPage />
+            </Routes>
+        </Router>
     }
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn main() {
     console_error_panic_hook::set_once();
-    mount_to_body(|| view! { <App/> });
+    mount_to_body(|| view! { <toast::ToastProvider><App/></toast::ToastProvider> });
 }

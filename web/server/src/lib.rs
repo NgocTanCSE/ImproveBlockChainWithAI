@@ -4,8 +4,6 @@
 //! login handler stores it in an httpOnly cookie and the proxy exchanges it for
 //! `Authorization: Bearer` on the way to the backend.
 
-use std::net::SocketAddr;
-
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use serde_json::json;

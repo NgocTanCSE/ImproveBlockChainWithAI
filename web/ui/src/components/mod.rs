@@ -3,6 +3,10 @@
 //! `aria-*`/`role`/`tabindex` preserved. No heavy UI crates: web-sys events
 //! only. Random ids come from `uuid` (never `Math.random`).
 
+pub mod assistant;
+pub mod navigation;
+pub mod panels;
+pub mod wallet;
 pub mod badge;
 pub mod button;
 pub mod detail_dialog;
