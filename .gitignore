@@ -343,6 +343,27 @@ temp/
 .cache/
 
 # ==========================================
+# Local verification environments / caches
+# ==========================================
+.venv_verify/
+backend/.venv_verify/
+.pytest_cache/
+frontend/.next/
+frontend/tsconfig.tsbuildinfo
+*.tsbuildinfo
+ai/__pycache__/
+
+# ==========================================
+# Stray .git internals accidentally copied to the repo root
+# (scoped with a leading slash so the real .git/ is unaffected)
+# ==========================================
+/HEAD
+/config
+/description
+/hooks/
+/info/
+
+# ==========================================
 # Blockchain specific
 # ==========================================
 # Private keys (NEVER COMMIT THESE!)
