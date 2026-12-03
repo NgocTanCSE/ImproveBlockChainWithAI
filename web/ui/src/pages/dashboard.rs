@@ -24,6 +24,7 @@ pub fn DashboardPage() -> impl IntoView {
     provide_context(data.clone());
     let query = use_query_map();
     let feature = move || parse_feature(query.with(|params| params.get("feature")));
+    let sidebar_collapsed = RwSignal::new(false);
 
     let data_poll = data.clone();
     Effect::new(move |_| {
@@ -47,6 +48,7 @@ pub fn DashboardPage() -> impl IntoView {
                         alert_count=data_sidebar.total_alert_count.get()
                         case_count=data_sidebar.total_case_count.get()
                         notification_count=data_sidebar.notification_events.get().len() as i64
+                        collapsed=sidebar_collapsed
                     />
                 }
             }}

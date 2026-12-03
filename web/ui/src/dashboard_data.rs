@@ -85,6 +85,13 @@ pub struct DashboardData {
     pub audit_completeness: RwSignal<Option<api::AuditCompleteness>>,
     pub audit_gaps: RwSignal<Option<api::AuditGap>>,
 
+    // Panel-local state kept here so re-rendering a panel after a poll does
+    // not wipe an operator's draft/filter.
+    pub batch_csv: RwSignal<String>,
+    pub batch_result: RwSignal<serde_json::Value>,
+    pub batch_error: RwSignal<Option<String>>,
+    pub batch_busy: RwSignal<bool>,
+
     fetching: RwSignal<bool>,
     last_auto_at: RwSignal<f64>,
     chain: String,
@@ -121,6 +128,10 @@ impl DashboardData {
             control_effectiveness: RwSignal::new(None),
             audit_completeness: RwSignal::new(None),
             audit_gaps: RwSignal::new(None),
+            batch_csv: RwSignal::new(String::new()),
+            batch_result: RwSignal::new(serde_json::Value::Null),
+            batch_error: RwSignal::new(None),
+            batch_busy: RwSignal::new(false),
             fetching: RwSignal::new(false),
             last_auto_at: RwSignal::new(0.0),
             chain: chain.to_string(),

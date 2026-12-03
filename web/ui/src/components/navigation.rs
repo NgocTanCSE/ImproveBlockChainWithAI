@@ -21,9 +21,8 @@ pub fn Sidebar(
     alert_count: i64,
     case_count: i64,
     notification_count: i64,
+    collapsed: RwSignal<bool>,
 ) -> impl IntoView {
-    let collapsed = RwSignal::new(false);
-
     let logout = Callback::new(move |_: web_sys::MouseEvent| {
         spawn_local(async move {
             if let Ok(init) = api::json_init("POST", None) {

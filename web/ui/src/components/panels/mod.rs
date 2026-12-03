@@ -588,10 +588,11 @@ pub fn AuditPanel() -> impl IntoView {
 
 #[component]
 pub fn BatchUploadPanel() -> impl IntoView {
-    let csv = RwSignal::new(String::new());
-    let result = RwSignal::new(Value::Null);
-    let error = RwSignal::new(None::<String>);
-    let busy = RwSignal::new(false);
+    let data = expect_context::<DashboardData>();
+    let csv = data.batch_csv;
+    let result = data.batch_result;
+    let error = data.batch_error;
+    let busy = data.batch_busy;
 
     let submit = Callback::new(move |_: web_sys::MouseEvent| {
         let transfers = parse_csv(&csv.get_untracked());
