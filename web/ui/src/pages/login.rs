@@ -84,9 +84,9 @@ pub fn LoginPage() -> impl IntoView {
 
     view! {
         <main class="flex min-h-[100dvh] items-center justify-center bg-canvas px-4 py-10 font-sans text-phosphor">
-            <div class="w-full max-w-sm border border-frame bg-panel">
-                <div class="flex items-center gap-2.5 border-b border-frame px-4 py-3">
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center border border-hazard-hair bg-hazard-glass">
+            <div class="w-full max-w-md rounded-[30px] border border-frame bg-panel shadow-[0_30px_80px_-30px_rgba(17,17,20,0.35)]">
+                <div class="flex items-center gap-3 border-b border-hair px-5 py-4">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-hazard text-white shadow-[0_10px_24px_-12px_rgba(255,74,28,0.9)]">
                         <ShieldMark />
                     </span>
                     <div class="min-w-0">
@@ -95,7 +95,7 @@ pub fn LoginPage() -> impl IntoView {
                     </div>
                 </div>
 
-                <form on:submit=on_submit class="flex flex-col gap-4 px-4 py-5">
+                <form on:submit=on_submit class="flex flex-col gap-4 px-5 py-6">
                     <div class="flex flex-col gap-1.5">
                         <Label for_id="username".to_string() class="text-[12px] text-dim">
                             Username or email

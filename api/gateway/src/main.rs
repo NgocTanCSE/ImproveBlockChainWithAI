@@ -2,11 +2,11 @@
 //!
 //! It forwards everything the browser (or any machine-to-machine client)
 //! reaches:
-//!   * HTTP  everything except /socket.io/* -> Next.js        (127.0.0.1:3001)
+//!   * HTTP  everything except /socket.io/* -> web server      (127.0.0.1:3001)
 //!   * WS    /socket.io/* -> event-service (127.0.0.1:3007)
 //!
 //! The gateway never interprets the payloads: it is a byte-for-byte relay, so
-//! the frontend (socket.io-client on Next.js) and the event-service keep
+//! the web frontend and the event-service keep
 //! working unchanged.
 //!
 //! Note: over HTTP the relay must delimite back the response so the client
@@ -20,7 +20,7 @@ use std::task::{Context, Poll};
 use tokio::io::{self, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::TcpStream;
 
-const NEXT_URL: &str = "127.0.0.1:3001";
+const WEB_URL_DEFAULT: &str = "127.0.0.1:3001";
 const EVENT_URL: &str = "127.0.0.1:3007";
 const HEAD_TERM: [u8; 4] = [0x0d, 0x0a, 0x0d, 0x0a];
 const MAX_REQUEST: usize = 8 * 1024 * 1024;
@@ -29,9 +29,7 @@ const BUFFER: usize = 8 * 1024;
 
 #[tokio::main]
 async fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter("trace")
-        .init();
+    tracing_subscriber::fmt().with_env_filter("trace").init();
 
     let port = std::env::var("PORT")
         .ok()
@@ -64,7 +62,7 @@ async fn main() {
     }
 }
 
-/// Relay one client request to the corresponding backend (Next.js /
+/// Relay one client request to the corresponding backend (web /
 /// event-service) and drive it to completion.
 async fn handle_connection(mut stream: TcpStream) -> Result<(), Box<dyn std::error::Error>> {
     // 1. Read the whole client request (status line + headers + body).
@@ -85,15 +83,23 @@ async fn handle_connection(mut stream: TcpStream) -> Result<(), Box<dyn std::err
     let (target, ws_tunnel) = if is_socket_io {
         // All /socket.io/* (long-polling + websocket upgrade) rides the
         // event-service; only the upgrade needs a full-duplex tunnel.
-        (EVENT_URL, is_upgrade)
+        (EVENT_URL.to_string(), is_upgrade)
     } else {
-        (NEXT_URL, false)
+        (
+            std::env::var("WEB_URL").unwrap_or_else(|_| WEB_URL_DEFAULT.to_string()),
+            false,
+        )
     };
 
-    tracing::debug!("[gateway] {} -> {} (ws_tunnel={})", target, target, ws_tunnel);
+    tracing::debug!(
+        "[gateway] {} -> {} (ws_tunnel={})",
+        target,
+        target,
+        ws_tunnel
+    );
 
     // 3. Connect to the target backend.
-    let mut upstream = TcpStream::connect(target).await?;
+    let mut upstream = TcpStream::connect(&target).await?;
 
     // 4. Forward the request to the target backend. Plain HTTP gets a
     //    `Connection: close` so the backend closes the connection after its
@@ -307,7 +313,10 @@ async fn read_response(upstream: &mut TcpStream) -> Result<BackResp, Box<dyn std
     }
     let status = status_line(&resp);
     tracing::trace!("[gateway] response status (truncated): {}", status);
-    Ok(BackResp { bytes: resp, trail: Vec::new() })
+    Ok(BackResp {
+        bytes: resp,
+        trail: Vec::new(),
+    })
 }
 
 /// Continue reading after the response header terminator.
@@ -331,7 +340,10 @@ async fn read_response_after(
         let decoded = read_chunked(partial, upstream).await?;
         let mut bytes = patch_transfer_encoding(headers, decoded.len());
         bytes.extend_from_slice(&decoded);
-        return Ok(BackResp { bytes, trail: Vec::new() });
+        return Ok(BackResp {
+            bytes,
+            trail: Vec::new(),
+        });
     }
 
     let mut bytes = headers.to_vec();
@@ -356,11 +368,17 @@ async fn read_response_after(
     } else {
         // No body: anything already pulled from the socket belongs to the
         // upper protocol (websocket frames for a `101`), keep them in `trail`.
-        return Ok(BackResp { bytes, trail: partial.to_vec() });
+        return Ok(BackResp {
+            bytes,
+            trail: partial.to_vec(),
+        });
     }
 
     tracing::trace!("[gateway] response body length: {}", bytes.len());
-    Ok(BackResp { bytes, trail: Vec::new() })
+    Ok(BackResp {
+        bytes,
+        trail: Vec::new(),
+    })
 }
 
 /// Return the first status line (e.g. "HTTP/1.1 101 Switching Protocols").
@@ -384,7 +402,11 @@ fn has_header(raw: &[u8], name: &str, value: &str) -> bool {
 fn request_uri(request: &[u8]) -> String {
     let text = from_utf8(request).unwrap_or_default();
     let first = text.lines().next().unwrap_or_default();
-    first.split_whitespace().nth(1).map(|s| s.to_string()).unwrap_or_default()
+    first
+        .split_whitespace()
+        .nth(1)
+        .map(|s| s.to_string())
+        .unwrap_or_default()
 }
 
 fn request_uri_starts_with(request: &[u8], prefix: &str) -> bool {
@@ -410,11 +432,7 @@ fn content_length(raw: &[u8]) -> u64 {
     let Some(line) = find_header(raw, "content-length") else {
         return 0;
     };
-    let value = line
-        .split(':')
-        .nth(1)
-        .map(|s| s.trim())
-        .unwrap_or_default();
+    let value = line.split(':').nth(1).map(|s| s.trim()).unwrap_or_default();
     if value.is_empty() {
         return 0;
     }

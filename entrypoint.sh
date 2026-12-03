@@ -66,7 +66,7 @@ echo "STEP 5: Wait for backend"
 echo "=============================="
 READY=0
 for i in $(seq 1 40); do
-    if curl -sf http://127.0.0.1:8000/accounts > /dev/null 2>&1; then
+    if curl -sf http://127.0.0.1:8000/ > /dev/null 2>&1; then
         echo "Backend ready after ${i}s"
         READY=1
         break
@@ -76,9 +76,7 @@ done
 
 if [ "$READY" -eq 0 ]; then
     echo "BACKEND FAILED TO START after 40s"
-    echo "Diagnostics - dump actual /accounts + / responses so the real error is visible (not a silent 500):"
-    echo "-- GET /accounts (headers+body, first 60 lines) --"
-    curl -s -i --max-time 5 http://127.0.0.1:8000/accounts 2>&1 | head -60 || true
+    echo "Diagnostics - dump actual / response so the real error is visible (not a silent 500):"
     echo "-- GET / (health) --"
     curl -s -i --max-time 5 http://127.0.0.1:8000/ 2>&1 | head -20 || true
     echo "Checking if process still alive..."
@@ -88,15 +86,12 @@ if [ "$READY" -eq 0 ]; then
 fi
 
 echo "=============================="
-echo "STEP 6: Start frontend (Next.js, internal port 3001)"
+echo "STEP 6: Start web frontend (axum + Leptos, internal :3001)"
 echo "=============================="
-cd /app/frontend
-ls server.js 2>&1 || echo "server.js NOT FOUND"
-
-HOSTNAME=0.0.0.0 PORT=3001 BACKEND_URL=http://127.0.0.1:8000 \
-    NODE_ENV=production node server.js 2>&1 &
-FPID=$!
-echo "Frontend (Next.js) PID=$FPID (internal :3001)"
+WEB_DIST_DIR=/app/web/dist BACKEND_URL=http://127.0.0.1:8000 APP_ENV="${ENVIRONMENT:-local}" PORT=3001 \
+    /app/web/server 2>&1 &
+WPID=$!
+echo "Web frontend PID=$WPID (internal :3001)"
 
 echo "=============================="
 echo "STEP 6.5: Start event-service (socket.io, internal 3007)"
@@ -122,9 +117,9 @@ if [ -x /app/gateway/gateway ]; then
     PORT="${PORT:-7860}" \
         /app/gateway/gateway 2>&1 &
     GPID=$!
-    echo "Gateway PID=$GPID (public :${PORT:-7860} -> Next :3001 / WS :3007; Rust tokio)"
+    echo "Gateway PID=$GPID (public :${PORT:-7860} -> web :3001 / WS :3007; Rust tokio)"
 else
-    echo "gateway/gateway not found — WS alerts unavailable; frontend would need \$PORT"
+    echo "gateway/gateway not found — WS alerts unavailable; web would need \$PORT"
     GPID=""
 fi
 
@@ -211,8 +206,8 @@ FRWPID=$!
 echo "Feedback-Retrain Worker PID=$FRWPID (retrains when new feedback labels appear)"
 
 echo "=============================="
-echo "ALL STARTED: gateway=$GPID backend=$BPID frontend=$FPID event-service=$EPID scanner=$SPID anvil=$ANVIL_PID ingester=$CIPID auto-assign=$AWPID onchain-traffic=$DTPID feedback-retrain=$FRWPID"
+echo "ALL STARTED: gateway=$GPID backend=$BPID web=$WPID event-service=$EPID scanner=$SPID anvil=$ANVIL_PID ingester=$CIPID auto-assign=$AWPID onchain-traffic=$DTPID feedback-retrain=$FRWPID"
 echo "=============================="
 
-trap 'for p in $GPID $BPID $FPID $EPID $SPID $ANVIL_PID $CIPID $AWPID $DTPID $FRWPID; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; exit 0' SIGTERM SIGINT
+trap 'for p in $GPID $BPID $WPID $EPID $SPID $ANVIL_PID $CIPID $AWPID $DTPID $FRWPID; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; exit 0' SIGTERM SIGINT
 wait

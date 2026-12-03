@@ -36,7 +36,7 @@ def test_git_internal_files_are_not_tracked() -> None:
 
 
 def test_build_artifacts_are_ignored() -> None:
-    for path in ("backend/.venv_verify", "frontend/.next", ".pytest_cache"):
+    for path in ("backend/.venv_verify", "web/target", "web/dist", ".pytest_cache"):
         result = subprocess.run(
             ["git", "check-ignore", "-q", path],
             cwd=ROOT,
@@ -47,10 +47,10 @@ def test_build_artifacts_are_ignored() -> None:
         assert result.returncode == 0, f"{path} is not ignored"
 
 
-def test_no_fake_api_key_material_in_frontend() -> None:
+def test_no_fake_api_key_material_in_web() -> None:
     offenders = []
-    for path in (ROOT / "frontend" / "src").rglob("*"):
-        if path.suffix not in {".ts", ".tsx"} or not path.is_file():
+    for path in (ROOT / "web" / "ui" / "src").rglob("*"):
+        if path.suffix != ".rs" or not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         if "sentinel_live_" in text:

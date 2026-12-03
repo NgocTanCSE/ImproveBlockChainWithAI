@@ -59,7 +59,6 @@ downloads/
 eggs/
 .eggs/
 lib/
-!frontend/src/lib/
 lib64/
 parts/
 sdist/
@@ -187,11 +186,6 @@ node_modules/
 # Testing
 /coverage
 
-# Next.js
-.next/
-out/
-.vercel
-
 # Production
 /build
 
@@ -206,7 +200,6 @@ yarn-error.log*
 
 # TypeScript
 *.tsbuildinfo
-next-env.d.ts
 
 # ==========================================
 # IDE / Editor
@@ -348,8 +341,6 @@ temp/
 .venv_verify/
 backend/.venv_verify/
 .pytest_cache/
-frontend/.next/
-frontend/tsconfig.tsbuildinfo
 *.tsbuildinfo
 ai/__pycache__/
 

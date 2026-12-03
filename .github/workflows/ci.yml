@@ -77,36 +77,6 @@ jobs:
           done
           exit $status
 
-  frontend:
-    name: Frontend (lint + types + unit + build)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Type check
-        run: npx tsc --noEmit
-
-      - name: Unit tests
-        run: npm test -- --ci --runInBand
-
-      - name: Build
-        run: npm run build
-
   web:
     name: Web (rust + wasm)
     runs-on: ubuntu-latest
@@ -143,8 +113,8 @@ jobs:
           cd web/ui
           trunk build --release --dist ../dist
 
-      - name: Next.js removal guard (TODO: remove `|| true` with the final cleanup)
-        run: scripts/check_no_nextjs.sh || true
+      - name: Frontend removal guard
+        run: scripts/check_no_nextjs.sh
 
   secrets:
     name: Secret scan
@@ -162,7 +132,7 @@ jobs:
       - name: Scan working tree for secrets
         # `--no-git` scans the checked-out files, not history: historical
         # reminders in old commits should not keep CI permanently red. Build
-        # output (`.next`, `node_modules`) is not checked out, so the scan only
+        # output and `node_modules` are not checked out, so the scan only
         # sees source. The config allowlists the public Anvil dev key, not a
         # real credential.
         run: ./gitleaks detect --no-git --source . --redact --no-banner --exit-code 1 --config .github/gitleaks.toml

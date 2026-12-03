@@ -5,7 +5,7 @@
 # Requires the backend to be running and the E2E admin user to exist.
 set -euo pipefail
 
-BASE_URL="${BASE_URL:-http://127.0.0.1:3010}"
+BASE_URL="${BASE_URL:-http://127.0.0.1:3000}"
 USERNAME="${E2E_USERNAME:-e2e_admin}"
 PASSWORD="${E2E_PASSWORD:-StrongPass@123}"
 TMP_DIR="$(mktemp -d)"
@@ -74,7 +74,7 @@ if [ "$login_status" = "200" ]; then
   check "wallet list" 200 "$(status -b "$COOKIE_JAR" "$BASE_URL/api/wallets?limit=1")"
 
   echo "== logout =="
-  check "logout" 204 "$(status -b "$COOKIE_JAR" -X POST "$BASE_URL/api/auth/logout")"
+  check "logout" 204 "$(status -b "$COOKIE_JAR" -c "$COOKIE_JAR" -X POST "$BASE_URL/api/auth/logout")"
   check "dashboard after logout" 303 "$(status -b "$COOKIE_JAR" "$BASE_URL/reporting/dashboard")"
 fi
 

@@ -57,7 +57,7 @@ Một lớp (layer) chạy trên một máy:
 
 | Thành phần | Cổng | Vai trò |
 |---|---|---|
-| Frontend (Next.js 14) | 3000 (gateway) / 3001 (nội bộ) | Console vận hành, wallet drill-down, login |
+| Frontend (Rust + Leptos/axum) | 3000 (gateway) / 3001 (nội bộ) | Console vận hành, wallet drill-down, login |
 | Backend (FastAPI) | 8000 | API, screening, case, audit, báo cáo |
 | Rust gateway + event-service | 3000 / 3007 | Proxy HTTP + WebSocket |
 | PostgreSQL 16 | 5432 | Ledger giả lập, audit, case |
@@ -244,11 +244,11 @@ backend/.venv_verify/bin/python -m pytest tests -q
 ai/                  engine, feature extractor, training, model card, tests
 api/                 Rust gateway + event-service
 backend/             FastAPI app, auth, case, audit, reporting, tests
-frontend/            Next.js console + login + wallet drill-down
+web/                 Rust + Leptos console, axum server, login, wallet drill-down
 scripts/             injector, verify_model.py, backfill
 tests/               repo integrity + docs truth
 docs/                wallet intelligence, decisions
-docker-compose.yml   local stack (gateway, backend, postgres, anvil)
+docker-compose.yml   local stack (gateway, web, backend, postgres, anvil)
 ```
 
 ---

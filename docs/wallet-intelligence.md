@@ -10,8 +10,8 @@ Trang `/insights/wallet/[address]` là công cụ điều tra ví: điểm rủi
 | Engine | `ai/ai_engine.py` | heuristics + RandomForest + deep scan; scoring v2.1 |
 | Feature extractor | `ai/feature_extractor.py` | chuẩn hoá `Decimal` / numpy / hex |
 | Scanner nền | `backend/scanner.py` | ghi `RiskAssessment`, gate vận hành |
-| Frontend | `frontend/src/components/wallet/*` | graph, counterparty mix, deep scan, verdict, transactions |
-| Trang | `frontend/src/app/insights/wallet/[address]/page.tsx` | orchestration + auto-scan + tabs |
+| Frontend | `web/ui/src/components/wallet/*` | graph, counterparty mix, deep scan, verdict, transactions |
+| Trang | `web/ui/src/pages/insights.rs` | orchestration + auto-scan + tabs |
 
 ## API (additive)
 
@@ -78,7 +78,7 @@ Tùy chọn: `--min-tx`, `--address`, `--chain`, `--top`. Script dùng đúng `s
 
 ## UI
 
-- **Workbench layout**: max-width 1440px, 14px grid gap, sentence-case section titles, no bracketed micro-labels. Wallet score, KPI row and tabs form a clear hierarchy; the global CRT scanline overlay is disabled on this page for legibility.
+- **Workbench layout**: nền sáng 60% / ink 30% / cam 10%, card bo lớn, shadow mềm, motion mạnh (stagger + lift). Wallet score, KPI row and tabs form a clear hierarchy.
 - **Transactions**: filter in/out/flagged, search, link counterparty đúng, risk badge, mở case nếu flagged.
 - **Flow Graph**: SVG thuần, zoom/pan/FIT, tooltip, keyboard, depth 1–3, min value, hide sinks, risky only; tìm findings (cluster/cycle/hub/bridge/pass-through) và highlight.
 - **Counterparty Mix**: tổng vào/ra/net, top-1/top-5 share, HHI, risk exposure, composition, top in/out, bảng sort/filter/search/phân trang.
@@ -92,10 +92,9 @@ Hành động ESCALATE/BLOCK gọi `PUT /wallet/{address}/status` (`under_review
 
 ```bash
 # frontend
-cd frontend
-npx tsc --noEmit
-npx next lint
-npx jest --runInBand
+cd web
+cargo test -p ui
+cd ui && trunk build --release --dist ../dist
 
 # backend (unit, không cần DB)
 cd backend

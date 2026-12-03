@@ -28,7 +28,6 @@ services:
     environment:
       - DATABASE_URL=${DATABASE_URL:-postgresql://blockchain:blockchain_main@postgres:5432/blockchain_main}
       - BLOCKCHAIN_RPC_URL=${BLOCKCHAIN_RPC_URL:-http://blockchain-node:8545}
-      - NEXT_PUBLIC_API_URL=
       - BACKEND_URL=http://127.0.0.1:8000
       - PORT=3000
       - ENABLE_DEMO_THREATS=${ENABLE_DEMO_THREATS:-1}
@@ -50,26 +49,11 @@ services:
       - ./ai:/app/ai
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/accounts"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
       interval: 30s
       timeout: 10s
       start_period: 90s
       retries: 6
-
-  web:
-    build:
-      context: .
-      dockerfile: web/Dockerfile.web
-    container_name: blockchain-web
-    depends_on:
-      - app
-    environment:
-      - BACKEND_URL=http://blockchain-ai:8000
-      - APP_ENV=${APP_ENV:-local}
-      - WEB_DIST_DIR=/app/dist
-    ports:
-      - "3010:3001"
-    restart: unless-stopped
 
   postgres:
     image: postgres:16-alpine

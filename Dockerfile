@@ -1,28 +1,28 @@
-FROM node:18-alpine AS frontend-builder
-WORKDIR /app/frontend
-COPY frontend/package*.json ./
-RUN npm ci
-COPY frontend/ ./
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV NEXT_PUBLIC_API_URL=
-ENV BACKEND_URL=http://127.0.0.1:8000
-ENV NEXT_PUBLIC_SOCKET_URL=""
-ARG CACHEBUST=1
-RUN echo "frontend cachebust ${CACHEBUST}" && npm run build
-
 FROM rust:1.100-slim AS rust-builder
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
 COPY api/gateway/ /app/gateway/
 COPY api/event-service/ /app/event-service/
+COPY web/ /app/web/
 ENV CARGO_HOME=/usr/local/cargo
 RUN cargo build --release --manifest-path /app/gateway/Cargo.toml \
      && cargo build --release --manifest-path /app/event-service/Cargo.toml \
      && ls -la /app/gateway/target/release/gateway /app/event-service/target/release/event-service
+RUN rustup target add wasm32-unknown-unknown
+ARG TRUNK_VERSION=0.22.2
+RUN curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" \
+    | tar -xz -C /usr/local/bin trunk \
+    && trunk --version
+RUN cd /app/web && ./build_css.sh
+RUN cargo build --release -p server --manifest-path /app/web/Cargo.toml
+RUN cd /app/web/ui && trunk build --release --dist /app/web/dist --public-url /
 
 FROM python:3.11-slim AS runtime
 
 RUN apt-get update && apt-get install --no-install-recommends -y \
-   gcc libpq-dev curl nodejs npm \
+   gcc libpq-dev curl \
    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -57,9 +57,8 @@ COPY --from=rust-builder /app/event-service/target/release/event-service /app/ev
 
 COPY scripts/ ./scripts/
 
-COPY --from=frontend-builder /app/frontend/public ./frontend/public
-COPY --from=frontend-builder /app/frontend/.next/standalone ./frontend/
-COPY --from=frontend-builder /app/frontend/.next/static ./frontend/.next/static
+COPY --from=rust-builder /app/web/target/release/server /app/web/server
+COPY --from=rust-builder /app/web/dist /app/web/dist
 
 COPY entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
@@ -67,7 +66,7 @@ RUN chmod +x /app/entrypoint.sh
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app/backend:/app
-EXPOSE 7860 8000
+EXPOSE 3000 7860 8000
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=10 \

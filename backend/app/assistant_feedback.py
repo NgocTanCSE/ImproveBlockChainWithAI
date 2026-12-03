@@ -1,7 +1,7 @@
 """Assistant chat + user feedback endpoints.
 
 Restored endpoints consumed by the frontend
-(`frontend/src/lib/api.ts`: `askDashboardAssistant`, `sendFeedback`,
+(port of the old `askDashboardAssistant` / `sendFeedback` client contract:
 `fetchFeedbackStats`). The assistant is rule-based (Vietnamese) and pulls
 live dashboard data; the optional LLM path is used when a Cloudflare token
 is configured.
