@@ -107,6 +107,45 @@ jobs:
       - name: Build
         run: npm run build
 
+  web:
+    name: Web (rust + wasm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: web
+
+      - name: Install trunk
+        run: |
+          TRUNK_VERSION=0.22.2
+          curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C /usr/local/bin trunk
+          trunk --version
+
+      - name: Format check
+        run: cargo fmt --manifest-path web/Cargo.toml --all --check
+
+      - name: Rust tests
+        run: cargo test --manifest-path web/Cargo.toml
+
+      - name: Build stylesheet (standalone Tailwind, no Node)
+        run: web/build_css.sh
+
+      - name: Build wasm bundle
+        run: |
+          cd web/ui
+          trunk build --release --dist ../dist
+
+      - name: Next.js removal guard (TODO: remove `|| true` with the final cleanup)
+        run: scripts/check_no_nextjs.sh || true
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

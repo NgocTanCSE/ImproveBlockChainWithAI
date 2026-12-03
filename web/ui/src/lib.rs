@@ -2,6 +2,16 @@
 
 use leptos::prelude::*;
 
+// Library modules (R2): API client/types, formatters, auth paths, features, toast.
+pub mod api;
+pub mod auth_paths;
+pub mod features;
+pub mod format;
+pub mod toast;
+
+// UI primitives (R2). Pages/panels land with R3/R4.
+pub mod components;
+
 #[component]
 pub fn App() -> impl IntoView {
     view! {

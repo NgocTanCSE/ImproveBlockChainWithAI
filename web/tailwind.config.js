@@ -2,7 +2,7 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: "class",
-  content: ["./ui/src/**/*.rs", "./index.html"],
+  content: ["./ui/src/**/*.rs", "./ui/index.html"],
   theme: {
     extend: {
       colors: {
@@ -27,5 +27,6 @@ module.exports = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  // No Tailwind plugins: the port uses core utilities only, so the
+  // standalone Tailwind CLI (no Node) can compile the stylesheet.
 };

@@ -56,6 +56,21 @@ services:
       start_period: 90s
       retries: 6
 
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile.web
+    container_name: blockchain-web
+    depends_on:
+      - app
+    environment:
+      - BACKEND_URL=http://blockchain-ai:8000
+      - APP_ENV=${APP_ENV:-local}
+      - WEB_DIST_DIR=/app/dist
+    ports:
+      - "3010:3001"
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     container_name: blockchain-postgres

@@ -1,0 +1,33 @@
+# Rust frontend: trunk builds the Leptos CSR bundle, axum serves it and proxies
+# /api to the backend. Runs beside the existing Next stack during the port.
+FROM rust:1.100-slim AS builder
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+RUN rustup target add wasm32-unknown-unknown
+
+# Prebuilt trunk keeps the image build from compiling the CLI itself.
+ARG TRUNK_VERSION=0.22.2
+RUN curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" \
+    | tar -xz -C /usr/local/bin trunk \
+    && trunk --version
+
+COPY web/ ./web/
+RUN cd web && ./build_css.sh
+RUN cargo build --release -p server --manifest-path web/Cargo.toml
+RUN cd web/ui && trunk build --release --dist /app/dist --public-url /
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --home /app sentinel
+WORKDIR /app
+COPY --from=builder /app/web/target/release/server /app/server
+COPY --from=builder /app/dist /app/dist
+ENV WEB_DIST_DIR=/app/dist
+USER sentinel
+EXPOSE 3001
+CMD ["/app/server"]

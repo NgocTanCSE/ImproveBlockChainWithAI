@@ -1,0 +1,48 @@
+use leptos::prelude::*;
+
+use super::cx;
+
+pub const BADGE_BASE_CLASS: &str =
+    "inline-flex items-center gap-1 px-1.5 py-0.5 font-mono font-semibold text-[11px] normal-case tracking-normal border shrink-0";
+
+/// Variant → phosphor tag class map (ports `badgeVariants` from cva).
+pub fn badge_variant_class(variant: &str) -> &'static str {
+    match variant {
+        "default" | "destructive" | "critical" => "tag-critical",
+        "secondary" | "high" => "tag-high",
+        "outline" => "tag-neutral",
+        "medium" => "tag-medium",
+        "low" | "safe" | "info" => "tag-safe",
+        "live" => "tag-live",
+        _ => "tag-neutral",
+    }
+}
+
+/// Full badge class string for a variant (base + variant class).
+pub fn badge_class(variant: &str, extra: Option<&str>) -> String {
+    cx(
+        &format!("{BADGE_BASE_CLASS} {}", badge_variant_class(variant)),
+        extra,
+    )
+}
+
+/// Phosphor tag — severity / status marker. Monochrome + hazard only.
+#[component]
+pub fn Badge(
+    #[prop(optional)] variant: &'static str,
+    #[prop(optional, into)] class: Option<String>,
+    #[prop(optional, into)] id: Option<String>,
+    #[prop(optional, into)] title: Option<String>,
+    children: Children,
+) -> impl IntoView {
+    let variant = if variant.is_empty() {
+        "default"
+    } else {
+        variant
+    };
+    view! {
+        <div id=id title=title class=badge_class(variant, class.as_deref())>
+            {children()}
+        </div>
+    }
+}

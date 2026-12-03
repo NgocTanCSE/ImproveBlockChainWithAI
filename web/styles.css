@@ -1,16 +1,987 @@
-/* Design tokens ported from frontend/src/app/globals.css — R2 owns the full port.
-   Kept minimal so the scaffold trunk build has a stylesheet to bundle. */
-:root {
-  --canvas-rgb: 7 7 9;
-  --deck-rgb: 10 10 13;
-  --panel-rgb: 14 14 18;
-  --elev-rgb: 20 20 26;
-  --frame-rgb: 32 32 40;
-  --phosphor-rgb: 226 232 240;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * =====================================================================
+ * BLOCKCHAIN AI SENTINEL — Tactical Telemetry Substrate
+ * Archetype: Tactical Telemetry & CRT Terminal (dark mode exclusive)
+ * =====================================================================
+ * Discipline
+ *   Canvas          #090A0C   Deactivated CRT (never pure #000)
+ *   Phosphor        #EAEAEA   White phosphor primary text
+ *   Hazard accent   #FF3B00   Safety Orange — THE ONLY accent
+ *   Geometry        exactly 90° — no border-radius anywhere
+ *   Type            Geist (structure) / JetBrains Mono (all data)
+ *   Gradients       PROHIBITED. Drop shadows PROHIBITED.
+ *   Secondary color PROHIBITED. No green, no blue, no emerald.
+ * =====================================================================
+ */
+
+/* ------------------------------------------------------------------
+   Fonts — loaded by the HTML entry (<link> tags); these stacks are the
+   fallback only.
+   ------------------------------------------------------------------ */
+@layer base {
+  :root {
+    /* --- Substrate: 5-step dark ladder -------------------------------- */
+    --canvas: #090A0C;   /* root canvas, deactivated CRT */
+    --canvas-rgb: 9 10 12;
+    --deck: #0D0F13;     /* grid cell / input well */
+    --deck-rgb: 13 15 19;
+    --panel: #14161B;    /* zone base */
+    --panel-rgb: 20 22 27;
+    --elev: #1A1D24;     /* active / hover */
+    --elev-rgb: 26 29 36;
+    --frame: #232630;    /* structural border (1px solid) */
+    --frame-rgb: 35 38 48;
+    --hair: rgba(234, 234, 234, 0.05); /* compartment line */
+
+    /* --- Phosphor text ------------------------------------------------ */
+    --phosphor: #EAEAEA;    /* primary — white phosphor */
+    --phosphor-rgb: 234 234 234;
+    --dim: #8A8F9A;         /* secondary — dimmed phosphor */
+    --dim-rgb: 138 143 154;
+    --ghost: #535764;       /* metadata / idle */
+    --ghost-rgb: 83 87 100;
+
+    /* --- Hazard: the single accent (Safety Orange) -------------------- */
+    --hazard: #FF3B00;
+    --hazard-rgb: 255 59 0;
+    --hazard-dim: #B32A00;
+    --hazard-dim-rgb: 179 42 0;
+    --hazard-glass: rgba(255, 59, 0, 0.10);
+    --hazard-glow: rgba(255, 59, 0, 0.06);
+    --hazard-hair: rgba(255, 59, 0, 0.28);
+    --hazard-muted: rgba(255, 59, 0, 0.55);
+
+    /* --- Typography --------------------------------------------------- */
+    --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", "SFMono-Regular", ui-monospace, monospace;
+
+    /* --- Layout ------------------------------------------------------- */
+    --sidebar-w: 252px;
+    --sidebar-collapsed: 56px;
+    --stripe-h: 54px;
+
+    /* Spacing rhythm — one scale for the whole console. */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+
+    --content-max: 1440px;
+    --panel-gap: 16px;
+    --panel-pad: 20px;
+    --row-h: 44px;
+    --zone-gap: 16px;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    /* 16px root: Tailwind's rem-based spacing/type scale lands on the
+       intended 8pt rhythm. Previously 13px made text-xs 9.75px. */
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--canvas);
+    color: var(--phosphor);
+    letter-spacing: -0.01em;
+    line-height: 1.45;
+    min-height: 100dvh;
+  }
+
+  /* ---- Typographic architecture ------------------------------------- */
+  /* Macro: structural headers — Geist, uppercase, tight tracking */
+  h1 { font-family: var(--font-sans); font-weight: 900; font-size: clamp(1.25rem, 1.4vw, 1.7rem); text-transform: uppercase; letter-spacing: -0.03em; line-height: 0.95; }
+  h2 { font-family: var(--font-sans); font-weight: 800; font-size: clamp(1.05rem, 1.2vw, 1.25rem); text-transform: uppercase; letter-spacing: -0.02em; line-height: 1; }
+  h3 { font-family: var(--font-sans); font-weight: 700; font-size: 0.95rem; text-transform: none; letter-spacing: -0.01em; line-height: 1.2; color: var(--phosphor); }
+  h4 { font-family: var(--font-sans); font-weight: 600; font-size: 0.8rem; text-transform: none; letter-spacing: 0; line-height: 1.3; color: var(--dim); }
+
+  /* Micro: all data — mono, uppercase, generous tracking */
+  code, pre, samp, kbd, output, data, [data-mono], .mono, [class*="font-mono"] {
+    font-family: var(--font-mono);
+    font-feature-settings: "tnum" 1, "zero" 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  a { color: var(--hazard); text-decoration: none; }
+
+  /* ---- Scrollbar — hairline, invisible until hover ------------------ */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(234, 234, 234, 0.08); border-radius: 0; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(234, 234, 234, 0.16); }
+
+  /* ---- Selection ---------------------------------------------------- */
+  ::selection { background: var(--hazard-glass); color: var(--phosphor); }
 }
 
-body {
-  margin: 0;
-  background: rgb(var(--canvas-rgb));
-  color: rgb(var(--phosphor-rgb));
+/* ------------------------------------------------------------------
+   CRT / mechanical texture — global, fixed, pointer-events-none.
+   Disabled per-page with .no-grain on <html>.
+   ------------------------------------------------------------------ */
+@layer base {
+  html:not(.no-grain) body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.12) 2px,
+        rgba(0, 0, 0, 0.12) 4px
+      );
+    opacity: 0.35;
+    mix-blend-mode: overlay;
+  }
+  html:not(.no-grain) body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html:not(.no-grain) body::before { opacity: 0.15; }
+  }
+}
+
+/* ------------------------------------------------------------------
+   Compartment system — the only container primitive.
+   Every zone is a 1px-framed box with an ASCII label tab.
+   No rounded corners. No shadows. No elevation.
+   ------------------------------------------------------------------ */
+@layer components {
+  .zone {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid var(--frame);
+    background: var(--panel);
+  }
+  .zone-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.25;
+    text-transform: none;
+    letter-spacing: -0.01em;
+    color: var(--phosphor);
+    padding: 0;
+    background: transparent;
+    border: 0;
+    white-space: nowrap;
+  }
+  .zone-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--panel-pad);
+    min-height: 56px;
+    border-bottom: 1px solid var(--frame);
+  }
+  .zone-body {
+    flex: 1;
+    min-height: 0;
+    padding: var(--panel-pad);
+    overflow: visible;
+  }
+  .zone[data-framed="true"] { position: relative; }
+
+  /* Nested zones are sections, not boxes. One frame per surface. */
+  .zone .zone {
+    border: 0;
+    background: transparent;
+  }
+  .zone .zone > .zone-head {
+    min-height: 0;
+    padding: 0 0 var(--space-3);
+    border-bottom: 0;
+  }
+  .zone .zone > .zone-body {
+    padding: 0;
+  }
+
+  /* Panel host — plain vertical flow. No viewport stretching. */
+  .panel-host {
+    display: flex;
+    flex-direction: column;
+    gap: var(--panel-gap);
+    width: 100%;
+  }
+  .panel-host > * {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  /* KPI strip — one framed surface, hairline dividers between cells. */
+  .kpi-strip {
+    display: grid;
+    gap: 1px;
+    border: 1px solid var(--frame);
+    background: var(--frame);
+  }
+  .kpi-strip > * {
+    min-width: 0;
+    background: var(--panel);
+  }
+  .zone .kpi-strip { border: 0; }
+  .kpi-cell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-4) 18px;
+  }
+  .kpi-label {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--dim);
+  }
+  .kpi-value {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--phosphor);
+  }
+  .kpi-unit {
+    margin-left: 5px;
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--ghost);
+  }
+  .kpi-hint {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ghost);
+  }
+}
+
+/* ------------------------------------------------------------------
+   Grid blueprint — 1px hairlines from gap, no borders.
+   Usage: <div class="grid gap-px bg-frame ..."> children bg-panel
+   ------------------------------------------------------------------ */
+@layer components {
+  .hairgrid { background-color: var(--frame); }
+}
+
+/* ------------------------------------------------------------------
+   Phosphor badges — severity / status. Monochrome + hazard only.
+   ------------------------------------------------------------------ */
+@layer components {
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .tag-critical { color: var(--hazard); border-color: var(--hazard-hair); background: var(--hazard-glass); }
+  .tag-high      { color: var(--phosphor); border-color: rgba(234,234,234,0.14); background: rgba(234,234,234,0.03); }
+  .tag-medium,
+  .tag-low,
+  .tag-safe,
+  .tag-info,
+  .tag-neutral   { color: var(--dim); border-color: rgba(234,234,234,0.08); }
+  .tag-live {
+    color: var(--phosphor);
+    border: 1px solid rgba(234,234,234,0.16);
+    animation: live-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  .tag-live::before {
+    content: "";
+    display: inline-block;
+    width: 0.4rem; height: 0.4rem;
+    background: var(--phosphor);
+  }
+  @keyframes live-pulse {
+    0%, 100% { border-color: rgba(234,234,234,0.16); }
+    50%      { border-color: rgba(234,234,234,0.35); }
+  }
+}
+
+/* ------------------------------------------------------------------
+   Data table — razor grid, mono, uppercase, no rounded corners.
+   ------------------------------------------------------------------ */
+@layer components {
+  .data-table {
+    width: 100%;
+    font-family: var(--font-mono);
+    font-size: 0.725rem;
+    border-collapse: collapse;
+  }
+  .data-table caption {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ghost);
+    text-align: left;
+    padding: 0.4rem 0.5rem;
+  }
+  .data-table thead th {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--dim);
+    text-align: left;
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid var(--frame);
+    white-space: nowrap;
+  }
+  .data-table thead th.txt-right { text-align: right; }
+  .data-table thead th.txt-center { text-align: center; }
+  .data-table tbody td {
+    padding: 0.325rem 0.5rem;
+    border-bottom: 1px solid var(--hair);
+    color: var(--phosphor);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .data-table tbody td.txt-right { text-align: right; }
+  .data-table tbody td.txt-center { text-align: center; }
+  .data-table tbody tr:hover td { background: rgba(234, 234, 234, 0.025); }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+  .data-table .empty {
+    text-align: center;
+    padding: 2rem 0.5rem;
+    color: var(--ghost);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Terminal input — mono, 0-radius, hazard focus.
+   ------------------------------------------------------------------ */
+@layer components {
+  .terminal-input {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    background: var(--deck);
+    border: 1px solid var(--frame);
+    color: var(--phosphor);
+    padding: 0.4rem 0.6rem;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+  .terminal-input::placeholder { color: var(--ghost); }
+  .terminal-input:focus {
+    outline: none;
+    border-color: var(--hazard);
+    box-shadow: 0 0 0 1px var(--hazard-glass);
+  }
+  .terminal-input:disabled { opacity: 0.4; cursor: not-allowed; }
+}
+
+/* ------------------------------------------------------------------
+   Button system — mechanical, 0-radius, tactile press.
+   ------------------------------------------------------------------ */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 60ms ease;
+    white-space: nowrap;
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .btn-primary   { background: var(--hazard); color: var(--canvas); border-color: var(--hazard-dim); }
+  .btn-primary:hover:not(:disabled) { background: var(--hazard-dim); }
+
+  .btn-ghost     { background: transparent; color: var(--dim); border-color: var(--frame); }
+  .btn-ghost:hover:not(:disabled) { color: var(--phosphor); border-color: rgba(234,234,234,0.16); background: rgba(234,234,234,0.02); }
+
+  .btn-hazard    { background: var(--hazard-glass); color: var(--hazard); border-color: var(--hazard-hair); }
+  .btn-hazard:hover:not(:disabled) { background: var(--hazard-glow); }
+
+  .btn-sm { padding: 7px 11px; font-size: 12.5px; min-height: 32px; }
+  .btn-md { padding: 9px 14px; font-size: 13px; min-height: 38px; }
+  .btn-lg { padding: 11px 18px; font-size: 13.5px; min-height: 42px; }
+}
+
+/* ------------------------------------------------------------------
+   Counter / readout — massive mono numerals.
+   ------------------------------------------------------------------ */
+@layer components {
+  .readout {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Hazard bar — horizontal risk fill.
+   ------------------------------------------------------------------ */
+@layer components {
+  .hazbar-track {
+    height: 0.25rem;
+    background: rgba(234, 234, 234, 0.06);
+    overflow: hidden;
+  }
+  .hazbar-fill {
+    height: 100%;
+    background: var(--hazard);
+    transition: width 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* ------------------------------------------------------------------
+   Live ticker — auto-scrolling alert stream.
+   ------------------------------------------------------------------ */
+@layer components {
+  .ticker {
+    position: relative;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%);
+  }
+  @keyframes ticker-scroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-33.333%); }
+  }
+}
+
+/* ------------------------------------------------------------------
+   Wallet workbench — a calmer, larger-density surface for the drill-down.
+   Scoped so the rest of the console keeps its compact terminal layout.
+   ------------------------------------------------------------------ */
+@layer components {
+  .wallet-page {
+    --wallet-gap: 14px;
+  }
+
+  .wallet-page .btn {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .wallet-page .btn-sm {
+    padding: 0.42rem 0.7rem;
+  }
+  .wallet-page .btn-md {
+    padding: 0.5rem 0.85rem;
+  }
+
+  .wallet-dialog .btn {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .wallet-dialog .btn-sm {
+    padding: 0.42rem 0.7rem;
+  }
+
+  .wallet-page .tag {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    padding: 0.16rem 0.45rem;
+  }
+
+  .wallet-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--frame);
+    background: var(--panel);
+  }
+
+  .wallet-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 52px;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--frame);
+  }
+
+  .wallet-panel-title {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    color: var(--phosphor);
+  }
+
+  .wallet-panel-body {
+    min-width: 0;
+    padding: 1rem;
+  }
+
+  .wallet-card {
+    border: 1px solid var(--frame);
+    background: var(--deck);
+  }
+
+  .wallet-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    border: 1px solid var(--frame);
+    background: var(--panel);
+    padding: 0.9rem 1rem;
+    transition: border-color 160ms ease, background 160ms ease;
+  }
+  .wallet-kpi:hover {
+    border-color: rgba(234, 234, 234, 0.14);
+    background: var(--elev);
+  }
+
+  .wallet-kpi-label {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--dim);
+  }
+
+  .wallet-kpi-value {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--phosphor);
+  }
+
+  .wallet-section-title {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--phosphor);
+  }
+
+  .wallet-label {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ghost);
+  }
+
+  .wallet-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ghost);
+  }
+
+  .wallet-control {
+    height: 34px;
+    border: 1px solid var(--frame);
+    background: var(--panel);
+    padding: 0 0.7rem;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--phosphor);
+    outline: none;
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  }
+  .wallet-control:hover {
+    border-color: rgba(234, 234, 234, 0.16);
+  }
+  .wallet-control:focus-visible {
+    border-color: var(--phosphor);
+  }
+  .wallet-control::placeholder {
+    color: var(--ghost);
+  }
+
+  .wallet-segment {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    border: 1px solid var(--frame);
+    background: var(--panel);
+    padding: 0 0.7rem;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--dim);
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+    cursor: pointer;
+  }
+  .wallet-segment:hover {
+    color: var(--phosphor);
+    border-color: rgba(234, 234, 234, 0.16);
+  }
+  .wallet-segment[data-active="true"] {
+    border-color: rgba(234, 234, 234, 0.28);
+    background: var(--elev);
+    color: var(--phosphor);
+  }
+  .wallet-segment:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .wallet-segment:focus-visible {
+    outline: 1px solid var(--phosphor);
+    outline-offset: 1px;
+  }
+
+  /* Larger, sentence-case tables inside the workbench only. */
+  .wallet-page .data-table {
+    font-size: 13px;
+  }
+  .wallet-page .data-table thead th {
+    padding: 0.65rem 0.8rem;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ghost);
+  }
+  .wallet-page .data-table tbody td {
+    padding: 0.7rem 0.8rem;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .wallet-page .data-table tbody tr:hover td {
+    background: rgba(234, 234, 234, 0.035);
+  }
+  .wallet-page .data-table caption {
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Console shell — the operations dashboard.
+   Same discipline as the wallet workbench: readable sentence-case
+   titles, a stable neutral palette, hazard reserved for real risk.
+   ------------------------------------------------------------------ */
+@layer components {
+  .console-page {
+    --console-gap: var(--panel-gap);
+  }
+
+  .console-page .btn {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .console-page .btn-sm {
+    padding: 8px 12px;
+    font-size: 12.5px;
+    min-height: 32px;
+  }
+
+  .console-page .tag {
+    font-size: 11.5px;
+    text-transform: none;
+    letter-spacing: 0.01em;
+    padding: 3px 7px;
+  }
+
+  .console-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+  .console-title {
+    font-family: var(--font-sans);
+    font-size: 24px;
+    font-weight: 660;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-transform: none;
+    color: var(--phosphor);
+  }
+  .console-subtitle {
+    margin-top: 6px;
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--dim);
+  }
+  .console-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .console-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    border: 1px solid var(--frame);
+    background: var(--panel);
+    padding: 0 12px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  .console-dot {
+    height: 6px;
+    width: 6px;
+    background: var(--phosphor);
+    animation: live-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .dash-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--frame);
+    background: var(--panel);
+  }
+  .dash-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 15px var(--panel-pad);
+    min-height: 56px;
+    border-bottom: 1px solid var(--frame);
+  }
+  .dash-panel-title {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    color: var(--phosphor);
+  }
+  .dash-panel-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ghost);
+    white-space: nowrap;
+  }
+  .dash-panel-body {
+    min-width: 0;
+    flex: 1;
+  }
+  .dash-panel-pad {
+    padding: var(--panel-pad);
+  }
+  .dash-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 12px var(--panel-pad);
+    border-bottom: 1px solid var(--frame);
+  }
+
+  .dash-stat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-4) 18px;
+  }
+  .dash-stat-label {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--dim);
+  }
+  .dash-stat-value {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--phosphor);
+  }
+  .dash-stat-unit {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ghost);
+  }
+  .dash-stat-hint {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ghost);
+  }
+
+  .dash-card {
+    border: 1px solid var(--frame);
+    background: var(--deck);
+  }
+
+  .dash-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 11px var(--panel-pad);
+    border-bottom: 1px solid var(--hair);
+  }
+  .dash-row:last-child {
+    border-bottom: 0;
+  }
+
+  .console-page .data-table {
+    font-size: 13px;
+    width: 100%;
+  }
+  .console-page .data-table thead th {
+    padding: 10px 12px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--ghost);
+    background: var(--panel);
+  }
+  .console-page .data-table tbody td {
+    padding: 11px 12px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .console-page .data-table tbody tr:hover td {
+    background: rgba(234, 234, 234, 0.035);
+  }
+  .console-page .data-table caption {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .console-page .terminal-input {
+    font-size: 13px;
+    min-height: 34px;
+  }
+
+  /* Footer pager — part of the panel, not a second box. */
+  .console-page .table-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: 10px var(--panel-pad);
+    border-top: 1px solid var(--frame);
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    color: var(--ghost);
+  }
+
+  /* Integrated empty state: quiet, bounded, never a giant hollow box. */
+  .console-page .empty-note {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-6) var(--space-5);
+    text-align: center;
+    color: var(--ghost);
+    font-size: 13px;
+  }
+
+  /* Skeletons reserve layout while data arrives. */
+  .skeleton {
+    display: block;
+    background: linear-gradient(90deg, var(--hair) 0%, var(--elev) 50%, var(--hair) 100%);
+    background-size: 200% 100%;
+    animation: skeleton-sweep 1.4s ease-in-out infinite;
+  }
+  @keyframes skeleton-sweep {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+}
+
+/* ------------------------------------------------------------------
+   Reduced motion
+   ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
