@@ -1,25 +1,80 @@
 {
-  "accuracy": 0.9177,
-  "precision": 0.5952,
-  "recall": 0.4762,
-  "f1_score": 0.5291,
-  "decision_threshold": 0.44,
+  "accuracy": 0.911266,
+  "precision": 0.595238,
+  "recall": 0.47619,
+  "f1_score": 0.529101,
+  "confusion_matrix": {
+    "tp": 100,
+    "fp": 68,
+    "fn": 110,
+    "tn": 1728
+  },
+  "auc_all": 0.874207,
+  "threshold": 0.43999999999999984,
+  "decision_threshold": 0.43999999999999984,
+  "threshold_source": "artifact",
   "n_features": 43,
   "n_train": 14036,
   "n_test": 2006,
-  "feedback_samples": 0,
-  "best_params": {
+  "test_split_ratio": 0.125,
+  "random_state": 42,
+  "n_rows": 16042,
+  "n_pos": 1678,
+  "prevalence": 0.1046,
+  "model_params": {
+    "n_estimators": 200,
     "max_depth": 15,
-    "min_samples_leaf": 4,
     "min_samples_split": 10,
-    "n_estimators": 200
+    "min_samples_leaf": 4,
+    "max_features": "sqrt",
+    "class_weight": "balanced_subsample"
   },
-  "cv_f1": 0.54,
-  "top_features": {
-    "total Ether sent": 0.1141490984760209,
-    "total ether received": 0.09600414406235566,
-    "Unique Received From Addresses": 0.07353650561811384,
-    "Number of Created Contracts": 0.06210719698814596
+  "sklearn_version": "1.9.1",
+  "numpy_version": "2.5.4",
+  "pandas_version": "3.0.6",
+  "auc_leak13": 0.874517,
+  "auc_rest30": 0.479245,
+  "n_leak_features": 13,
+  "n_rest_features": 30,
+  "permutation_auc": {
+    "n": 3,
+    "mean": 0.516404,
+    "values": [
+      0.521508,
+      0.511123,
+      0.516582
+    ],
+    "note": "labels shuffled before split; expected near 0.5"
   },
-  "timestamp": "2026-11-15T12:00:00+00:00"
+  "validation": {
+    "is_leakage_free": false,
+    "leak_columns": [
+      "Sent tnx",
+      "Received Tnx",
+      "Number of Created Contracts",
+      "Unique Received From Addresses",
+      "total Ether sent",
+      "total ether received",
+      "total ether balance",
+      " Total ERC20 tnxs",
+      " ERC20 total ether sent",
+      "avg token balance",
+      "total Ether contract",
+      "total transactions (including tnx to create contract",
+      "total transfer count"
+    ],
+    "non_leak_auc": 0.479245,
+    "non_leak_auc_ci": [
+      0.442905,
+      0.516288
+    ],
+    "live_min_non_leak_auc": 0.7,
+    "live_eligible": false,
+    "intended_use": "synthetic benchmark / PoC only",
+    "production_ready": false,
+    "reason": "Label and 13 feature columns are generated from the same latent signal; non-leak features are at chance level."
+  },
+  "generated_by": "ai/measure_model.py",
+  "generated_at": "2026-12-02T15:36:24.385370+00:00",
+  "artifact_dir": "ai/v_20261009_025204"
 }

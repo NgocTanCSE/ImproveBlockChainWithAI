@@ -5,6 +5,7 @@ import requests
 from typing import Dict, List, Any, Optional
 
 from app.core.config import (
+    ALLOW_EXTERNAL_LLM,
     CLOUDFLARE_API_TOKEN,
     CF_ACCOUNT_ID,
     CLOUDFLARE_MODEL,
@@ -17,8 +18,13 @@ logger = logging.getLogger(__name__)
 
 class SecurityAnalyst:
     """
-    AI Security Analyst that leverages Cloudflare Workers AI API (AI Studio key)
-    to provide intelligent reasoning and insights for blockchain threats.
+    Optional natural-language layer over a Cloudflare Workers AI endpoint.
+
+    This client is DISABLED unless the operator explicitly opts in with
+    ``ALLOW_EXTERNAL_LLM=1`` in addition to providing a token and account id.
+    Enabling it sends the prompt (which can include a wallet address and risk
+    context) to a third party; the default deployment is local-only and never
+    uses this path. Risk scoring itself does not depend on this class.
     """
 
     def __init__(self):
@@ -26,10 +32,19 @@ class SecurityAnalyst:
         self.account_id = CF_ACCOUNT_ID
         self.model = CLOUDFLARE_MODEL
         self.api_url = f"{CLOUDFLARE_AI_BASE_URL}/accounts/{self.account_id}/ai/run/{self.model}"
-        self.enabled = bool(self.api_key) and bool(self.account_id)
+        self.configured = bool(self.api_key) and bool(self.account_id)
+        self.enabled = bool(self.configured and ALLOW_EXTERNAL_LLM)
 
         # Debug logging
-        logger.info(f"SecurityAnalyst initialized: cloudflare={self.enabled}, model={self.model}")
+        logger.info(
+            "SecurityAnalyst initialized: configured=%s enabled=%s model=%s",
+            self.configured, self.enabled, self.model,
+        )
+        if self.configured and not self.enabled:
+            logger.warning(
+                "Cloudflare credentials are configured but ALLOW_EXTERNAL_LLM is not 1; "
+                "external LLM calls stay disabled (offline mode)."
+            )
 
         # Load Persona from file
         from pathlib import Path
@@ -45,7 +60,7 @@ class SecurityAnalyst:
         self.persona += "\n\nBổ sung phong cách: Bạn là một chuyên gia phân tích dữ liệu sắc sảo, luôn dựa trên con số thực tế để đưa ra nhận định. Bạn không bao giờ trả lời hời hợt hoặc dùng các câu mẫu sáo rỗng."
 
         if not self.enabled:
-            logger.info("Cloudflare Workers AI not configured (CLOUDFLARE_API_TOKEN/CF_ACCOUNT_ID); local fallback answers only.")
+            logger.info("External LLM disabled (ALLOW_EXTERNAL_LLM != 1 or no credentials); local fallback answers only.")
 
     def analyze_threat(
         self,

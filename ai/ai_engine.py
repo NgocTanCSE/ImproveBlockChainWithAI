@@ -27,6 +27,10 @@ from app.core.config import (
 
 logger = logging.getLogger(__name__)
 
+DUST_WEI = 10**12  # 1e-6 ETH
+WEI_PER_ETH = 10**18
+ML_LIVE_MIN_NON_LEAK_AUC = 0.70
+
 
 def _num(value: Any, default: float = 0.0) -> float:
     """Coerce SQLAlchemy ``Decimal`` / numpy scalars / strings to a native float.
@@ -51,6 +55,32 @@ def _num(value: Any, default: float = 0.0) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
+
+
+def _value_wei(tx: Dict[str, Any]) -> float:
+    """Return a transaction value in wei.
+
+    DB rows always carry wei. Legacy fixtures carry ETH as a float. The unit is
+    derived explicitly: integers are wei, floats at or above ``DUST_WEI`` are wei,
+    and smaller floats are ETH. Callers that know the unit can pass ``value_wei``
+    or ``value_eth`` to bypass the inference.
+    """
+    if tx.get("value_wei") is not None:
+        return _num(tx.get("value_wei"))
+    if tx.get("value_eth") is not None:
+        return _num(tx.get("value_eth")) * WEI_PER_ETH
+    value = tx.get("value", 0)
+    numeric = _num(value)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return numeric
+    if numeric >= DUST_WEI:
+        return numeric
+    return numeric * WEI_PER_ETH
+
+
+def _value_eth(tx: Dict[str, Any]) -> float:
+    """Return a transaction value in ETH."""
+    return _value_wei(tx) / WEI_PER_ETH
 
 
 class MLRiskPredictor:
@@ -123,6 +153,7 @@ class MLRiskPredictor:
                 for key in ("accuracy", "precision", "recall", "f1_score", "cv_f1")
                 if key in metrics
             },
+            "validation": (metrics.get("validation") or {}),
         }
 
     def reload(self) -> None:
@@ -267,6 +298,48 @@ class MLRiskPredictor:
             len(features), len(self.feature_names), self.decision_threshold,
         )
 
+    def scoring_mode(self) -> str:
+        """Return the configured ML mode; anything but ``live`` is shadow."""
+        mode = (os.environ.get("ML_SCORING_MODE") or "shadow").strip().lower()
+        return mode if mode in ("shadow", "live") else "shadow"
+
+    def validation_status(self) -> Dict[str, Any]:
+        """Summarise whether model metrics clear the live-decision gate."""
+        validation = (self.model_metrics or {}).get("validation") or {}
+        non_leak_auc = validation.get("non_leak_auc")
+        try:
+            non_leak_auc = float(non_leak_auc) if non_leak_auc is not None else None
+        except (TypeError, ValueError):
+            non_leak_auc = None
+
+        requires = (os.environ.get("ML_LIVE_REQUIRES_VALIDATION") or "1").strip() != "0"
+        auc_ok = bool(non_leak_auc is not None and non_leak_auc >= ML_LIVE_MIN_NON_LEAK_AUC)
+
+        if not requires:
+            return {
+                "ok": True,
+                "non_leak_auc": non_leak_auc,
+                "required_auc": ML_LIVE_MIN_NON_LEAK_AUC,
+                "reason": "ML_LIVE_REQUIRES_VALIDATION=0",
+            }
+        if non_leak_auc is None:
+            return {
+                "ok": False,
+                "non_leak_auc": None,
+                "required_auc": ML_LIVE_MIN_NON_LEAK_AUC,
+                "reason": "metrics missing non_leak_auc",
+            }
+        return {
+            "ok": auc_ok,
+            "non_leak_auc": non_leak_auc,
+            "required_auc": ML_LIVE_MIN_NON_LEAK_AUC,
+            "reason": (
+                "non_leak_auc meets minimum"
+                if auc_ok
+                else "non_leak_auc below minimum; model is synthetic benchmark only"
+            ),
+        }
+
     def predict_risk(
         self,
         wallet_address: str,
@@ -275,23 +348,34 @@ class MLRiskPredictor:
         """
         Predict fraud probability using the trained ML model.
 
+        ``ml_confidence`` is the decision margin around the threshold, not a
+        measure of how legitimate a wallet is: 0.0 exactly at the threshold and
+        1.0 at the extreme.
+
         Args:
             wallet_address: Target wallet address
             transactions: List of transaction dictionaries
 
         Returns:
-            Dictionary with 'ml_score' (0-100), 'ml_confidence', and 'ml_available'
+            Dictionary with ml score/probability/threshold, decision direction,
+            margin confidence, availability and validation gate fields.
         """
+        validation = self.validation_status()
+        mode = self.scoring_mode()
+
         if not self.is_available or not transactions:
             return {
                 'ml_score': 0.0,
                 'ml_confidence': 0.0,
                 'ml_probability': 0.0,
                 'ml_threshold': float(self.decision_threshold or 0.0),
+                'ml_direction': 'legit',
                 'ml_available': False,
+                'ml_decision_eligible': False,
+                'ml_mode': mode,
+                'ml_validation': validation,
                 'ml_reason': 'Model not available or no transactions'
             }
-
         try:
             # Extract features from transactions
             features_df = extract_transaction_features(wallet_address, transactions)
@@ -311,22 +395,29 @@ class MLRiskPredictor:
             # Convert to 0-100 score
             ml_score = fraud_probability * 100.0
 
-            # Confidence based on how far from the decision threshold. A floor
-            # keeps a near-threshold but genuinely elevated prediction from
-            # being erased by the ensemble (the old code let confidence -> 0
-            # swallow the entire ML signal).
-            norm = max(self.decision_threshold, 1.0 - self.decision_threshold)
-            raw_confidence = abs(fraud_probability - self.decision_threshold) / norm if norm > 0 else 0.0
-            confidence = max(float(raw_confidence), 0.35)
+            threshold = float(self.decision_threshold or 0.0)
+            norm = max(threshold, 1.0 - threshold)
+            margin = abs(fraud_probability - threshold) / norm if norm > 0 else 0.0
+            confidence = float(min(max(margin, 0.0), 1.0))
+            direction = 'fraud' if fraud_probability >= threshold else 'legit'
+            eligible = bool(mode == 'live' and validation.get('ok'))
 
-            logger.info(f"ML prediction for {wallet_address[:10]}...: score={ml_score:.1f}, conf={confidence:.2f}")
+            logger.info(
+                "ML prediction for %s...: p=%.4f threshold=%.4f direction=%s margin=%.4f mode=%s eligible=%s",
+                wallet_address[:10], fraud_probability, threshold, direction,
+                confidence, mode, eligible,
+            )
 
             return {
                 'ml_score': float(ml_score),
                 'ml_confidence': float(confidence),
                 'ml_probability': float(fraud_probability),
-                'ml_threshold': float(self.decision_threshold),
+                'ml_threshold': threshold,
+                'ml_direction': direction,
                 'ml_available': True,
+                'ml_decision_eligible': eligible,
+                'ml_mode': mode,
+                'ml_validation': validation,
                 'ml_reason': f'Random Forest prediction: {fraud_probability:.2%} fraud probability'
             }
 
@@ -337,7 +428,11 @@ class MLRiskPredictor:
                 'ml_confidence': 0.0,
                 'ml_probability': 0.0,
                 'ml_threshold': float(self.decision_threshold or 0.0),
+                'ml_direction': 'legit',
                 'ml_available': False,
+                'ml_decision_eligible': False,
+                'ml_mode': mode,
+                'ml_validation': validation,
                 'ml_reason': f'Prediction error: {str(e)}'
             }
 
@@ -421,13 +516,19 @@ class MultiAgentDetectionEngine:
                 "money_laundering": {"detected": False, "confidence": 0.0, "reasons": []},
                 "wash_trading": {"detected": False, "confidence": 0.0, "reasons": []},
                 "scam": {"detected": False, "confidence": 0.0, "reasons": []},
-                "ml_prediction": {"ml_score": 0.0, "ml_confidence": 0.0, "ml_available": False, "ml_reason": "No address provided"},
+                "ml_prediction": {"ml_score": 0.0, "ml_confidence": 0.0, "ml_probability": 0.0,
+                                  "ml_threshold": 0.44, "ml_direction": "legit",
+                                  "ml_available": False, "ml_decision_eligible": False,
+                                  "ml_reason": "No address provided"},
             }}
         normalized_address = wallet_address.lower()
 
-        # Calculate wallet age if not provided
+        # Calculate wallet age from transactions only when the caller did not
+        # supply one; an explicit 0 (brand-new wallet) must be preserved.
         if wallet_age_days is None and transactions:
             wallet_age_days = self._calculate_wallet_age(transactions)
+        if wallet_age_days is None:
+            wallet_age_days = 365
 
         # Run all detection agents
         laundering_result = self.detect_money_laundering(transactions, normalized_address)
@@ -435,7 +536,7 @@ class MultiAgentDetectionEngine:
         scam_result = self.detect_scam_behavior(
             transactions,
             normalized_address,
-            wallet_age_days or 365
+            wallet_age_days
         )
 
         # Run ML-based prediction
@@ -456,10 +557,14 @@ class MultiAgentDetectionEngine:
         
         # Trigger deep scan if risk is significant
         if final_risk['total_score'] >= 40 or final_risk['detection_count'] > 0:
-            from ai.deep_scan_service import DeepScanService
-            deep_scanner = DeepScanService()
-            deep_scan_results = deep_scanner.perform_deep_scan(transactions, normalized_address)
-            final_risk['deep_scan'] = deep_scan_results
+            try:
+                from ai.deep_scan_service import DeepScanService
+                deep_scanner = DeepScanService()
+                deep_scan_results = deep_scanner.perform_deep_scan(transactions, normalized_address)
+                final_risk['deep_scan'] = deep_scan_results
+            except Exception as scan_error:
+                logger.warning("Deep scan unavailable: %s", scan_error)
+                final_risk['deep_scan'] = None
 
         if final_risk['total_score'] >= 20 or final_risk['detection_count'] > 0:
             logger.info(f"Building LOCAL insight for {normalized_address[:10]}... (Cloudflare Workers AI chat-only)")
@@ -593,15 +698,14 @@ class MultiAgentDetectionEngine:
         mixer_detected = self._detect_mixer_usage(outgoing)
         if mixer_detected:
             detected = True
-            reasons.append("Mixer Usage: Transactions to Tornado Cash detected")
+            reasons.append("Mixer interaction: address category=mixer")
             confidence = max(confidence, 0.95)
 
-        # Pattern 3: Cross-Chain Structuring / Chain Hopping
-        # Check if the user is interacting with multiple chains rapidly
-        chains_used = set(tx.get('chain_id', 'ethereum') for tx in transactions)
-        if len(chains_used) > 1 and len(transactions) > 5:
+        # Pattern 3: Cross-chain hopping (value + time + multiple chains)
+        chain_hop_detected = self._detect_chain_hopping(transactions, target_address)
+        if chain_hop_detected:
             detected = True
-            reasons.append(f"Chain Hopping: Rapid interactions across multiple chains ({', '.join(chains_used)})")
+            reasons.append("Chain Hopping: rapid cross-chain movement of funds")
             confidence = max(confidence, 0.75)
 
         return {
@@ -720,13 +824,13 @@ class MultiAgentDetectionEngine:
         """
         Aggregate results from all detection agents and ML model.
 
-        Hybrid scoring strategy (v2.1):
-        - If ML available: 55% ML + 45% heuristic, with a standalone ML path
-          (``ml_score * 0.9``) when the model is confident — otherwise a strong
-          ML signal was diluted to near-zero and never crossed a threshold.
-        - If ML unavailable: 100% heuristic score.
-        - Signal weights are calibrated: mixer 95, scam 85, structuring 78,
-          wash-trading 72 (structuring alone is suspicious but not conclusive).
+        Hybrid scoring policy (single scale, 0-99):
+        - Heuristic score is the operational baseline: mixer 95, scam 85,
+          structuring 78, wash-trading 72.
+        - ML only raises the score when ``ML_SCORING_MODE=live``, validation
+          passes, and the probability is at/above the threshold; then
+          ``total = max(heuristic, probability * 100)``.
+        - In ``shadow`` (default) ML contributes nothing to the score.
         - Blacklist always overrides to 99.
 
         Args:
@@ -737,11 +841,15 @@ class MultiAgentDetectionEngine:
             transactions: Original transactions for context
 
         Returns:
-            Final risk assessment with blended score
+            Final risk assessment with the single-policy score
         """
         heuristic_score = 0
         detection_count = 0
         ml_prediction = ml_prediction or {}
+        mode = (ml_prediction.get('ml_mode') or
+                (os.environ.get('ML_SCORING_MODE') or 'shadow').strip().lower())
+        if mode not in ('shadow', 'live'):
+            mode = 'shadow'
 
         # Check for blacklist (highest priority - overrides everything)
         if scam_result['detected'] and any('Blacklist' in r for r in scam_result['reasons']):
@@ -782,25 +890,30 @@ class MultiAgentDetectionEngine:
 
         heuristic_score = float(heuristic_score)
 
-        # Blend ML and heuristic scores.
         ml_available = bool(ml_prediction.get('ml_available'))
         ml_score = _num(ml_prediction.get('ml_score', 0))
         ml_confidence = _num(ml_prediction.get('ml_confidence', 0))
+        ml_threshold = _num(ml_prediction.get('ml_threshold', 0.5), 0.5)
+        ml_probability = _num(ml_prediction.get('ml_probability', ml_score / 100.0))
 
-        if ml_available and ml_score > 0:
-            # Ensemble v2.1: weighted blend plus a standalone path so a strong
-            # ML signal is not diluted to zero when heuristics are quiet.
-            blended = (0.55 * ml_score) + (0.45 * heuristic_score)
-            ml_standalone = ml_score * 0.9 if ml_score >= 60 else 0.0
-            total_score = max(blended, ml_standalone, heuristic_score)
-            model_name = 'Hybrid-ML-v2.1'
-            ml_contribution = round(0.55 * ml_score, 2)
-            heuristic_contribution = round(0.45 * heuristic_score, 2)
+        validation = ml_prediction.get('ml_validation') or (self.ml_predictor.validation_status()
+                                                            if self.ml_predictor else {})
+        eligibility = ml_prediction.get('ml_decision_eligible')
+        if eligibility is None:
+            eligibility = bool(mode == 'live' and validation.get('ok'))
+        eligible = bool(ml_available and mode == 'live' and eligibility
+                        and ml_probability >= ml_threshold)
+
+        ml_contribution = 0.0
+        if eligible:
+            ml_points = min(99.0, ml_probability * 100.0)
+            if ml_points > heuristic_score:
+                ml_contribution = round(ml_points - heuristic_score, 2)
+            total_score = max(heuristic_score, ml_points)
         else:
             total_score = heuristic_score
-            model_name = 'Multi-Agent-v1.1'
-            ml_contribution = 0.0
-            heuristic_contribution = heuristic_score
+
+        model_name = 'Hybrid-ML-live' if mode == 'live' else 'Hybrid-ML-shadow'
 
         # Ensure score is in valid range and native Python float (never numpy).
         total_score = float(max(0.0, min(99.0, total_score)))
@@ -827,108 +940,173 @@ class MultiAgentDetectionEngine:
             'detection_count': detection_count,
             'model': model_name,
             'ml_contribution': ml_contribution,
-            'heuristic_contribution': heuristic_contribution,
+            'heuristic_contribution': heuristic_score,
             'ml_score': ml_score,
             'ml_confidence': ml_confidence,
+            'ml_direction': ml_prediction.get('ml_direction', 'legit'),
+            'ml_decision_eligible': eligible,
+            'ml_scoring_mode': mode,
         }
 
     # ==================== PRIVATE HELPER METHODS ====================
 
     def _detect_structuring(self, outgoing_txs: List[Dict[str, Any]]) -> bool:
-        """Detect structuring (breaking large amounts into smaller ones)."""
+        """Detect structuring: >=5 similar payments to the same recipient in 60 min.
+
+        A payroll run to many different recipients must not trigger; only
+        repeated payments to one recipient inside a sliding window do.
+        """
         if len(outgoing_txs) < 5:
             return False
 
-        # Group by time windows (1 hour)
-        time_windows = defaultdict(list)
+        by_recipient = defaultdict(list)
         for tx in outgoing_txs:
-            timestamp = self._parse_timestamp(tx.get('timestamp'))
-            hour_key = timestamp.replace(minute=0, second=0, microsecond=0)
-            # SQLAlchemy DECIMAL -> Decimal; numpy scalars from pandas. Coerce
-            # everything through _num() or structuring detection silently dies.
-            time_windows[hour_key].append(_num(tx.get('value', 0)))
+            recipient = (tx.get('to_address') or '').lower()
+            amount = _value_eth(tx)
+            if not recipient or amount <= 0:
+                continue
+            by_recipient[recipient].append((self._parse_timestamp(tx.get('timestamp')), amount))
 
-        # Check each window for similar amounts
-        for window_txs in time_windows.values():
-            if len(window_txs) >= 5:
-                # Calculate coefficient of variation
-                mean_val = np.mean(window_txs)
-                std_val = np.std(window_txs)
-                if mean_val > 0:
-                    cv = std_val / mean_val
-                    # Low variation = structuring
-                    if cv < 0.15:  # Values within 15% of each other
-                        return True
+        window = timedelta(minutes=60)
+        for payments in by_recipient.values():
+            payments.sort(key=lambda item: item[0])
+            for start in range(len(payments) - 4):
+                window_payments = [
+                    amount for timestamp, amount in payments[start:]
+                    if timestamp - payments[start][0] <= window
+                ][:5]
+                if len(window_payments) < 5:
+                    continue
+                mean_val = float(np.mean(window_payments))
+                if mean_val <= 0:
+                    continue
+                cv = float(np.std(window_payments)) / mean_val
+                if cv < 0.15:
+                    return True
 
         return False
 
     def _detect_mixer_usage(self, outgoing_txs: List[Dict[str, Any]]) -> bool:
-        """Check for transactions to known mixer addresses.
+        """Check for transactions to a mixer, DB category first.
 
-        Uses the hardcoded Tornado set as a fast path, then falls back to the
-        ``blacklist`` table (category contains mixer/tornado) so seeded mixer
-        wallets are detected instead of only four hardcoded addresses.
+        The ``blacklist`` table (category contains mixer) is authoritative. The
+        hardcoded set is only a fallback when the DB is unavailable, and the
+        fallback is logged.
         """
         candidates = set()
         for tx in outgoing_txs:
             to_addr = (tx.get('to_address') or '').lower()
-            if not to_addr:
-                continue
-            if to_addr in KNOWN_MIXERS:
-                return True
-            candidates.add(to_addr)
+            if to_addr:
+                candidates.add(to_addr)
 
-        if not candidates or not self.db_session:
+        if not candidates:
             return False
 
-        try:
-            from app.models.models import Blacklist
-            hit = (
-                self.db_session.query(Blacklist)
-                .filter(
-                    Blacklist.address.in_(candidates),
-                    Blacklist.is_active.is_(True),
-                    or_(
-                        Blacklist.category.ilike('%mixer%'),
-                        Blacklist.category.ilike('%tornado%'),
-                    ),
+        if self.db_session:
+            try:
+                from app.models.models import Blacklist
+                hit = (
+                    self.db_session.query(Blacklist)
+                    .filter(
+                        Blacklist.address.in_(candidates),
+                        Blacklist.is_active.is_(True),
+                        or_(
+                            Blacklist.category.ilike('%mixer%'),
+                            Blacklist.category.ilike('%tornado%'),
+                        ),
+                    )
+                    .first()
                 )
-                .first()
-            )
-            return hit is not None
-        except Exception as e:
-            logger.warning(f"Mixer DB lookup failed: {e}")
+                return hit is not None
+            except Exception as e:
+                logger.warning("Mixer DB lookup failed (%s); using hardcoded fallback set", e)
+
+        logger.info(
+            "Mixer check used hardcoded fallback set (no DB session or DB lookup failed)"
+        )
+        return bool(candidates & KNOWN_MIXERS)
+
+    def _detect_chain_hopping(
+        self,
+        transactions: List[Dict[str, Any]],
+        target_address: str,
+        window_hours: int = 6,
+        min_transfers: int = 3,
+        min_net_eth: float = 1.0,
+        burst_minutes: int = 10,
+    ) -> bool:
+        """Detect rapid cross-chain movement rather than mere multi-chain use.
+
+        Requires at least two chains plus either:
+        - >=3 cross-chain transfers in the last 6h moving >=1 ETH in total, or
+        - transfers on 2 chains inside the same 10-minute burst with >=1 ETH.
+        """
+        events = []
+        for tx in transactions:
+            chain = tx.get('chain_id') or 'ethereum'
+            is_bridge = bool(tx.get('is_bridge') or tx.get('bridge')
+                             or tx.get('category') == 'bridge')
+            events.append((self._parse_timestamp(tx.get('timestamp')), chain,
+                           _value_eth(tx), is_bridge))
+
+        chains = {chain for _, chain, _, _ in events}
+        if len(chains) < 2:
             return False
+
+        latest = max(timestamp for timestamp, _, _, _ in events)
+        recent = [event for event in events
+                  if latest - event[0] <= timedelta(hours=window_hours)]
+        bridge_recent = [event for event in recent if event[3]]
+        if len(bridge_recent) >= min_transfers:
+            if sum(amount for _, _, amount, _ in bridge_recent) >= min_net_eth:
+                return True
+
+        burst = timedelta(minutes=burst_minutes)
+        ordered = sorted(events, key=lambda item: item[0])
+        for start in range(len(ordered)):
+            burst_events = [event for event in ordered[start:]
+                            if event[0] - ordered[start][0] <= burst]
+            burst_chains = {chain for _, chain, _, _ in burst_events}
+            burst_eth = sum(amount for _, _, amount, _ in burst_events)
+            if len(burst_chains) >= 2 and len(burst_events) >= min_transfers and burst_eth >= min_net_eth:
+                return True
+
+        return False
 
     def _detect_cycles(
         self,
         transactions: List[Dict[str, Any]],
         target_address: str
     ) -> bool:
-        """Detect A→B→A cycle patterns."""
-        # Build interaction map
-        interactions = defaultdict(list)
+        """Detect genuine A→B→A round trips.
+
+        Both legs must be within 3600s, above dust, non-self, and within 5% of
+        each other in value.
+        """
+        sent = defaultdict(list)
+        received = defaultdict(list)
 
         for tx in transactions:
-            from_addr = tx.get('from_address', '').lower()
-            to_addr = tx.get('to_address', '').lower()
+            from_addr = (tx.get('from_address') or '').lower()
+            to_addr = (tx.get('to_address') or '').lower()
+            if not from_addr or not to_addr or from_addr == to_addr:
+                continue
+            value_wei = _value_wei(tx)
+            if value_wei <= DUST_WEI:
+                continue
             timestamp = self._parse_timestamp(tx.get('timestamp'))
-
             if from_addr == target_address:
-                interactions[to_addr].append(('sent', timestamp))
+                sent[to_addr].append((timestamp, value_wei))
             elif to_addr == target_address:
-                interactions[from_addr].append(('received', timestamp))
+                received[from_addr].append((timestamp, value_wei))
 
-        # Look for reciprocal transactions
-        for addr, events in interactions.items():
-            sent_times = [t for action, t in events if action == 'sent']
-            received_times = [t for action, t in events if action == 'received']
-
-            # Check for back-and-forth within short time
-            for sent_time in sent_times:
-                for recv_time in received_times:
-                    time_diff = abs((sent_time - recv_time).total_seconds())
-                    if time_diff < 3600:  # Within 1 hour
+        for counterparty, sent_legs in sent.items():
+            for sent_time, sent_value in sent_legs:
+                for received_time, received_value in received.get(counterparty, []):
+                    if abs((sent_time - received_time).total_seconds()) >= 3600:
+                        continue
+                    ratio = sent_value / received_value if received_value > 0 else 0.0
+                    if 0.95 <= ratio <= 1.05:
                         return True
 
         return False
@@ -959,22 +1137,15 @@ class MultiAgentDetectionEngine:
         target_address: str,
         wallet_age_days: int
     ) -> bool:
-        """Detect disposable wallet honeypot pattern."""
-        # New wallet check
-        if wallet_age_days > 3:
+        """Detect a new wallet that received more than 10 ETH."""
+        if wallet_age_days is None or wallet_age_days > 3:
             return False
 
-        # Calculate total received
-        total_received = 0
-        for tx in transactions:
-            if (tx.get('to_address') or '').lower() == target_address:
-                total_received += _num(tx.get('value', 0))
-
-        # Convert Wei to ETH (if needed)
-        eth_received = total_received / 10**18 if total_received > 1000 else total_received
-
-        # Large amount threshold
-        return eth_received > 10.0
+        total_received_eth = sum(
+            _value_eth(tx) for tx in transactions
+            if (tx.get('to_address') or '').lower() == target_address
+        )
+        return total_received_eth > 10.0
 
     def _check_blacklist(self, target_address: str) -> bool:
         """Check if address is in database blacklist."""
@@ -993,15 +1164,14 @@ class MultiAgentDetectionEngine:
             return False
 
     def _calculate_wallet_age(self, transactions: List[Dict[str, Any]]) -> int:
-        """Calculate wallet age from first transaction."""
+        """Return wallet age in days, never negative and never a fake 1 day."""
         if not transactions:
-            return 365  # Default to 1 year
+            return 365  # No activity at all: default to one year.
 
         timestamps = [self._parse_timestamp(tx.get('timestamp')) for tx in transactions]
         first_tx = min(timestamps)
         age_days = (datetime.now(timezone.utc) - first_tx).days
-
-        return max(1, age_days)
+        return max(0, age_days)
 
     def _parse_timestamp(self, timestamp: Any) -> datetime:
         """Parse timestamp from various formats."""

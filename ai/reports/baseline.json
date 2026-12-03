@@ -1,0 +1,39 @@
+{
+  "measured_at": "2026-12-02T15:36:24.385370+00:00",
+  "git_commit": "6988126d3efd0a2bb853e35f12df1cd32b51bebf",
+  "artifact_dir": "ai/v_20261009_025204",
+  "dataset": "ai/transaction_dataset.csv",
+  "dataset_provenance": "ai/DATASET_PROVENANCE.json",
+  "n_rows": 16042,
+  "n_pos": 1678,
+  "prevalence": 0.1046,
+  "test_split_ratio": 0.125,
+  "n_train": 14036,
+  "n_test": 2006,
+  "threshold": 0.43999999999999984,
+  "auc_all": 0.874207,
+  "auc_leak13": 0.874517,
+  "auc_rest30": 0.479245,
+  "confusion_matrix": {
+    "tp": 100,
+    "fp": 68,
+    "fn": 110,
+    "tn": 1728
+  },
+  "accuracy": 0.911266,
+  "precision": 0.595238,
+  "recall": 0.47619,
+  "f1_score": 0.529101,
+  "model_params": {
+    "n_estimators": 200,
+    "max_depth": 15,
+    "min_samples_split": 10,
+    "min_samples_leaf": 4,
+    "max_features": "sqrt",
+    "class_weight": "balanced_subsample"
+  },
+  "sklearn_version": "1.9.1",
+  "numpy_version": "2.5.4",
+  "reproduce": "backend/.venv_verify/bin/python scripts/verify_model.py",
+  "note": "Label and 13 feature columns are generated from the same latent signal; non-leak features are at chance level."
+}
