@@ -853,6 +853,222 @@ def ensure_schema() -> None:
                 logger.warning("Applying schema fix: adding blocked_transfers.amount_eth")
                 connection.execute(text("ALTER TABLE blocked_transfers ADD COLUMN amount_eth NUMERIC(12,6)"))
 
+            # ------------------------------------------------------------------
+            # Audit trail: hash chain columns, backfill, append-only trigger
+            # ------------------------------------------------------------------
+            audit_columns = {
+                "seq": "BIGINT",
+                "prev_hash": "VARCHAR(64)",
+                "hash": "VARCHAR(64)",
+                "actor_id": "UUID",
+                "actor_role": "VARCHAR(64)",
+                "signature": "VARCHAR(256)",
+            }
+            for column_name, column_type in audit_columns.items():
+                column_exists = connection.execute(
+                    text(
+                        "SELECT 1 FROM information_schema.columns "
+                        "WHERE table_name = 'audit_logs' AND column_name = :column_name LIMIT 1"
+                    ),
+                    {"column_name": column_name},
+                ).scalar()
+                if not column_exists:
+                    logger.warning("Applying schema fix: adding audit_logs.%s", column_name)
+                    connection.execute(text(f"ALTER TABLE audit_logs ADD COLUMN {column_name} {column_type}"))
+
+            connection.execute(
+                text(
+                    """
+                    WITH ordered AS (
+                        SELECT id, ROW_NUMBER() OVER (ORDER BY timestamp ASC NULLS LAST, id ASC) AS rn
+                        FROM audit_logs
+                        WHERE seq IS NULL
+                    )
+                    UPDATE audit_logs AS target
+                    SET seq = ordered.rn + COALESCE((SELECT MAX(seq) FROM audit_logs), 0)
+                    FROM ordered
+                    WHERE target.id = ordered.id
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS ux_audit_logs_seq ON audit_logs (seq)
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE INDEX IF NOT EXISTS ix_audit_logs_timestamp ON audit_logs (timestamp DESC)
+                    """
+                )
+            )
+
+            # Backfill hashes for legacy rows so the chain is verifiable from seq 1.
+            # Uses the same canonical material as app.audit.build_payload.
+            rows_to_hash = connection.execute(
+                text(
+                    """
+                    SELECT id, seq, action_type, entity_type, entity_id, user_identifier,
+                           actor_id, actor_role, ip_address::text AS ip_address, details
+                    FROM audit_logs
+                    WHERE hash IS NULL
+                    ORDER BY seq ASC
+                    """
+                )
+            ).mappings().all()
+            if rows_to_hash:
+                import hashlib
+                import json as _json
+
+                prev_hash = connection.execute(
+                    text(
+                        "SELECT hash FROM audit_logs WHERE seq < :seq ORDER BY seq DESC LIMIT 1"
+                    ),
+                    {"seq": rows_to_hash[0]["seq"]},
+                ).scalar()
+                for legacy in rows_to_hash:
+                    payload = _json.dumps(
+                        {
+                            "action_type": legacy["action_type"],
+                            "entity_type": legacy["entity_type"],
+                            "entity_id": str(legacy["entity_id"]) if legacy["entity_id"] else None,
+                            "user_identifier": legacy["user_identifier"],
+                            "actor_id": str(legacy["actor_id"]) if legacy["actor_id"] else None,
+                            "actor_role": legacy["actor_role"],
+                            "ip_address": legacy["ip_address"],
+                            "details": legacy["details"] or {},
+                        },
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        default=str,
+                    )
+                    row_hash = hashlib.sha256(
+                        f"{prev_hash or ''}|{legacy['seq']}|{payload}".encode("utf-8")
+                    ).hexdigest()
+                    connection.execute(
+                        text("UPDATE audit_logs SET prev_hash = :prev_hash, hash = :hash WHERE id = :id"),
+                        {"prev_hash": prev_hash, "hash": row_hash, "id": legacy["id"]},
+                    )
+                    prev_hash = row_hash
+
+            # Append-only enforcement: reject UPDATE and DELETE at the database layer.
+            connection.execute(
+                text(
+                    """
+                    CREATE OR REPLACE FUNCTION audit_logs_append_only() RETURNS trigger AS $$
+                    BEGIN
+                        RAISE EXCEPTION 'audit_logs is append-only';
+                    END;
+                    $$ LANGUAGE plpgsql;
+                    """
+                )
+            )
+            connection.execute(text("DROP TRIGGER IF EXISTS audit_logs_no_update ON audit_logs"))
+            connection.execute(
+                text(
+                    """
+                    CREATE TRIGGER audit_logs_no_update
+                    BEFORE UPDATE ON audit_logs
+                    FOR EACH ROW EXECUTE FUNCTION audit_logs_append_only();
+                    """
+                )
+            )
+            connection.execute(text("DROP TRIGGER IF EXISTS audit_logs_no_delete ON audit_logs"))
+            connection.execute(
+                text(
+                    """
+                    CREATE TRIGGER audit_logs_no_delete
+                    BEFORE DELETE ON audit_logs
+                    FOR EACH ROW EXECUTE FUNCTION audit_logs_append_only();
+                    """
+                )
+            )
+
+            # ------------------------------------------------------------------
+            # Four-eyes case decisions + decided_by columns
+            # ------------------------------------------------------------------
+            for table_name, columns in {
+                "transaction_cases": {"requested_by": "UUID", "decided_by": "UUID"},
+                "transactions": {"decided_by": "UUID"},
+            }.items():
+                table_exists = connection.execute(
+                    text(
+                        "SELECT 1 FROM information_schema.tables "
+                        "WHERE table_name = :table_name LIMIT 1"
+                    ),
+                    {"table_name": table_name},
+                ).scalar()
+                if not table_exists:
+                    continue
+                for column_name, column_type in columns.items():
+                    column_exists = connection.execute(
+                        text(
+                            "SELECT 1 FROM information_schema.columns "
+                            "WHERE table_name = :table_name AND column_name = :column_name LIMIT 1"
+                        ),
+                        {"table_name": table_name, "column_name": column_name},
+                    ).scalar()
+                    if not column_exists:
+                        logger.warning("Applying schema fix: adding %s.%s", table_name, column_name)
+                        connection.execute(
+                            text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}")
+                        )
+
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS case_decisions (
+                        id UUID PRIMARY KEY,
+                        tx_hash VARCHAR(66) NOT NULL,
+                        action VARCHAR(20) NOT NULL DEFAULT 'CONFIRM_FRAUD',
+                        analyst_id UUID REFERENCES users(id),
+                        requested_by UUID NOT NULL REFERENCES users(id),
+                        approved_by UUID REFERENCES users(id),
+                        status VARCHAR(20) NOT NULL DEFAULT 'REQUESTED',
+                        note TEXT,
+                        decision_note TEXT,
+                        created_at TIMESTAMPTZ DEFAULT NOW(),
+                        decided_at TIMESTAMPTZ
+                    )
+                    """
+                )
+            )
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_case_decisions_tx_hash ON case_decisions (tx_hash)"))
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_case_decisions_status ON case_decisions (status)"))
+            connection.execute(
+                text(
+                    """
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_constraint WHERE conname = 'ck_case_decision_action'
+                        ) THEN
+                            ALTER TABLE case_decisions ADD CONSTRAINT ck_case_decision_action
+                            CHECK (action IN ('CONFIRM_FRAUD', 'DISMISS', 'ESCALATE'));
+                        END IF;
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_constraint WHERE conname = 'ck_case_decision_status'
+                        ) THEN
+                            ALTER TABLE case_decisions ADD CONSTRAINT ck_case_decision_status
+                            CHECK (status IN ('REQUESTED', 'APPROVED', 'REJECTED'));
+                        END IF;
+                    END $$;
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS ux_case_decisions_open
+                    ON case_decisions (tx_hash, action)
+                    WHERE status = 'REQUESTED'
+                    """
+                )
+            )
+
             pass
 
     except Exception as schema_error:

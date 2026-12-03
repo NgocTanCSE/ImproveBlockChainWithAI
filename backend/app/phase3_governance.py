@@ -20,6 +20,7 @@ from app.models.models import (
     User,
 )
 from app.admin_diagnostics import log_diagnostic, DiagnosticLogType
+from app.audit import append_audit
 from app.utils.api_response import api_success
 from app.utils.auth_utils import get_org_id
 from app.auth import optional_auth, require_admin
@@ -46,14 +47,22 @@ def _load_user_if_present(db: Session, user_id: Optional[uuid.UUID], field_name:
     return user
 
 
-def _audit(db: Session, action: str, entity_type: str, details: Dict[str, Any], user_identifier: Optional[str] = None) -> None:
-    db.add(
-        AuditLog(
-            action_type=action,
-            entity_type=entity_type,
-            user_identifier=user_identifier,
-            details=details,
-        )
+def _audit(
+    db: Session,
+    action: str,
+    entity_type: str,
+    details: Dict[str, Any],
+    *,
+    actor: Optional[User] = None,
+    entity_id: Optional[Any] = None,
+) -> None:
+    append_audit(
+        db,
+        action_type=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        actor=actor,
+        details=details,
     )
 
 
@@ -157,7 +166,7 @@ def create_policy_rule(payload: PolicyRuleCreate, db: Session = Depends(get_db),
         raise HTTPException(status_code=409, detail="rule_name already exists")
 
     creator_uuid = _parse_uuid(payload.created_by, "created_by")
-    creator = _load_user_if_present(db, creator_uuid, "created_by")
+    _load_user_if_present(db, creator_uuid, "created_by")
 
     item = PolicyRule(
         rule_name=payload.rule_name,
@@ -168,21 +177,27 @@ def create_policy_rule(payload: PolicyRuleCreate, db: Session = Depends(get_db),
         notify_on_block=payload.notify_on_block,
         priority=payload.priority,
         is_active=payload.is_active,
-        created_by=creator_uuid,
+        created_by=admin.id,
         organization_id=org_id
     )
     db.add(item)
+    db.flush()
+
+    details: Dict[str, Any] = {
+        "rule_name": payload.rule_name,
+        "min_risk_score": payload.min_risk_score,
+        "is_active": payload.is_active,
+    }
+    if payload.created_by:
+        details["payload_created_by_ignored"] = payload.created_by
 
     _audit(
         db,
         action="POLICY_RULE_CREATE",
         entity_type="policy_rule",
-        user_identifier=creator.username if creator else None,
-        details={
-            "rule_name": payload.rule_name,
-            "min_risk_score": payload.min_risk_score,
-            "is_active": payload.is_active,
-        },
+        entity_id=item.id,
+        actor=admin,
+        details=details,
     )
 
     db.commit()
@@ -198,36 +213,48 @@ def update_policy_rule(rule_id: str, payload: PolicyRuleUpdate, db: Session = De
     if not item:
         raise HTTPException(status_code=404, detail="Policy rule not found")
 
+    audited_fields = (
+        "min_risk_score",
+        "block_blacklisted",
+        "block_suspended",
+        "notify_on_block",
+        "priority",
+        "is_active",
+    )
+    changes: Dict[str, Dict[str, Any]] = {}
+    for field_name in audited_fields:
+        new_value = getattr(payload, field_name)
+        if new_value is None:
+            continue
+        old_value = getattr(item, field_name)
+        if isinstance(new_value, bool):
+            old_value = bool(old_value)
+        if old_value != new_value:
+            changes[field_name] = {"old": old_value, "new": new_value}
+        setattr(item, field_name, new_value)
+
     if payload.description is not None:
         item.description = payload.description
-    if payload.min_risk_score is not None:
-        item.min_risk_score = payload.min_risk_score
-    if payload.block_blacklisted is not None:
-        item.block_blacklisted = payload.block_blacklisted
-    if payload.block_suspended is not None:
-        item.block_suspended = payload.block_suspended
-    if payload.notify_on_block is not None:
-        item.notify_on_block = payload.notify_on_block
-    if payload.priority is not None:
-        item.priority = payload.priority
-    if payload.is_active is not None:
-        item.is_active = payload.is_active
 
-    _audit(
-        db,
-        action="POLICY_RULE_UPDATE",
-        entity_type="policy_rule",
-        details={
-            "rule_id": str(item.id),
-            "rule_name": item.rule_name,
-            "is_active": item.is_active,
-            "priority": item.priority,
-        },
-    )
+    # No field changed -> no audit row. An audit entry that says "nothing
+    # happened" is noise that hides real changes in the trail.
+    if changes:
+        _audit(
+            db,
+            action="POLICY_RULE_UPDATE",
+            entity_type="policy_rule",
+            entity_id=item.id,
+            actor=admin,
+            details={
+                "rule_id": str(item.id),
+                "rule_name": item.rule_name,
+                "changes": changes,
+            },
+        )
 
     db.commit()
 
-    return {"message": "Policy rule updated", "id": str(item.id)}
+    return {"message": "Policy rule updated", "id": str(item.id), "changes": changes}
 
 
 @router.delete("/compliance/policy-rules/{rule_id}")
@@ -243,6 +270,8 @@ def delete_policy_rule(rule_id: str, db: Session = Depends(get_db), admin: User 
         db,
         action="POLICY_RULE_DELETE",
         entity_type="policy_rule",
+        entity_id=item.id,
+        actor=admin,
         details={
             "rule_id": str(item.id),
             "rule_name": rule_name,
@@ -386,11 +415,14 @@ def send_test_notification(payload: NotificationSendRequest, db: Session = Depen
         sent_at=datetime.now(timezone.utc),
     )
     db.add(event)
+    db.flush()
 
     _audit(
         db,
         action="NOTIFICATION_TEST_SEND",
         entity_type="notification_event",
+        entity_id=event.id,
+        actor=admin,
         details={
             "channel": channel,
             "recipient": payload.recipient,

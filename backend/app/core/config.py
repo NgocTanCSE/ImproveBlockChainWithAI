@@ -95,3 +95,9 @@ CF_ACCOUNT_ID: str = os.getenv("CF_ACCOUNT_ID", os.getenv("CLOUDFLARE_ACCOUNT_ID
 CLOUDFLARE_MODEL: str = os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.1-8b-instruct").strip()
 CLOUDFLARE_AI_BASE_URL: str = os.getenv("CLOUDFLARE_AI_BASE_URL", "https://api.cloudflare.com/client/v4").strip()
 CLOUDFLARE_REQUEST_TIMEOUT_SECONDS: int = int(os.getenv("CLOUDFLARE_REQUEST_TIMEOUT_SECONDS", "30"))
+
+# External LLM egress is opt-in. Configuring a token is not enough: the operator
+# must also set ALLOW_EXTERNAL_LLM=1, so the default deployment never sends
+# wallet addresses or risk context off-host.
+ALLOW_EXTERNAL_LLM: bool = (os.getenv("ALLOW_EXTERNAL_LLM", "0").strip().lower()
+                            in ("1", "true", "yes", "on"))

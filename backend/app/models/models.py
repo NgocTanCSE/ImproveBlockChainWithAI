@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, String, Float, DateTime, Date, ForeignKey, BigInteger, DECIMAL, Text, func, SmallInteger, Boolean, Integer, UUID as SA_UUID, JSON, Index, CheckConstraint
+from sqlalchemy import Column, String, Float, DateTime, Date, ForeignKey, BigInteger, DECIMAL, Text, func, SmallInteger, Boolean, Integer, UUID as SA_UUID, JSON, Index, CheckConstraint, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID, JSONB as PG_JSONB, INET as PG_INET
 from sqlalchemy.orm import relationship
 
@@ -172,6 +172,7 @@ class Transaction(Base):
     normalized_risk_score = Column(DECIMAL(3, 2), nullable=True) 
     case_status = Column(String(20), nullable=False, default='PENDING', index=True)
     assigned_to = Column(SA_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
+    decided_by = Column(SA_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     is_flagged = Column(Boolean, default=False)
     flag_reason = Column(String(100), nullable=True)
@@ -308,7 +309,13 @@ class UserWarning(Base):
 
 
 class AuditLog(Base):
-    """System-wide audit trail for compliance and forensics."""
+    """System-wide audit trail for compliance and forensics.
+
+    Rows are hash-chained: ``hash = sha256(prev_hash | seq | canonical_payload)``.
+    The database trigger installed by :func:`app.core.database.ensure_schema`
+    rejects UPDATE and DELETE so the trail is append-only. Write entries through
+    :func:`app.audit.append_audit` rather than constructing rows directly.
+    """
 
     __tablename__ = "audit_logs"
 
@@ -320,9 +327,19 @@ class AuditLog(Base):
     ip_address = Column(INET, nullable=True)
     details = Column(JSONB, nullable=True)
     timestamp = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    seq = Column(BigInteger, nullable=True)
+    prev_hash = Column(String(64), nullable=True)
+    hash = Column(String(64), nullable=True)
+    actor_id = Column(SA_UUID(as_uuid=True), nullable=True)
+    actor_role = Column(String(64), nullable=True)
+    signature = Column(String(256), nullable=True)
+
+    __table_args__ = (
+        Index("ix_audit_logs_seq", "seq", unique=True),
+    )
 
     def __repr__(self) -> str:
-        return f"<AuditLog(action={self.action_type}, entity={self.entity_type})>"
+        return f"<AuditLog(action={self.action_type}, entity={self.entity_type}, seq={self.seq})>"
 
 
 class FeedbackLabel(Base):
@@ -370,6 +387,8 @@ class TransactionCase(Base):
     action = Column(String(20), nullable=False) 
     state = Column(String(20), nullable=False, default='PENDING') 
     note = Column(Text, nullable=True)
+    requested_by = Column(SA_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
+    decided_by = Column(SA_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
     __table_args__ = (
         CheckConstraint("action IN ('ASSIGN', 'CONFIRM_FRAUD', 'DISMISS', 'ESCALATE')", name="ck_case_action"),
         CheckConstraint("state IN ('PENDING', 'VERIFIED', 'FRAUD', 'IGNORED')", name="ck_case_state"),
@@ -380,6 +399,45 @@ class TransactionCase(Base):
 
     def __repr__(self) -> str:
         return f"<TransactionCase(tx_hash={self.tx_hash[:10]}..., action={self.action}, state={self.state})>"
+
+
+class CaseDecision(Base):
+    """Four-eyes approval request for a high-impact case action (CONFIRM_FRAUD).
+
+    A requester creates a REQUESTED row; a different admin must approve it before
+    the underlying transaction changes state. The unique partial index allows at
+    most one open REQUESTED row per (tx_hash, action) so a duplicate request is
+    rejected by the database rather than by a check-then-act race.
+    """
+
+    __tablename__ = "case_decisions"
+
+    id = Column(SA_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tx_hash = Column(String(66), nullable=False, index=True)
+    action = Column(String(20), nullable=False, default="CONFIRM_FRAUD")
+    analyst_id = Column(SA_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
+    requested_by = Column(SA_UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    approved_by = Column(SA_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
+    status = Column(String(20), nullable=False, default="REQUESTED", index=True)
+    note = Column(Text, nullable=True)
+    decision_note = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("action IN ('CONFIRM_FRAUD', 'DISMISS', 'ESCALATE')", name="ck_case_decision_action"),
+        CheckConstraint("status IN ('REQUESTED', 'APPROVED', 'REJECTED')", name="ck_case_decision_status"),
+        Index(
+            "ux_case_decisions_open",
+            "tx_hash",
+            "action",
+            unique=True,
+            postgresql_where=text("status = 'REQUESTED'"),
+        ),
+    )
+
+    def __repr__(self) -> str:
+        return f"<CaseDecision(tx_hash={self.tx_hash[:10]}..., action={self.action}, status={self.status})>"
 
 
 class NodeEndpoint(Base):

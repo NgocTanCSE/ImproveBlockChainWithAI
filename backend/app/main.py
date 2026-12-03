@@ -11,6 +11,8 @@ from typing import Dict, List, Any, Optional
 import uuid
 import json
 
+from decimal import Decimal
+
 from fastapi import Body, FastAPI, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -71,6 +73,7 @@ from app.admin_diagnostics import (
     DiagnosticLogType,
 )
 from app.utils.api_response import api_success, api_error
+from app.audit import append_audit, verify_audit_chain
 from app.wallet_intelligence import (
     router as wallet_intel_router,
     scan_wallet as run_wallet_scan,
@@ -178,11 +181,29 @@ def _eth_from_wei(amount_wei: int) -> float:
     return float(amount_wei) / 10**18
 
 
-def _execute_single_transfer(database_session: Session, from_addr: str, to_addr: str, amount_eth: float) -> Dict[str, Any]:
+def _execute_single_transfer(
+    database_session: Session,
+    from_addr: str,
+    to_addr: str,
+    amount_eth: float,
+    *,
+    screen: bool = True,
+) -> Dict[str, Any]:
+    """Persist a simulated ledger transfer.
+
+    Screening (blacklist / cached risk / alert risk) and the balance check run
+    before any row is written so a rejected item leaves no transaction behind.
+    Callers that already screened (batch pre-flight) pass ``screen=False``.
+    """
     amount_wei = _wei_from_eth(amount_eth)
-    tx_hash = "0x" + uuid.uuid4().hex
     sender_wallet = _get_or_create_wallet(database_session, from_addr)
     receiver_wallet = _get_or_create_wallet(database_session, to_addr)
+
+    if screen:
+        screen_transfer(database_session, from_addr, to_addr, amount_eth)
+        _ensure_sufficient_balance(database_session, from_addr, amount_wei)
+
+    tx_hash = "0x" + uuid.uuid4().hex
     tx = Transaction(
         tx_hash=tx_hash, from_address=from_addr, to_address=to_addr,
         value=amount_wei, block_number=0, timestamp=datetime.now(timezone.utc),
@@ -228,11 +249,15 @@ def _validate_transaction_hash(tx_hash: str) -> str:
 
 
 def _read_wallet_risk(database_session: Session, wallet_address: str) -> float:
-    """Rule-based wallet risk score (replaces the removed AI engine).
+    """Rule-based wallet risk score for a receiver.
 
-    Blacklisted wallets -> risk 100 / CRITICAL. Otherwise reuse the persisted
-    ``wallet.risk_score`` value. Any failure falls back to risk 0 / LOW.
+    Blacklisted wallets -> 100. Otherwise reuse the persisted ``wallet.risk_score``.
+    A missing wallet is legitimate "no data" and returns 0; a query failure is a
+    service failure and raises 503 so callers refuse the transfer instead of
+    treating an outage as low risk (fail-closed).
     """
+    from sqlalchemy.exc import SQLAlchemyError
+
     try:
         blacklist = database_session.query(Blacklist).filter(
             Blacklist.address == wallet_address
@@ -242,11 +267,152 @@ def _read_wallet_risk(database_session: Session, wallet_address: str) -> float:
         wallet = database_session.query(Wallet).filter(
             Wallet.address == wallet_address
         ).first()
-        if wallet:
-            return float(wallet.risk_score or 0)
-        return 0.0
-    except Exception:
-        return 0.0
+        if wallet is None:
+            return 0.0
+        return float(wallet.risk_score or 0)
+    except SQLAlchemyError as error:
+        logger.error("Risk lookup failed for %s: %s", wallet_address, error)
+        raise HTTPException(status_code=503, detail="Risk service unavailable") from error
+
+
+def _ensure_sufficient_balance(database_session: Session, sender: str, amount_wei: int) -> int:
+    """Return the sender's pre-transfer balance or raise 400 when too low."""
+    received = (
+        database_session.query(func.coalesce(func.sum(Transaction.value), 0))
+        .filter(Transaction.to_address == sender)
+        .scalar()
+    )
+    sent = (
+        database_session.query(func.coalesce(func.sum(Transaction.value), 0))
+        .filter(Transaction.from_address == sender)
+        .scalar()
+    )
+    balance = int(received or 0) - int(sent or 0)
+    if balance < amount_wei:
+        raise HTTPException(status_code=400, detail="Insufficient balance")
+    return balance
+
+
+def screen_verdict(
+    database_session: Session,
+    sender: str,
+    receiver: str,
+    amount_eth: float,
+    *,
+    record_blocked: bool = True,
+) -> Dict[str, Any]:
+    """Shared AML verdict for every transfer entry point.
+
+    The same answer feeds all four routes, so a rule that blocks ``/send`` also
+    blocks ``/transfers/batch``, ``/send-with-warning`` and
+    ``/transfer/protected``. Checks, in order: active blacklist, most recent alert
+    risk >= 80, persisted wallet risk >= 80, and a frozen/suspended receiver.
+    A database failure propagates as 503 from ``_read_wallet_risk`` - never as an
+    allow.
+
+    Returns a plain dict instead of raising so callers keep their own response
+    shape (``/transfer/protected`` answers with a body, ``/send`` with a status
+    code); ``screen_transfer`` is the thin wrapper that raises for the callers
+    which want exceptions.
+    """
+    blacklist_record = (
+        database_session.query(Blacklist)
+        .filter(Blacklist.address == receiver, Blacklist.is_active.is_(True))
+        .first()
+    )
+    latest_alert = (
+        database_session.query(Alert)
+        .filter(Alert.wallet_address == receiver)
+        .order_by(Alert.detected_at.desc())
+        .first()
+    )
+    # Take the most severe recent risk, not the most recent row: a blocked-attempt
+    # alert is logged with risk_score=None and would otherwise mask a real 95.
+    alert_risk = (
+        database_session.query(func.coalesce(func.max(Alert.risk_score), 0.0))
+        .filter(Alert.wallet_address == receiver)
+        .scalar()
+        or 0.0
+    )
+    alert_risk = float(alert_risk)
+    if latest_alert is not None and float(latest_alert.risk_score or 0.0) > alert_risk:
+        alert_risk = float(latest_alert.risk_score or 0.0)
+    cached_wallet = (
+        database_session.query(Wallet).filter(Wallet.address == receiver).one_or_none()
+    )
+    cached_risk = float(cached_wallet.risk_score or 0.0) if cached_wallet else 0.0
+    account_status = (cached_wallet.account_status if cached_wallet else None) or "unknown"
+
+    live_risk = _read_wallet_risk(database_session, receiver)
+    receiver_risk = max(cached_risk, alert_risk, live_risk)
+    if blacklist_record:
+        receiver_risk = 100.0
+
+    warning_count = (
+        database_session.query(UserWarning)
+        .filter(UserWarning.wallet_address == sender)
+        .count()
+    )
+
+    block_reason = None
+    if blacklist_record:
+        block_reason = "blacklisted"
+    elif account_status in ("frozen", "suspended"):
+        block_reason = f"account status={account_status}"
+    elif alert_risk >= 80:
+        block_reason = f"alert risk={alert_risk}"
+    elif cached_risk >= 80:
+        block_reason = f"cached risk={cached_risk}"
+    elif receiver_risk >= 80:
+        block_reason = f"risk={receiver_risk}"
+
+    if block_reason is not None and record_blocked:
+        database_session.add(
+            BlockedTransfer(
+                sender_address=sender,
+                receiver_address=receiver,
+                amount=_wei_from_eth(amount_eth),
+                amount_eth=Decimal(str(amount_eth)),
+                risk_score=receiver_risk,
+                block_reason="high_risk_receiver",
+                user_warning_count=warning_count,
+            )
+        )
+        database_session.commit()
+
+    return {
+        "action": "block" if block_reason else ("warning" if receiver_risk >= 50 else "ok"),
+        "risk": float(receiver_risk),
+        "reason": block_reason,
+        "blacklisted": bool(blacklist_record),
+        "account_status": account_status,
+        "warning_count": int(warning_count),
+    }
+
+
+def screen_transfer(
+    database_session: Session,
+    sender: str,
+    receiver: str,
+    amount_eth: float,
+    *,
+    record_blocked: bool = True,
+) -> tuple[float, bool]:
+    """``screen_verdict`` for callers that want exceptions on a blocked transfer.
+
+    Returns ``(receiver_risk, risk_at_or_above_80)`` when allowed and raises
+    ``HTTPException(403)`` when blocked. A DB failure raises 503.
+    """
+    verdict = screen_verdict(
+        database_session, sender, receiver, amount_eth, record_blocked=record_blocked
+    )
+    receiver_risk = verdict["risk"]
+    if verdict["action"] == "block":
+        raise HTTPException(
+            status_code=403,
+            detail=f"Receiver blocked ({verdict['reason']})",
+        )
+    return receiver_risk, receiver_risk >= 80.0
 
 
 def _initialize_database() -> None:
@@ -428,9 +594,9 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
         endpoint=str(request.url.path),
     )
     body = api_error(
-        message=str(exc.detail),
+        message=exc.detail if isinstance(exc.detail, str) else exc.detail.get("reason") or exc.detail.get("detail") or str(exc.detail),
         code=f"HTTP_{exc.status_code}",
-        details={"path": request.url.path, "method": request.method},
+        details=exc.detail if isinstance(exc.detail, dict) else {"path": request.url.path, "method": request.method},
     )
     return JSONResponse(status_code=exc.status_code, content=body, headers=getattr(exc, "headers", None))
 
@@ -551,6 +717,10 @@ class DiagnosticLogArchivePayload(BaseModel):
     archived: bool = True
 
 
+class DiagnosticLogDeletePayload(BaseModel):
+    hard_delete: bool = False
+
+
 class DiagnosticLogBulkArchivePayload(BaseModel):
     archived: bool = True
     log_type: str | None = None
@@ -578,56 +748,79 @@ def get_diagnostics_logs(
     include_archived: bool = False,
     database_session: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Get recent diagnostic logs."""
-    log_diagnostic(
-        DiagnosticLogType.API_CALL,
-        "Diagnostics logs requested",
-        details={
-            "limit": int(limit),
-            "log_type": log_type,
-            "endpoint": endpoint,
-            "min_status_code": min_status_code,
-            "include_archived": include_archived,
-        },
-        status_code=200,
-        endpoint="/admin/diagnostics/logs"
-    )
+    """Get recent diagnostic logs.
 
+    The database is the source of truth. The in-memory ring buffer is used only
+    when the DB query fails, and rows are then tagged ``source="memory-fallback"``
+    so callers can tell durable evidence from an ephemeral copy.
+    """
     limit = max(1, min(int(limit or 50), 1000))
-    query = database_session.query(DiagnosticEvent)
-    if not include_archived:
-        query = query.filter(DiagnosticEvent.is_archived.is_(False))
+    try:
+        query = database_session.query(DiagnosticEvent)
+        if not include_archived:
+            query = query.filter(DiagnosticEvent.is_archived.is_(False))
 
-    if log_type:
-        query = query.filter(DiagnosticEvent.log_type == log_type)
-    if endpoint:
-        query = query.filter(DiagnosticEvent.endpoint.ilike(f"%{endpoint.strip()}%"))
-    if min_status_code is not None:
-        query = query.filter(DiagnosticEvent.status_code.isnot(None), DiagnosticEvent.status_code >= int(min_status_code))
+        if log_type:
+            query = query.filter(DiagnosticEvent.log_type == log_type)
+        if endpoint:
+            query = query.filter(DiagnosticEvent.endpoint.ilike(f"%{endpoint.strip()}%"))
+        if min_status_code is not None:
+            query = query.filter(DiagnosticEvent.status_code.isnot(None), DiagnosticEvent.status_code >= int(min_status_code))
 
-    rows = query.order_by(DiagnosticEvent.timestamp.desc()).limit(limit).all()
-    logs = [
-        {
-            "id": str(row.id),
-            "timestamp": row.timestamp.isoformat() if row.timestamp else None,
-            "log_type": row.log_type,
-            "type": row.log_type,
-            "message": row.message,
-            "details": row.details or {},
-            "status_code": row.status_code,
-            "endpoint": row.endpoint,
-            "source": row.source,
-            "is_archived": bool(row.is_archived),
-            "archived_at": row.archived_at.isoformat() if row.archived_at else None,
+        rows = query.order_by(DiagnosticEvent.timestamp.desc()).limit(limit).all()
+        logs = [
+            {
+                "id": str(row.id),
+                "timestamp": row.timestamp.isoformat() if row.timestamp else None,
+                "log_type": row.log_type,
+                "type": row.log_type,
+                "message": row.message,
+                "details": row.details or {},
+                "status_code": row.status_code,
+                "endpoint": row.endpoint,
+                "source": row.source,
+                "is_archived": bool(row.is_archived),
+                "archived_at": row.archived_at.isoformat() if row.archived_at else None,
+            }
+            for row in rows
+        ]
+        response = {
+            "count": len(logs),
+            "logs": logs,
+            "source": "database",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         }
-        for row in rows
-    ]
-    response = {
-        "count": len(logs),
-        "logs": logs,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
-    return api_success(data=response, message="Diagnostics logs fetched", legacy=response)
+        return api_success(data=response, message="Diagnostics logs fetched", legacy=response)
+    except Exception as db_error:
+        logger.warning("Diagnostics DB read failed, using memory fallback: %s", db_error)
+        try:
+            database_session.rollback()
+        except Exception:
+            pass
+        memory_rows = diagnostic_logger.get_recent_logs(limit=limit, log_type=log_type)
+        logs = [
+            {
+                "id": None,
+                "timestamp": row.get("timestamp"),
+                "log_type": row.get("log_type"),
+                "type": row.get("type"),
+                "message": row.get("message"),
+                "details": row.get("details") or {},
+                "status_code": row.get("status_code"),
+                "endpoint": row.get("endpoint"),
+                "source": "memory-fallback",
+                "is_archived": False,
+                "archived_at": None,
+            }
+            for row in memory_rows
+        ]
+        response = {
+            "count": len(logs),
+            "logs": logs,
+            "source": "memory-fallback",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        return api_success(data=response, message="Diagnostics logs fetched from memory fallback", legacy=response)
 
 
 @app.post("/admin/diagnostics/logs", tags=["Admin Diagnostics"])
@@ -710,17 +903,49 @@ def archive_diagnostics_logs(payload: DiagnosticLogBulkArchivePayload, admin: Us
 
 
 @app.delete("/admin/diagnostics/logs/{log_id}", tags=["Admin Diagnostics"])
-def delete_diagnostics_log(log_id: str, admin: User = Depends(require_admin), database_session: Session = Depends(get_db)) -> Dict[str, Any]:
+def delete_diagnostics_log(
+    log_id: str,
+    payload: Optional[DiagnosticLogDeletePayload] = Body(default=None),
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Soft-archive one diagnostic log. Hard deletion is refused.
+
+    Diagnostic events are forensic evidence; a normal admin action archives them
+    (``is_archived=true`` plus ``archived_at``) and they stay queryable with
+    ``include_archived=true``. ``{"hard_delete": true}`` returns 403.
+    """
+    body = payload or DiagnosticLogDeletePayload()
+    if body.hard_delete:
+        raise HTTPException(
+            status_code=403,
+            detail="Hard deletion of diagnostic evidence is not permitted; archive instead",
+        )
+
     event_id = _parse_diagnostic_uuid(log_id)
     event = database_session.query(DiagnosticEvent).filter(DiagnosticEvent.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Diagnostic log not found")
 
-    database_session.delete(event)
+    event.is_archived = True
+    event.archived_at = datetime.now(timezone.utc)
+    append_audit(
+        database_session,
+        action_type="DIAGNOSTIC_LOG_ARCHIVE",
+        entity_type="diagnostic_event",
+        entity_id=event.id,
+        actor=admin,
+        details={"log_id": str(event.id), "mode": "soft-archive"},
+    )
     database_session.commit()
 
-    response = {"id": log_id, "deleted": True}
-    return api_success(data=response, message="Diagnostic log deleted", legacy=response)
+    response = {
+        "id": log_id,
+        "deleted": False,
+        "is_archived": True,
+        "archived_at": event.archived_at.isoformat() if event.archived_at else None,
+    }
+    return api_success(data=response, message="Diagnostic log archived", legacy=response)
 
 
 @app.get("/admin/diagnostics/logs/export", tags=["Admin Diagnostics"])
@@ -826,20 +1051,74 @@ def get_seed_data_status(admin: User = Depends(require_admin), database_session:
 
 
 @app.delete("/admin/diagnostics/logs", tags=["Admin Diagnostics"])
-def clear_diagnostics_logs(admin: User = Depends(require_admin), database_session: Session = Depends(get_db)) -> Dict[str, str]:
-    """Clear all diagnostic logs."""
-    deleted_count = database_session.query(DiagnosticEvent).delete(synchronize_session=False)
+def clear_diagnostics_logs(
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+    hard_delete: bool = False,
+    log_type: str | None = None,
+    endpoint: str | None = None,
+) -> Dict[str, Any]:
+    """Archive diagnostic logs instead of deleting them.
+
+    Diagnostic events are forensic evidence, so this bulk operation is a soft
+    archive: ``is_archived=true`` and ``archived_at=now()`` on every row (or on
+    the rows matching ``log_type``/``endpoint`` when supplied). Rows are never
+    removed from the table; they stay reachable with ``include_archived=true``.
+    Only the process-local ring buffer is cleared, which is an ephemeral cache of
+    the same events, not the source of truth.
+
+    ``hard_delete=true`` is refused with 403: there is no hard-delete path for
+    audit evidence through the normal admin API.
+    """
+    if hard_delete:
+        raise HTTPException(
+            status_code=403,
+            detail="hard delete of audit evidence is not permitted",
+        )
+
+    now = datetime.now(timezone.utc)
+    query = database_session.query(DiagnosticEvent).filter(DiagnosticEvent.is_archived.is_(False))
+    if log_type:
+        query = query.filter(DiagnosticEvent.log_type == log_type.strip().lower())
+    if endpoint:
+        query = query.filter(DiagnosticEvent.endpoint.ilike(f"%{endpoint.strip()}%"))
+
+    archived_rows = query.update(
+        {DiagnosticEvent.is_archived: True, DiagnosticEvent.archived_at: now},
+        synchronize_session=False,
+    )
+    append_audit(
+        database_session,
+        action_type="DIAGNOSTIC_LOG_ARCHIVE",
+        entity_type="diagnostic_event",
+        entity_id=None,
+        actor=admin,
+        details={
+            "mode": "bulk-soft-archive",
+            "archived_rows": int(archived_rows),
+            "log_type": log_type,
+            "endpoint": endpoint,
+        },
+    )
     database_session.commit()
+
+    # In-memory ring buffer is a cache only; dropping it is safe because the DB
+    # still holds every event.
     diagnostic_logger.clear()
     log_diagnostic(
         DiagnosticLogType.INFO,
-        "Diagnostic logs cleared by admin",
-        details={"deleted_rows": int(deleted_count)},
+        "Diagnostic logs archived by admin",
+        details={"archived_rows": int(archived_rows)},
         status_code=200,
-        endpoint="/admin/diagnostics/logs"
+        endpoint="/admin/diagnostics/logs",
     )
-    response = {"status": "cleared", "timestamp": datetime.now(timezone.utc).isoformat(), "deleted_rows": int(deleted_count)}
-    return api_success(data=response, message="Diagnostics logs cleared", legacy=response)
+
+    response = {
+        "status": "archived",
+        "archived_rows": int(archived_rows),
+        "timestamp": now.isoformat(),
+    }
+    return api_success(data=response, message="Diagnostics logs archived", legacy=response)
 
 
 @app.get("/api/admin/diagnostics/logs", tags=["Admin Diagnostics"])
@@ -856,8 +1135,14 @@ def get_diagnostics_logs_api(
 
 
 @app.delete("/api/admin/diagnostics/logs", tags=["Admin Diagnostics"])
-def clear_diagnostics_logs_api(admin: User = Depends(require_admin), database_session: Session = Depends(get_db)) -> Dict[str, str]:
-    return clear_diagnostics_logs(admin, database_session)
+def clear_diagnostics_logs_api(
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+    hard_delete: bool = False,
+    log_type: str | None = None,
+    endpoint: str | None = None,
+) -> Dict[str, Any]:
+    return clear_diagnostics_logs(admin, database_session, hard_delete, log_type, endpoint)
 
 
 @app.get("/api/admin/diagnostics/status", tags=["Admin Diagnostics"])
@@ -1218,61 +1503,36 @@ def protected_transfer(
         UserWarning.wallet_address == sender
     ).count()
 
-    # Check receiver risk
-    blacklist_record = database_session.query(Blacklist).filter(
-        Blacklist.address == receiver
-    ).first()
+    # Check receiver risk through the shared AML verdict: blacklist + latest
+    # alert + cached wallet risk + live risk in one place. A DB failure raises 503
+    # here (fail-closed) instead of silently continuing with cached/default risk.
+    verdict = screen_verdict(database_session, sender, receiver, amount_eth)
+    receiver_risk = verdict["risk"]
+    receiver_status = verdict["account_status"]
 
-    receiver_risk = float(to_wallet.risk_score or 0)
-    receiver_status = to_wallet.account_status
-
-    # If receiver has no risk score or outdated data, compute it with rules
-    if receiver_risk == 0 or to_wallet.risk_score is None:
-        try:
-            receiver_risk = _read_wallet_risk(database_session, receiver)
-            to_wallet.risk_score = receiver_risk
-            to_wallet.last_activity_at = datetime.now(timezone.utc)
-
-            # Auto-update status based on risk
-            if receiver_risk >= 90:
-                to_wallet.account_status = 'frozen'
-            elif receiver_risk >= 70:
-                to_wallet.account_status = 'suspended'
-            elif receiver_risk >= 50:
-                to_wallet.account_status = 'under_review'
-
-            database_session.commit()
-            receiver_status = to_wallet.account_status
-            logger.info(f"Real-time rule-based risk for {receiver}: risk={receiver_risk}%")
-        except Exception as e:
-            logger.warning(f"Risk scoring failed for {receiver}: {e}")
-            # Continue with cached/default risk
-
-    if blacklist_record:
-        receiver_risk = 100.0
-        receiver_status = "blacklisted"
-
-    # Critical risk (>80 or blacklisted) - Block immediately
-    if receiver_risk >= 80 or blacklist_record or receiver_status in ['frozen', 'suspended']:
-        # Record blocked transfer
-        blocked = BlockedTransfer(
-            sender_address=sender,
-            receiver_address=receiver,
-            amount=_wei_from_eth(amount_eth),
-            risk_score=receiver_risk,
-            block_reason="high_risk_receiver",
-            user_warning_count=warning_count
-        )
-        database_session.add(blocked)
+    if verdict["reason"] is None and to_wallet.risk_score is None:
+        to_wallet.risk_score = receiver_risk
+        to_wallet.last_activity_at = datetime.now(timezone.utc)
         database_session.commit()
 
-        return {
-            "status": "blocked",
-            "requires_confirmation": False,
-            "receiver_risk": receiver_risk,
-            "message": f"Transfer blocked: Receiver is high-risk (score: {receiver_risk}%)",
-            "block_reason": receiver_status if receiver_status != "unknown" else "high_risk"
-        }
+    # Critical risk (>80 or blacklisted) - Block immediately.
+    # HTTP 403 matches /send and /send-with-warning so every caller sees the same
+    # status code for a refused transfer; the body keeps the legacy "blocked"
+    # shape for clients that read the payload.
+    if verdict["action"] == "block":
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "blocked": True,
+                "status": "blocked",
+                "requires_confirmation": False,
+                "receiver_risk": receiver_risk,
+                "receiver_status": receiver_status,
+                "block_reason": verdict["reason"],
+                "reason": "Receiver is high-risk or blocked",
+                "message": f"Transfer blocked: Receiver is high-risk (score: {receiver_risk}%)",
+            },
+        )
 
     # Medium risk (50-80) - Show warning if not confirmed
     if receiver_risk >= 50 and not confirm_risk:
@@ -1434,65 +1694,30 @@ def send_eth(
         except Exception:
             database_session.rollback()
 
-    # Block immediately if receiver is blacklisted (canonical rule).
-    blacklist_record = database_session.query(Blacklist).filter(Blacklist.address == receiver).first()
-    if blacklist_record:
-        _record_block_alert("blacklisted")
-        raise HTTPException(status_code=403, detail="Receiver blocked (blacklisted)")
-
-    # Block if receiver has a recent scanner alert.
-    latest_receiver_alert = (
-        database_session.query(Alert)
-        .filter(Alert.wallet_address == receiver)
-        .order_by(Alert.detected_at.desc())
-        .first()
-    )
-    if latest_receiver_alert and float(latest_receiver_alert.risk_score or 0.0) >= 80:
-        _record_block_alert(
-            "recent alert",
-            risk_score=float(latest_receiver_alert.risk_score or 0.0),
-        )
+    # Shared AML pre-flight: blacklist, alert risk, cached risk, live rule risk.
+    # A DB failure raises 503 here and no transaction is written.
+    try:
+        receiver_risk, _ = screen_transfer(database_session, sender, receiver, amount)
+    except HTTPException as blocked_error:
+        if blocked_error.status_code == 403:
+            _record_block_alert(str(blocked_error.detail), risk_score=None)
+        raise
+    # /send has no confirmation step, so the 50-80 warning band is still refused
+    # rather than silently allowed (matches the pre-refactor behaviour).
+    if receiver_risk >= 50:
+        _record_block_alert("elevated risk (requires confirmation flow)", risk_score=receiver_risk)
         raise HTTPException(
             status_code=403,
-            detail=f"Receiver blocked (alert risk={float(latest_receiver_alert.risk_score or 0.0)})"
+            detail=f"Receiver blocked (elevated risk={receiver_risk}); use /transfer/protected to confirm",
         )
-
-    # Block immediately if receiver already has a high persisted risk score.
-    existing_receiver_wallet = database_session.query(Wallet).filter(Wallet.address == receiver).first()
-    if existing_receiver_wallet and float(existing_receiver_wallet.risk_score or 0.0) >= 80:
-        _record_block_alert("cached wallet risk", risk_score=float(existing_receiver_wallet.risk_score or 0.0))
-        raise HTTPException(
-            status_code=403,
-            detail=f"Receiver blocked (cached risk={float(existing_receiver_wallet.risk_score or 0.0)})"
-        )
-
-    # Rule-based risk for receiver (replaces the removed AI engine)
-    receiver_risk = _read_wallet_risk(database_session, receiver)
     receiver_level = "CRITICAL" if receiver_risk >= 90 else (
         "HIGH" if receiver_risk >= 50 else "LOW")
-
-    # Block policy (server-side, canonical)
-    if receiver_level in {"HIGH", "CRITICAL"} or receiver_risk >= 80:
-        _record_block_alert(f"live risk level={receiver_level}", risk_score=receiver_risk)
-        raise HTTPException(status_code=403, detail=f"Receiver blocked (risk={receiver_risk}, level={receiver_level})")
 
     sender_wallet = _get_or_create_wallet(database_session, sender)
     receiver_wallet = _get_or_create_wallet(database_session, receiver)
 
     amount_wei = _wei_from_eth(amount)
-    sender_received_wei = (
-        database_session.query(func.coalesce(func.sum(Transaction.value), 0))
-        .filter(Transaction.to_address == sender)
-        .scalar()
-    )
-    sender_sent_wei = (
-        database_session.query(func.coalesce(func.sum(Transaction.value), 0))
-        .filter(Transaction.from_address == sender)
-        .scalar()
-    )
-    sender_balance_wei = int(sender_received_wei or 0) - int(sender_sent_wei or 0)
-    if sender_balance_wei < amount_wei:
-        raise HTTPException(status_code=400, detail="Insufficient balance")
+    _ensure_sufficient_balance(database_session, sender, amount_wei)
 
     # Update internal ledger stats
     sender_wallet.total_value_sent = int(sender_wallet.total_value_sent or 0) + amount_wei
@@ -1641,7 +1866,6 @@ def update_wallet_status(
     normalized_address = _validate_ethereum_address(wallet_address)
     new_status = payload.status.lower()
     reason = payload.reason
-    admin_id = payload.admin_id
 
     valid_statuses = ["active", "suspended", "frozen", "under_review"]
     if new_status not in valid_statuses:
@@ -1654,24 +1878,24 @@ def update_wallet_status(
     old_status = wallet.account_status
     wallet.account_status = new_status
     wallet.flagged_at = datetime.now(timezone.utc) if new_status in ["suspended", "frozen"] else wallet.flagged_at
-    wallet.flagged_by = admin_id if new_status in ["suspended", "frozen"] else wallet.flagged_by
+    # Actor identity comes from the token, never from the request payload.
+    wallet.flagged_by = admin.username if new_status in ["suspended", "frozen"] else wallet.flagged_by
     wallet.notes = f"{wallet.notes or ''}\n[{datetime.now(timezone.utc).isoformat()}] Status changed: {old_status} -> {new_status}. Reason: {reason}"
     wallet.updated_at = datetime.now(timezone.utc)
 
-    # Create audit log
-    audit_log = AuditLog(
+    append_audit(
+        database_session,
         action_type="WALLET_STATUS_CHANGE",
         entity_type="wallet",
         entity_id=wallet.id,
-        user_identifier=admin_id,
+        actor=admin,
         details={
             "old_status": old_status,
             "new_status": new_status,
             "reason": reason,
-            "wallet_address": normalized_address
-        }
+            "wallet_address": normalized_address,
+        },
     )
-    database_session.add(audit_log)
 
     # Create alert for status change
     alert = Alert(
@@ -1680,7 +1904,7 @@ def update_wallet_status(
         severity="MEDIUM" if new_status == "under_review" else "HIGH",
         message=f"Wallet status changed from {old_status} to {new_status}. Reason: {reason}",
         risk_score=wallet.risk_score,
-        alert_metadata={"old_status": old_status, "new_status": new_status, "changed_by": admin_id}
+        alert_metadata={"old_status": old_status, "new_status": new_status, "changed_by": admin.username}
     )
     database_session.add(alert)
 
@@ -2185,43 +2409,23 @@ def send_eth_with_warning_system(
         UserWarning.wallet_address == sender
     ).count()
 
-    # Check receiver risk
-    blacklist_record = database_session.query(Blacklist).filter(Blacklist.address == receiver).first()
-    receiver_wallet = database_session.query(Wallet).filter(Wallet.address == receiver).first()
-
-    receiver_risk = 0.0
-    receiver_status = "unknown"
-
-    if blacklist_record:
-        receiver_risk = 100.0
-        receiver_status = "blacklisted"
-    elif receiver_wallet:
-        receiver_risk = float(receiver_wallet.risk_score or 0)
-        receiver_status = receiver_wallet.account_status
-    else:
-        receiver_risk = _read_wallet_risk(database_session, receiver)
+    # Shared AML verdict: same blacklist / alert / cached / live rules as /send.
+    # Blocked transfers are recorded once, inside screen_verdict.
+    verdict = screen_verdict(database_session, sender, receiver, amount)
+    receiver_risk = verdict["risk"]
+    receiver_status = verdict["account_status"]
+    warning_count = verdict["warning_count"]
 
     # Critical risk (>80 or blacklisted) - Block immediately
-    if receiver_risk >= 80 or blacklist_record or receiver_status in ['frozen', 'suspended']:
-        # Record blocked transfer
-        blocked = BlockedTransfer(
-            sender_address=sender,
-            receiver_address=receiver,
-            amount=_wei_from_eth(amount),
-            risk_score=receiver_risk,
-            block_reason="high_risk_receiver",
-            user_warning_count=warning_count
-        )
-        database_session.add(blocked)
-        database_session.commit()
-
+    if verdict["action"] == "block":
         raise HTTPException(
             status_code=403,
             detail={
                 "blocked": True,
                 "reason": "Receiver is high-risk or blocked",
                 "receiver_risk": receiver_risk,
-                "receiver_status": receiver_status
+                "receiver_status": receiver_status,
+                "block_reason": verdict["reason"],
             }
         )
 
@@ -2305,6 +2509,10 @@ def send_eth_with_warning_system(
     # Create transaction
     import uuid as uuid_module
     tx_hash = f"sim_{uuid_module.uuid4().hex}"
+    receiver_wallet = database_session.query(Wallet).filter(Wallet.address == receiver).first()
+    if not receiver_wallet:
+        receiver_wallet = Wallet(address=receiver)
+        database_session.add(receiver_wallet)
     tx = Transaction(
         tx_hash=tx_hash,
         from_address=sender,
@@ -2323,10 +2531,6 @@ def send_eth_with_warning_system(
     sender_wallet.total_value_sent = int(sender_wallet.total_value_sent or 0) + amount_wei
     sender_wallet.total_transactions = int(sender_wallet.total_transactions or 0) + 1
     sender_wallet.last_activity_at = datetime.now(timezone.utc)
-
-    if not receiver_wallet:
-        receiver_wallet = Wallet(address=receiver)
-        database_session.add(receiver_wallet)
 
     receiver_wallet.total_value_received = int(receiver_wallet.total_value_received or 0) + amount_wei
     receiver_wallet.total_transactions = int(receiver_wallet.total_transactions or 0) + 1
@@ -2353,28 +2557,105 @@ def send_eth_with_warning_system(
 @app.post("/transfers/batch", tags=["Transaction"])
 def batch_transfer(
     payload: BatchTransferRequest,
-    current_user: Optional[User] = Depends(optional_auth),
+    admin: User = Depends(require_admin),
     database_session: Session = Depends(get_db),
 ) -> Dict[str, Any]:
+    """Apply up to 100 verified transfers, all-or-nothing.
+
+    Every item is validated and screened first. If any item is invalid or
+    blocked, no transaction is written and the response lists the failures.
+    Admin-only: batch transfers are bulk money movement.
+    """
     transfers = payload.transfers
     if not transfers:
         raise HTTPException(status_code=400, detail="No transfers provided")
-    results = []
-    for tx in transfers:
-        from_addr = tx.from_address.lower().strip()
-        to_addr = tx.to_address.lower().strip()
-        amount = tx.amount_eth
+    if len(transfers) > 100:
+        raise HTTPException(status_code=400, detail="Batch limit is 100 transfers")
+
+    prepared: List[Dict[str, Any]] = []
+    failures: List[Dict[str, Any]] = []
+    for index, item in enumerate(transfers):
+        from_addr = item.from_address.lower().strip()
+        to_addr = item.to_address.lower().strip()
+        amount = item.amount_eth
         if not from_addr or not to_addr or amount <= 0:
-            results.append({"from": from_addr, "to": to_addr, "amount_eth": amount, "status": "invalid", "error": "Missing or invalid fields"})
+            failures.append(
+                {
+                    "index": index,
+                    "from": from_addr,
+                    "to": to_addr,
+                    "amount_eth": amount,
+                    "status": "invalid",
+                    "error": "Missing or invalid fields",
+                }
+            )
             continue
         try:
-            result = _execute_single_transfer(database_session, from_addr, to_addr, amount)
+            _validate_ethereum_address(from_addr)
+            _validate_ethereum_address(to_addr)
+            # Screening writes BlockedTransfer rows by design; pass
+            # record_blocked=False so a failed pre-flight leaves the ledger and
+            # blocked-transfer table untouched (all-or-nothing).
+            screen_transfer(
+                database_session, from_addr, to_addr, amount, record_blocked=False
+            )
+            _ensure_sufficient_balance(
+                database_session, from_addr, _wei_from_eth(amount)
+            )
+        except HTTPException as error:
+            failures.append(
+                {
+                    "index": index,
+                    "from": from_addr,
+                    "to": to_addr,
+                    "amount_eth": amount,
+                    "status": "blocked",
+                    "error": error.detail,
+                }
+            )
+            continue
+        prepared.append(
+            {"index": index, "from": from_addr, "to": to_addr, "amount_eth": amount}
+        )
+
+    if failures:
+        database_session.rollback()
+        return JSONResponse(
+            status_code=400,
+            content={
+                "status": "error",
+                "message": "Batch rejected; no transfers were applied",
+                "total": len(transfers),
+                "success_count": 0,
+                "failed_count": len(failures),
+                "failures": failures,
+            },
+        )
+
+    results = []
+    try:
+        for item in prepared:
+            result = _execute_single_transfer(
+                database_session,
+                item["from"],
+                item["to"],
+                item["amount_eth"],
+                screen=False,
+            )
             results.append({**result, "status": "success"})
-        except HTTPException as e:
-            results.append({"from": from_addr, "to": to_addr, "amount_eth": amount, "status": "blocked", "error": e.detail})
-        except Exception as e:
-            results.append({"from": from_addr, "to": to_addr, "amount_eth": amount, "status": "error", "error": str(e)})
-    return {"total": len(transfers), "success_count": sum(1 for r in results if r["status"] == "success"), "results": results}
+    except HTTPException:
+        database_session.rollback()
+        raise
+    except Exception:
+        database_session.rollback()
+        raise
+
+    return {
+        "total": len(transfers),
+        "success_count": len(results),
+        "failed_count": 0,
+        "results": results,
+    }
 
 
 @app.get("/user/{wallet_address}/history", tags=["User"])
@@ -2467,6 +2748,16 @@ class OrganizationCreate(BaseModel):
     sla: Optional[str] = None
     chains: Optional[List[str]] = None
     api_calls: int = 0
+
+@app.get("/ops/system/audit/verify", tags=["System Admin"])
+def verify_audit(
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Walk the audit hash chain and report the first broken sequence."""
+    result = verify_audit_chain(database_session)
+    return api_success(data=result, message="Audit chain verified", legacy=result)
+
 
 @app.get("/ops/system/organizations", tags=["System Admin"])
 def get_organizations(admin: User = Depends(require_admin), database_session: Session = Depends(get_db)) -> Dict[str, Any]:

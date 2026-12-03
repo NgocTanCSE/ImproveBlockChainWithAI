@@ -1,0 +1,173 @@
+"""Transfer screening is shared, fail-closed, and not bypassable via batch."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+from sqlalchemy.exc import OperationalError
+
+from .conftest import auth_headers, make_user
+
+
+@pytest.fixture()
+def wallet_pair(db, cleanup):
+    from app.models.models import Transaction, Wallet
+
+    sender = Wallet(address="0x" + "1" * 40, account_status="active", risk_score=0.0)
+    receiver = Wallet(address="0x" + "2" * 40, account_status="active", risk_score=0.0)
+    db.add_all([sender, receiver])
+    db.commit()
+    db.add(
+        Transaction(
+            tx_hash="0x" + "a" * 64,
+            from_address="0x" + "f" * 40,
+            to_address=sender.address,
+            value=Decimal(100 * 10**18),
+            status=1,
+        )
+    )
+    db.commit()
+    return sender.address, receiver.address
+
+
+@pytest.fixture()
+def admin(db):
+    return make_user(db, "admin")
+
+
+def _count_transactions(db) -> int:
+    from app.models.models import Transaction
+
+    db.expire_all()
+    return db.query(Transaction).count()
+
+
+def test_send_rejects_blacklisted_receiver(client, db, wallet_pair, admin):
+    from app.models.models import Blacklist
+
+    sender, receiver = wallet_pair
+    db.add(Blacklist(address=receiver, is_active=True, category="mixer"))
+    db.commit()
+    before = _count_transactions(db)
+
+    response = client.post(
+        "/send",
+        json={"sender": sender, "receiver": receiver, "amount": 1},
+        headers=auth_headers(admin),
+    )
+
+    assert response.status_code == 403
+    assert _count_transactions(db) == before
+
+
+def test_batch_rejects_blacklisted_receiver_without_writing(client, db, wallet_pair, admin):
+    from app.models.models import Blacklist
+
+    sender, receiver = wallet_pair
+    db.add(Blacklist(address=receiver, is_active=True, category="mixer"))
+    db.commit()
+    before = _count_transactions(db)
+
+    response = client.post(
+        "/transfers/batch",
+        json={"transfers": [{"from_address": sender, "to_address": receiver, "amount_eth": 1}]},
+        headers=auth_headers(admin),
+    )
+
+    assert response.status_code == 400
+    assert response.json()["success_count"] == 0
+    assert _count_transactions(db) == before
+
+
+def test_batch_is_all_or_nothing(client, db, wallet_pair, admin):
+    from app.models.models import Blacklist, Wallet
+
+    sender, receiver = wallet_pair
+    safe = Wallet(address="0x" + "3" * 40, account_status="active", risk_score=0.0)
+    db.add(safe)
+    db.add(Blacklist(address=receiver, is_active=True, category="mixer"))
+    db.commit()
+    before = _count_transactions(db)
+
+    response = client.post(
+        "/transfers/batch",
+        json={
+            "transfers": [
+                {"from_address": sender, "to_address": safe.address, "amount_eth": 1},
+                {"from_address": sender, "to_address": receiver, "amount_eth": 1},
+            ]
+        },
+        headers=auth_headers(admin),
+    )
+
+    assert response.status_code == 400
+    assert _count_transactions(db) == before
+
+
+def test_batch_requires_admin(client, db, wallet_pair):
+    sender, receiver = wallet_pair
+    analyst = make_user(db, "security_analyst")
+    response = client.post(
+        "/transfers/batch",
+        json={"transfers": [{"from_address": sender, "to_address": receiver, "amount_eth": 1}]},
+        headers=auth_headers(analyst),
+    )
+    assert response.status_code == 403
+
+
+def test_read_wallet_risk_db_failure_is_503_not_zero(client, db, wallet_pair, admin, monkeypatch):
+    sender, receiver = wallet_pair
+
+    import app.main as main
+    from fastapi import HTTPException
+
+    class BrokenSession:
+        def query(self, *args, **kwargs):
+            raise OperationalError("SELECT", {}, Exception("db down"))
+
+    try:
+        main._read_wallet_risk(BrokenSession(), receiver)
+    except HTTPException as error:
+        assert error.status_code == 503
+    else:  # pragma: no cover - fail-open regression
+        raise AssertionError("_read_wallet_risk must raise 503, not return 0.0")
+
+    def unavailable(session, address):
+        raise HTTPException(status_code=503, detail="Risk service unavailable")
+
+    before = _count_transactions(db)
+    monkeypatch.setattr(main, "_read_wallet_risk", unavailable)
+
+    response = client.post(
+        "/send",
+        json={"sender": sender, "receiver": receiver, "amount": 1},
+        headers=auth_headers(admin),
+    )
+
+    assert response.status_code == 503
+    assert _count_transactions(db) == before
+
+
+def test_send_and_batch_share_the_same_verdict(client, db, wallet_pair, admin):
+    from app.models.models import Wallet
+
+    sender, receiver = wallet_pair
+    risky = db.query(Wallet).filter(Wallet.address == receiver).one()
+    risky.risk_score = 85.0
+    db.commit()
+
+    single = client.post(
+        "/send",
+        json={"sender": sender, "receiver": receiver, "amount": 1},
+        headers=auth_headers(admin),
+    )
+    batch = client.post(
+        "/transfers/batch",
+        json={"transfers": [{"from_address": sender, "to_address": receiver, "amount_eth": 1}]},
+        headers=auth_headers(admin),
+    )
+
+    assert single.status_code == 403
+    assert batch.status_code == 400
+    assert "blocked" in str(batch.json()).lower()

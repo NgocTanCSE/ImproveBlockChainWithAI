@@ -1,11 +1,15 @@
+import hashlib
+import hmac
+import json
 import logging
+import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from io import StringIO
 import csv
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -13,6 +17,7 @@ from app.core.database import get_db
 from app.models.models import (
     Alert,
     AuditLog,
+    Blacklist,
     BlockedTransfer,
     NodeEndpoint,
     NotificationEvent,
@@ -23,13 +28,23 @@ from app.models.models import (
     ComplianceKPI,
     SystemHealthSnapshot
 )
+from app.audit import verify_audit_chain
 from app.utils.api_response import api_success
 from app.utils.auth_utils import get_org_id
-from app.auth import optional_auth, require_admin
+from app.auth import optional_auth, require_admin, require_auth
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ops", tags=["Phase 4 Reporting"])
+
+SYNTHETIC_DISCLAIMER = (
+    "Synthetic dataset: generated for evaluation only. Not real transaction data "
+    "and not for regulatory or legal decisions."
+)
+
+
+def _canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 
 
 def _window_start(days: int) -> datetime:
@@ -417,38 +432,303 @@ def compliance_audit_gaps(
 @router.get("/compliance/reporting/export")
 def compliance_export(
     days: int = Query(default=30, ge=1, le=365),
+    format: str = Query(default="evidence", description="evidence | metrics"),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(optional_auth),
+    current_user: User = Depends(require_auth),
 ) -> Dict[str, Any]:
-    summary = compliance_reporting_summary(days=days, db=db, current_user=current_user)
-    effectiveness = compliance_control_effectiveness(days=days, db=db, current_user=current_user)
-    audit = compliance_audit_completeness(days=days, db=db, current_user=current_user)
+    """Export case evidence with per-row hashes, a file hash and an optional signature.
 
-    rows = [
-        {"metric": "period_days", "value": str(days)},
-        {"metric": "alerts_total", "value": str(summary["kpis"]["alerts_total"])},
-        {"metric": "critical_alerts", "value": str(summary["kpis"]["critical_alerts"])},
-        {"metric": "blocked_total", "value": str(summary["kpis"]["blocked_total"])},
-        {"metric": "blocked_value_eth", "value": str(summary["kpis"]["blocked_value_eth"])},
-        {"metric": "policy_rules_active", "value": str(summary["kpis"]["policy_rules_active"])},
-        {"metric": "notifications_sent", "value": str(summary["kpis"]["notifications_sent"])},
-        {"metric": "notifications_failed", "value": str(summary["kpis"]["notifications_failed"])},
-        {"metric": "audit_events", "value": str(summary["kpis"]["audit_events"])},
-        {"metric": "block_rate_pct", "value": str(effectiveness["metrics"]["block_rate_pct"])},
-        {"metric": "fraud_precision_proxy_pct", "value": str(effectiveness["metrics"]["fraud_precision_proxy_pct"])},
-        {"metric": "audit_completeness_pct", "value": str(audit["completeness_pct"])},
+    ``format=evidence`` (default) returns case rows plus integrity metadata;
+    ``format=metrics`` keeps the legacy 12-metric CSV. Requiring authentication
+    here is deliberate: the export contains case data and must not be an
+    anonymous endpoint. The frontend's cookie-to-Bearer proxy supplies the token.
+
+    Integrity contract (stable, auditable by a third party from the JSON alone):
+
+    * ``rows`` is ordered by ``tx_hash`` ascending.
+    * ``row_hashes[i] = sha256(canonical_json(rows[i]))`` where ``canonical_json``
+      is ``json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)``
+      encoded as UTF-8.
+    * ``file_hash = sha256(canonical_json(rows))`` -- computed over ``rows``
+      **only**. It deliberately does *not* include ``chain_head``, ``generated_at``
+      or the period, so the hash depends solely on the exported evidence and a
+      verifier can recompute it from the ``rows`` field without any side data.
+    * ``chain_head`` (``{"seq", "hash"}``) and ``chain_valid`` are returned as
+      separate fields; they describe the audit chain at export time and are not
+      part of ``file_hash``.
+    * ``signature`` is HMAC-SHA256 over the hex ``file_hash`` when
+      ``AUDIT_SIGNING_KEY`` is configured, otherwise ``null``.
+
+    See ``scripts/verify_export.py`` for an independent re-implementation.
+    """
+    if format not in ("evidence", "metrics"):
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=422, detail="format must be evidence or metrics")
+
+    if format == "metrics":
+        summary = compliance_reporting_summary(days=days, db=db, current_user=current_user)
+        effectiveness = compliance_control_effectiveness(days=days, db=db, current_user=current_user)
+        audit = compliance_audit_completeness(days=days, db=db, current_user=current_user)
+
+        metric_rows = [
+            {"metric": "period_days", "value": str(days)},
+            {"metric": "alerts_total", "value": str(summary["kpis"]["alerts_total"])},
+            {"metric": "critical_alerts", "value": str(summary["kpis"]["critical_alerts"])},
+            {"metric": "blocked_total", "value": str(summary["kpis"]["blocked_total"])},
+            {"metric": "blocked_value_eth", "value": str(summary["kpis"]["blocked_value_eth"])},
+            {"metric": "policy_rules_active", "value": str(summary["kpis"]["policy_rules_active"])},
+            {"metric": "notifications_sent", "value": str(summary["kpis"]["notifications_sent"])},
+            {"metric": "notifications_failed", "value": str(summary["kpis"]["notifications_failed"])},
+            {"metric": "audit_events", "value": str(summary["kpis"]["audit_events"])},
+            {"metric": "block_rate_pct", "value": str(effectiveness["metrics"]["block_rate_pct"])},
+            {"metric": "fraud_precision_proxy_pct", "value": str(effectiveness["metrics"]["fraud_precision_proxy_pct"])},
+            {"metric": "audit_completeness_pct", "value": str(audit["completeness_pct"])},
+        ]
+
+        buffer = StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=["metric", "value"])
+        writer.writeheader()
+        writer.writerows(metric_rows)
+
+        now = datetime.now(timezone.utc)
+        response = {
+            "generated_at": now.isoformat(),
+            "format": "metrics",
+            "filename": f"compliance_report_{now.strftime('%Y%m%d_%H%M%S')}.csv",
+            "rows": metric_rows,
+            "csv": buffer.getvalue(),
+        }
+        return api_success(data=response, message="Compliance metric export generated", legacy=response)
+
+    now_utc = datetime.now(timezone.utc)
+    period_start = now_utc - timedelta(days=days)
+
+    case_records = (
+        db.query(Transaction)
+        .filter(Transaction.updated_at >= period_start)
+        .order_by(Transaction.tx_hash.asc())
+        .all()
+    )
+
+    case_rows: List[Dict[str, Any]] = []
+    for tx in case_records:
+        case_rows.append(
+            {
+                "tx_hash": tx.tx_hash,
+                "case_status": tx.case_status,
+                "risk_score": float(tx.normalized_risk_score) if tx.normalized_risk_score is not None else None,
+                "assigned_to": str(tx.assigned_to) if tx.assigned_to else None,
+                "decided_by": str(tx.decided_by) if tx.decided_by else None,
+                "updated_at": tx.updated_at.isoformat() if tx.updated_at else None,
+            }
+        )
+
+    row_hashes = [
+        hashlib.sha256(_canonical_json(row).encode("utf-8")).hexdigest()
+        for row in case_rows
     ]
 
-    buffer = StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=["metric", "value"])
-    writer.writeheader()
-    writer.writerows(rows)
+    chain = verify_audit_chain(db)
+    chain_head = {"seq": chain.get("checked"), "hash": chain.get("head_hash")}
+    # file_hash commits to the exported rows only (sorted by tx_hash above).
+    # chain_head is reported next to it, not folded in, so a verifier holding just
+    # this JSON can recompute file_hash = sha256(canonical_json(rows)).
+    file_material = _canonical_json(case_rows)
+    file_hash = hashlib.sha256(file_material.encode("utf-8")).hexdigest()
 
-    now = datetime.now(timezone.utc)
+    signing_key = (os.getenv("AUDIT_SIGNING_KEY") or "").strip()
+    signature = (
+        hmac.new(signing_key.encode("utf-8"), file_hash.encode("utf-8"), hashlib.sha256).hexdigest()
+        if signing_key
+        else None
+    )
+
+    csv_buffer = StringIO()
+    fieldnames = [
+        "tx_hash",
+        "case_status",
+        "risk_score",
+        "assigned_to",
+        "decided_by",
+        "updated_at",
+        "row_hash",
+        "file_hash",
+        "signature",
+    ]
+    writer = csv.DictWriter(csv_buffer, fieldnames=fieldnames)
+    writer.writeheader()
+    for row, row_hash in zip(case_rows, row_hashes):
+        writer.writerow({**row, "row_hash": row_hash, "file_hash": file_hash, "signature": signature or ""})
+
     response = {
-        "generated_at": now.isoformat(),
-        "filename": f"compliance_report_{now.strftime('%Y%m%d_%H%M%S')}.csv",
-        "rows": rows,
-        "csv": buffer.getvalue(),
+        "generated_at": now_utc.isoformat(),
+        "format": "evidence",
+        "period": {"from": period_start.isoformat(), "to": now_utc.isoformat(), "days": days},
+        "chain_head": chain_head,
+        "chain_valid": bool(chain.get("valid")),
+        "rows": case_rows,
+        "row_hashes": row_hashes,
+        "file_hash": file_hash,
+        "signature": signature,
+        "disclaimer": SYNTHETIC_DISCLAIMER,
+        "filename": f"compliance_evidence_{now_utc.strftime('%Y%m%d_%H%M%S')}.csv",
+        "csv": csv_buffer.getvalue(),
     }
-    return api_success(data=response, message="Compliance export generated", legacy=response)
+    return api_success(data=response, message="Compliance evidence export generated", legacy=response)
+
+
+@router.get("/compliance/reporting/str")
+def compliance_str_template(
+    tx_hash: str = Query(..., description="Transaction hash"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_auth),
+) -> Dict[str, Any]:
+    """Draft a Suspicious Transaction Report (STR) template for one transaction.
+
+    This is a *reference template* (``STR-DRAFT-1``), not a filing-ready
+    document: the narrative is a starting point for an analyst and the payload
+    carries ``not_legal_advice: true``. Authentication is required for the same
+    reason as the evidence export: the report contains case data.
+
+    Integrity contract (stable, auditable by a third party from the JSON alone):
+
+    * ``evidence.subject_row_hash = sha256(canonical_json(subject))``.
+    * ``file_hash = sha256(canonical_json({"subject": subject,
+      "suspicious_activity": suspicious_activity}))`` -- computed over the
+      subject and suspicious-activity material only, so a verifier can recompute
+      it from those two fields without any side data. ``audit_chain`` is
+      reported next to it, not folded in.
+    * ``signature`` is HMAC-SHA256 over the hex ``file_hash`` when
+      ``AUDIT_SIGNING_KEY`` is configured, otherwise ``null``.
+
+    Transactions without a risk score or case decision are still draftable;
+    ``suspicious_activity.reasons`` may be empty in that case.
+    """
+    tx = db.query(Transaction).filter(Transaction.tx_hash == tx_hash).first()
+    if tx is None:
+        raise HTTPException(status_code=404, detail=f"transaction {tx_hash} not found")
+
+    now_utc = datetime.now(timezone.utc)
+
+    try:
+        from app.main import app as _fastapi_app
+
+        reporter_name = _fastapi_app.title or "unknown"
+        reporter_version = _fastapi_app.version or "unknown"
+    except Exception:
+        reporter_name = "evidence-service"
+        reporter_version = os.getenv("APP_VERSION", "unknown")
+
+    subject: Dict[str, Any] = {
+        "tx_hash": tx.tx_hash,
+        "from_address": tx.from_address,
+        "to_address": tx.to_address,
+        "value_wei": str(tx.value) if tx.value is not None else None,
+        "value_eth": _to_eth(tx.value),
+        "timestamp": tx.timestamp.isoformat() if tx.timestamp else None,
+        "case_status": tx.case_status,
+        "risk_score": float(tx.normalized_risk_score) if tx.normalized_risk_score is not None else None,
+        "assigned_to": str(tx.assigned_to) if tx.assigned_to else None,
+        "decided_by": str(tx.decided_by) if tx.decided_by else None,
+    }
+
+    reasons: List[str] = []
+    if tx.flag_reason:
+        reasons.append(tx.flag_reason)
+
+    blacklist_rows = (
+        db.query(Blacklist)
+        .filter(Blacklist.address.in_([tx.from_address, tx.to_address]))
+        .all()
+    )
+    for row in blacklist_rows:
+        if row.category:
+            reasons.append(f"address {row.address} listed on blacklist: {row.category}")
+
+    alert_rows = (
+        db.query(Alert)
+        .filter(Alert.wallet_address.in_([tx.from_address, tx.to_address]))
+        .filter(Alert.detected_at >= _window_start(7))
+        .order_by(Alert.detected_at.desc())
+        .limit(20)
+        .all()
+    )
+    alerts = [
+        {
+            "id": str(a.id),
+            "wallet_address": a.wallet_address,
+            "alert_type": a.alert_type,
+            "severity": a.severity,
+            "message": a.message,
+            "detected_at": a.detected_at.isoformat() if a.detected_at else None,
+        }
+        for a in alert_rows
+    ]
+
+    suspicious_activity: Dict[str, Any] = {
+        "reasons": reasons,
+        "risk_score": subject["risk_score"],
+        "alerts_captured_7d": alerts,
+    }
+
+    chain = verify_audit_chain(db)
+    subject_row_hash = hashlib.sha256(_canonical_json(subject).encode("utf-8")).hexdigest()
+    evidence = {
+        "audit_chain": {
+            "seq": chain.get("checked"),
+            "hash": chain.get("head_hash"),
+            "valid": bool(chain.get("valid")),
+        },
+        "subject_row_hash": subject_row_hash,
+    }
+
+    def _short_addr(addr: Any) -> str:
+        text = str(addr or "")
+        return f"{text[:4]}..{text[-2:]}" if len(text) > 8 else text
+
+    risk_pct = round(float(subject["risk_score"]) * 100) if subject["risk_score"] is not None else None
+    risk_text = f"{risk_pct}%" if risk_pct is not None else "not scored"
+    reasons_text = "; ".join(reasons) if reasons else "no flag reason recorded"
+    narrative = (
+        f"Suspicious Activity Report (draft) for transaction {tx.tx_hash}. "
+        f"The transaction transferred {subject['value_eth']:.4f} ETH from "
+        f"{_short_addr(tx.from_address)} to {_short_addr(tx.to_address)}. "
+        f"The case carries risk score {risk_text} and status {tx.case_status or 'PENDING'}. "
+        f"Recorded reasons: {reasons_text}. "
+        "This draft is a reference template for analyst review; complete or correct "
+        "the narrative and verify the evidence before any internal use."
+    )
+
+    file_material = _canonical_json(
+        {"subject": subject, "suspicious_activity": suspicious_activity}
+    )
+    file_hash = hashlib.sha256(file_material.encode("utf-8")).hexdigest()
+
+    signing_key = (os.getenv("AUDIT_SIGNING_KEY") or "").strip()
+    signature = (
+        hmac.new(signing_key.encode("utf-8"), file_hash.encode("utf-8"), hashlib.sha256).hexdigest()
+        if signing_key
+        else None
+    )
+
+    period_from = tx.created_at or tx.timestamp
+    response = {
+        "template": "STR-DRAFT-1",
+        "reference_id": f"STR-{now_utc.strftime('%Y%m%d')}-{tx_hash[:16]}",
+        "generated_at": now_utc.isoformat(),
+        "period": {
+            "from": period_from.isoformat() if period_from else None,
+            "to": now_utc.isoformat(),
+        },
+        "disclaimer": SYNTHETIC_DISCLAIMER,
+        "reporter": {"name": reporter_name, "version": reporter_version},
+        "subject": subject,
+        "suspicious_activity": suspicious_activity,
+        "evidence": evidence,
+        "narrative": narrative,
+        "file_hash": file_hash,
+        "signature": signature,
+        "not_legal_advice": True,
+    }
+    return api_success(data=response, message="STR filing template generated", legacy=response)

@@ -1,4 +1,16 @@
-"""Case management APIs for analyst workflow (assign, confirm fraud, dismiss, escalate)."""
+"""Case management APIs for analyst workflow (assign, confirm fraud, dismiss, escalate).
+
+CONFIRM_FRAUD is a two-person control: the first caller opens a CaseDecision in
+REQUESTED state and the transaction state does not change. A different admin
+must approve it via ``POST /cases/{tx_hash}/approve``. This blocks a single
+compromised analyst account from marking a transaction as fraud unilaterally.
+DISMISS and ESCALATE stay single-step: they do not assert criminal liability, so
+the extra approval round would only slow triage without adding a control.
+
+Actors are always taken from the authenticated token. Payload fields such as
+``analyst_id``/``assigned_by`` are recorded as notes only and never determine who
+the audit trail says acted.
+"""
 
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -9,14 +21,16 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.audit import append_audit
 from app.core.database import get_db
-from app.models.models import AuditLog, Transaction, TransactionCase, User
-from app.auth import optional_auth, require_admin
+from app.models.models import CaseDecision, Transaction, TransactionCase, User
+from app.auth import admin_or_analyst, require_admin
 
 router = APIRouter(prefix="/cases", tags=["Case Management"])
 
 TX_STATES = {"PENDING", "VERIFIED", "FRAUD", "IGNORED"}
 CASE_ACTIONS = {"ASSIGN", "CONFIRM_FRAUD", "DISMISS", "ESCALATE"}
+FOUR_EYES_ACTIONS = {"CONFIRM_FRAUD"}
 
 
 class AssignCaseRequest(BaseModel):
@@ -28,6 +42,10 @@ class AssignCaseRequest(BaseModel):
 class CaseActionRequest(BaseModel):
     action: str = Field(description="CONFIRM_FRAUD | DISMISS | ESCALATE")
     analyst_id: Optional[str] = None
+    note: Optional[str] = None
+
+
+class CaseApprovalRequest(BaseModel):
     note: Optional[str] = None
 
 
@@ -77,23 +95,6 @@ def _validate_transition(current_state: str, next_state: str) -> None:
         )
 
 
-def _write_audit_log(
-    db: Session,
-    action_type: str,
-    tx_hash: str,
-    user_identifier: Optional[str],
-    details: Dict[str, Any],
-) -> None:
-    db.add(
-        AuditLog(
-            action_type=action_type,
-            entity_type="transaction",
-            user_identifier=user_identifier,
-            details={"tx_hash": tx_hash, **details},
-        )
-    )
-
-
 @router.get("", summary="List cases for analyst board")
 def list_cases(
     min_risk: float = Query(default=0.80, ge=0, le=1),
@@ -101,7 +102,7 @@ def list_cases(
     assigned_to: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(optional_auth),
+    current_user: User = Depends(admin_or_analyst),
 ) -> Dict[str, Any]:
     assigned_uuid = _parse_uuid(assigned_to, "assigned_to") if assigned_to else None
 
@@ -146,6 +147,7 @@ def list_cases(
                 "risk_score": float(tx.normalized_risk_score) if tx.normalized_risk_score is not None else None,
                 "status": tx.case_status,
                 "assigned_to": str(tx.assigned_to) if tx.assigned_to else None,
+                "decided_by": str(tx.decided_by) if tx.decided_by else None,
                 "is_flagged": bool(tx.is_flagged),
                 "flag_reason": tx.flag_reason,
                 "timestamp": tx.timestamp.isoformat() if tx.timestamp else None,
@@ -163,10 +165,7 @@ def assign_case(tx_hash: str, payload: AssignCaseRequest, db: Session = Depends(
         raise HTTPException(status_code=404, detail="Transaction not found")
 
     assigned_uuid = _parse_uuid(payload.assigned_to, "assigned_to")
-    assigned_user = _load_user_if_present(db, assigned_uuid, "assigned_to")
-
-    assigned_by_uuid = _parse_uuid(payload.assigned_by, "assigned_by")
-    assigned_by_user = _load_user_if_present(db, assigned_by_uuid, "assigned_by")
+    _load_user_if_present(db, assigned_uuid, "assigned_to")
 
     tx.assigned_to = assigned_uuid
     if not tx.case_status:
@@ -180,18 +179,25 @@ def assign_case(tx_hash: str, payload: AssignCaseRequest, db: Session = Depends(
             action="ASSIGN",
             state=tx.case_status,
             note=payload.note,
+            requested_by=admin.id,
         )
     )
 
-    _write_audit_log(
-        db=db,
+    details: Dict[str, Any] = {
+        "tx_hash": tx.tx_hash,
+        "assigned_to": str(assigned_uuid) if assigned_uuid else None,
+        "note": payload.note,
+    }
+    if payload.assigned_by:
+        details["payload_assigned_by_ignored"] = payload.assigned_by
+
+    append_audit(
+        db,
         action_type="CASE_ASSIGN",
-        tx_hash=tx.tx_hash,
-        user_identifier=assigned_by_user.username if assigned_by_user else payload.assigned_by,
-        details={
-            "assigned_to": str(assigned_uuid) if assigned_uuid else None,
-            "note": payload.note,
-        },
+        entity_type="transaction",
+        entity_id=tx.id,
+        actor=admin,
+        details=details,
     )
 
     db.commit()
@@ -212,9 +218,6 @@ def bulk_assign_cases(payload: BulkAssignRequest, db: Session = Depends(get_db),
     assigned_uuid = _parse_uuid(payload.assigned_to, "assigned_to")
     assigned_user = _load_user_if_present(db, assigned_uuid, "assigned_to")
 
-    assigned_by_uuid = _parse_uuid(payload.assigned_by, "assigned_by")
-    assigned_by_user = _load_user_if_present(db, assigned_by_uuid, "assigned_by")
-
     updated_count = 0
     for tx_hash in payload.tx_hashes:
         tx = db.query(Transaction).filter(Transaction.tx_hash == tx_hash).first()
@@ -233,15 +236,18 @@ def bulk_assign_cases(payload: BulkAssignRequest, db: Session = Depends(get_db),
                 action="ASSIGN",
                 state=tx.case_status,
                 note=payload.note,
+                requested_by=admin.id,
             )
         )
 
-        _write_audit_log(
-            db=db,
+        append_audit(
+            db,
             action_type="CASE_ASSIGN",
-            tx_hash=tx.tx_hash,
-            user_identifier=assigned_by_user.username if assigned_by_user else payload.assigned_by,
+            entity_type="transaction",
+            entity_id=tx.id,
+            actor=admin,
             details={
+                "tx_hash": tx.tx_hash,
                 "assigned_to": str(assigned_uuid) if assigned_uuid else None,
                 "bulk": True,
                 "note": payload.note,
@@ -261,6 +267,8 @@ def bulk_assign_cases(payload: BulkAssignRequest, db: Session = Depends(get_db),
 
 @router.post("/{tx_hash}/action", summary="Apply case action")
 def apply_case_action(tx_hash: str, payload: CaseActionRequest, db: Session = Depends(get_db), admin: User = Depends(require_admin)) -> Dict[str, Any]:
+    from fastapi.responses import JSONResponse
+
     tx = db.query(Transaction).filter(Transaction.tx_hash == tx_hash).first()
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found")
@@ -269,15 +277,68 @@ def apply_case_action(tx_hash: str, payload: CaseActionRequest, db: Session = De
     if action not in CASE_ACTIONS:
         raise HTTPException(status_code=400, detail="Invalid action")
 
-    analyst_uuid = _parse_uuid(payload.analyst_id, "analyst_id")
-    analyst_user = _load_user_if_present(db, analyst_uuid, "analyst_id")
-
     current_status = (tx.case_status or "PENDING").upper()
-    target_status = current_status
 
-    if action == "CONFIRM_FRAUD":
-        target_status = "FRAUD"
-    elif action == "DISMISS":
+    # Four-eyes: CONFIRM_FRAUD only opens a request; it never changes state here.
+    if action in FOUR_EYES_ACTIONS:
+        existing = (
+            db.query(CaseDecision)
+            .filter(
+                CaseDecision.tx_hash == tx.tx_hash,
+                CaseDecision.action == "CONFIRM_FRAUD",
+                CaseDecision.status == "REQUESTED",
+            )
+            .first()
+        )
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail="A fraud confirmation request is already pending second review",
+            )
+        if current_status == "FRAUD":
+            raise HTTPException(status_code=409, detail="Case is already FRAUD")
+
+        request = CaseDecision(
+            tx_hash=tx.tx_hash,
+            action="CONFIRM_FRAUD",
+            analyst_id=_parse_uuid(payload.analyst_id, "analyst_id"),
+            requested_by=admin.id,
+            status="REQUESTED",
+            note=payload.note,
+        )
+        db.add(request)
+        append_audit(
+            db,
+            action_type="CASE_CONFIRM_FRAUD_REQUEST",
+            entity_type="transaction",
+            entity_id=tx.id,
+            actor=admin,
+            details={
+                "tx_hash": tx.tx_hash,
+                "previous_status": current_status,
+                "note": payload.note,
+                "requires_second_review": True,
+            },
+        )
+        db.commit()
+        return JSONResponse(
+            status_code=202,
+            content={
+                "status": "pending_second_review",
+                "tx_hash": tx.tx_hash,
+                "action": "CONFIRM_FRAUD",
+                "previous_status": current_status,
+                "current_status": current_status,
+                "request_id": str(request.id),
+                "requested_by": admin.username,
+            },
+        )
+
+    analyst_uuid = _parse_uuid(payload.analyst_id, "analyst_id")
+    _load_user_if_present(db, analyst_uuid, "analyst_id")
+
+    target_status = current_status
+    if action == "DISMISS":
         target_status = "IGNORED"
     elif action == "ESCALATE":
         target_status = "VERIFIED" if current_status == "PENDING" else current_status
@@ -286,29 +347,38 @@ def apply_case_action(tx_hash: str, payload: CaseActionRequest, db: Session = De
 
     tx.case_status = target_status
     tx.updated_at = datetime.now(timezone.utc)
+    tx.decided_by = admin.id
     if analyst_uuid:
         tx.assigned_to = analyst_uuid
 
     db.add(
         TransactionCase(
             tx_hash=tx.tx_hash,
-            analyst_id=analyst_uuid,
+            analyst_id=analyst_uuid or admin.id,
             action=action,
             state=target_status,
             note=payload.note,
+            requested_by=admin.id,
+            decided_by=admin.id,
         )
     )
 
-    _write_audit_log(
-        db=db,
+    details: Dict[str, Any] = {
+        "tx_hash": tx.tx_hash,
+        "previous_status": current_status,
+        "new_status": target_status,
+        "note": payload.note,
+    }
+    if payload.analyst_id:
+        details["payload_analyst_id_ignored"] = payload.analyst_id
+
+    append_audit(
+        db,
         action_type=f"CASE_{action}",
-        tx_hash=tx.tx_hash,
-        user_identifier=analyst_user.username if analyst_user else payload.analyst_id,
-        details={
-            "previous_status": current_status,
-            "new_status": target_status,
-            "note": payload.note,
-        },
+        entity_type="transaction",
+        entity_id=tx.id,
+        actor=admin,
+        details=details,
     )
 
     db.commit()
@@ -323,13 +393,100 @@ def apply_case_action(tx_hash: str, payload: CaseActionRequest, db: Session = De
     }
 
 
+@router.post("/{tx_hash}/approve", summary="Approve a pending fraud confirmation (second reviewer)")
+def approve_case_action(
+    tx_hash: str,
+    payload: Optional[CaseApprovalRequest] = None,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    """Approve the latest REQUESTED CONFIRM_FRAUD decision as a different admin."""
+    body = payload or CaseApprovalRequest()
+
+    tx = db.query(Transaction).filter(Transaction.tx_hash == tx_hash).first()
+    if not tx:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+
+    request = (
+        db.query(CaseDecision)
+        .filter(
+            CaseDecision.tx_hash == tx.tx_hash,
+            CaseDecision.action == "CONFIRM_FRAUD",
+            CaseDecision.status == "REQUESTED",
+        )
+        .order_by(CaseDecision.created_at.desc())
+        .first()
+    )
+    if not request:
+        raise HTTPException(status_code=409, detail="No pending fraud confirmation request")
+
+    if request.requested_by == admin.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Four-eyes control: the requester cannot approve their own fraud decision",
+        )
+
+    current_status = (tx.case_status or "PENDING").upper()
+    _validate_transition(current_status, "FRAUD")
+
+    now = datetime.now(timezone.utc)
+    request.status = "APPROVED"
+    request.approved_by = admin.id
+    request.decision_note = body.note
+    request.decided_at = now
+
+    tx.case_status = "FRAUD"
+    tx.updated_at = now
+    tx.decided_by = admin.id
+
+    db.add(
+        TransactionCase(
+            tx_hash=tx.tx_hash,
+            analyst_id=request.analyst_id or admin.id,
+            action="CONFIRM_FRAUD",
+            state="FRAUD",
+            note=body.note or request.note,
+            requested_by=request.requested_by,
+            decided_by=admin.id,
+        )
+    )
+
+    append_audit(
+        db,
+        action_type="CASE_CONFIRM_FRAUD",
+        entity_type="transaction",
+        entity_id=tx.id,
+        actor=admin,
+        details={
+            "tx_hash": tx.tx_hash,
+            "previous_status": current_status,
+            "new_status": "FRAUD",
+            "request_id": str(request.id),
+            "requested_by": str(request.requested_by),
+            "decided_by": str(admin.id),
+            "note": body.note,
+        },
+    )
+
+    db.commit()
+
+    return {
+        "message": "Fraud confirmation approved",
+        "status": "FRAUD",
+        "tx_hash": tx.tx_hash,
+        "request_id": str(request.id),
+        "requested_by": str(request.requested_by),
+        "approved_by": str(admin.id),
+    }
+
+
 @router.get("/{tx_hash}", summary="Get case details and history")
-def get_case_detail(tx_hash: str, db: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
+def get_case_detail(tx_hash: str, db: Session = Depends(get_db), current_user: User = Depends(admin_or_analyst)) -> Dict[str, Any]:
     return get_case_history(tx_hash=tx_hash, db=db, current_user=current_user)
 
 
 @router.get("/{tx_hash}/history", summary="Get case history and transaction details")
-def get_case_history(tx_hash: str, db: Session = Depends(get_db), current_user: Optional[User] = Depends(optional_auth)) -> Dict[str, Any]:
+def get_case_history(tx_hash: str, db: Session = Depends(get_db), current_user: User = Depends(admin_or_analyst)) -> Dict[str, Any]:
     tx = db.query(Transaction).filter(Transaction.tx_hash == tx_hash).first()
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found")
@@ -338,6 +495,13 @@ def get_case_history(tx_hash: str, db: Session = Depends(get_db), current_user: 
         db.query(TransactionCase)
         .filter(TransactionCase.tx_hash == tx_hash)
         .order_by(TransactionCase.created_at.desc())
+        .all()
+    )
+
+    decisions = (
+        db.query(CaseDecision)
+        .filter(CaseDecision.tx_hash == tx_hash)
+        .order_by(CaseDecision.created_at.desc())
         .all()
     )
 
@@ -351,6 +515,7 @@ def get_case_history(tx_hash: str, db: Session = Depends(get_db), current_user: 
         "tx_hash": tx_hash,
         "status": tx.case_status,
         "assigned_to": str(tx.assigned_to) if tx.assigned_to else None,
+        "decided_by": str(tx.decided_by) if tx.decided_by else None,
         "transaction": {
             "tx_hash": tx.tx_hash,
             "from_address": tx.from_address,
@@ -374,9 +539,25 @@ def get_case_history(tx_hash: str, db: Session = Depends(get_db), current_user: 
                 "action": entry.action,
                 "state": entry.state,
                 "analyst_id": str(entry.analyst_id) if entry.analyst_id else None,
+                "requested_by": str(entry.requested_by) if entry.requested_by else None,
+                "decided_by": str(entry.decided_by) if entry.decided_by else None,
                 "note": entry.note,
                 "created_at": entry.created_at.isoformat() if entry.created_at else None,
             }
             for entry in history
+        ],
+        "decisions": [
+            {
+                "id": str(decision.id),
+                "action": decision.action,
+                "status": decision.status,
+                "requested_by": str(decision.requested_by),
+                "approved_by": str(decision.approved_by) if decision.approved_by else None,
+                "note": decision.note,
+                "decision_note": decision.decision_note,
+                "created_at": decision.created_at.isoformat() if decision.created_at else None,
+                "decided_at": decision.decided_at.isoformat() if decision.decided_at else None,
+            }
+            for decision in decisions
         ],
     }

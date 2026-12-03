@@ -49,7 +49,12 @@ BURN_ADDRESSES = {
     "0x000000000000000000000000000000000000dead",
 }
 SCAN_TTL_SECONDS = int(os.getenv("WALLET_SCAN_TTL_SECONDS", "600") or 600)
-HISTORY_KEEP = int(os.getenv("WALLET_HISTORY_KEEP", "50") or 50)
+# Evidence retention: assessments are legal records. Delete only rows older than
+# WALLET_HISTORY_RETENTION_DAYS (default 5 years). WALLET_HISTORY_KEEP is an
+# optional per-wallet cap (0 = unlimited) and never triggers a time-based delete.
+WALLET_HISTORY_RETENTION_DAYS = int(os.getenv("WALLET_HISTORY_RETENTION_DAYS", "1825") or 0)
+HISTORY_KEEP = int(os.getenv("WALLET_HISTORY_KEEP", "0") or 0)
+HISTORY_MAX_LIMIT = 2000
 MAX_DEPTH = 3
 MAX_NODES = 200
 MAX_ROWS_PER_LEVEL = 2000
@@ -183,17 +188,25 @@ def _load_transactions(
     address: str,
     *,
     chain: str = "ethereum",
+    all_chains: bool = False,
     limit: int = 500,
     window_days: int = 365,
 ) -> List[Transaction]:
+    """Load transactions for a wallet, newest first.
+
+    ``chain`` filters to one chain. The AI pipeline passes ``all_chains=True``
+    because cross-chain behaviour (chain hopping) can only be observed when
+    rows from every chain reach the detectors.
+    """
     cutoff = _utcnow() - timedelta(days=max(1, window_days))
     query = session.query(Transaction).filter(
-        Transaction.chain_id == chain,
         or_(
             Transaction.from_address == address,
             Transaction.to_address == address,
         ),
     )
+    if not all_chains:
+        query = query.filter(Transaction.chain_id == chain)
     query = query.filter(
         or_(Transaction.timestamp.is_(None), Transaction.timestamp >= cutoff)
     )
@@ -337,23 +350,68 @@ def persist_scan_result(
     session.commit()
     session.refresh(row)
 
+    _prune_assessment_history(session, wallet)
+
+    return row
+
+
+def _prune_assessment_history(session: Session, wallet: Wallet) -> int:
+    """Prune assessments per retention policy, recording an audit entry.
+
+    Retention is time-based (``WALLET_HISTORY_RETENTION_DAYS``, default 5 years).
+    ``WALLET_HISTORY_KEEP`` optionally caps rows per wallet (0 disables the cap).
+    Delete and audit are committed together so the audit row can never describe a
+    delete that did not happen, and vice versa.
+    """
+    from app.audit import append_audit
+
+    cutoff = _utcnow() - timedelta(days=WALLET_HISTORY_RETENTION_DAYS)
     old_ids = [
         item[0]
         for item in (
             session.query(RiskAssessment.id)
-            .filter(RiskAssessment.wallet_id == wallet.id)
-            .order_by(RiskAssessment.assessed_at.desc())
-            .offset(HISTORY_KEEP)
+            .filter(
+                RiskAssessment.wallet_id == wallet.id,
+                RiskAssessment.assessed_at < cutoff,
+            )
             .all()
         )
     ]
-    if old_ids:
-        session.query(RiskAssessment).filter(RiskAssessment.id.in_(old_ids)).delete(
-            synchronize_session=False
-        )
-        session.commit()
 
-    return row
+    if HISTORY_KEEP > 0:
+        kept_ids = [
+            item[0]
+            for item in (
+                session.query(RiskAssessment.id)
+                .filter(RiskAssessment.wallet_id == wallet.id)
+                .order_by(RiskAssessment.assessed_at.desc())
+                .offset(HISTORY_KEEP)
+                .all()
+            )
+        ]
+        old_ids = sorted(set(old_ids) | set(kept_ids))
+
+    if not old_ids:
+        return 0
+
+    append_audit(
+        session,
+        action_type="RISK_ASSESSMENT_PRUNE",
+        entity_type="wallet",
+        entity_id=wallet.id,
+        details={
+            "wallet_address": wallet.address,
+            "deleted_rows": len(old_ids),
+            "cutoff": cutoff.isoformat(),
+            "retention_days": WALLET_HISTORY_RETENTION_DAYS,
+            "keep_cap": HISTORY_KEEP,
+        },
+    )
+    session.query(RiskAssessment).filter(RiskAssessment.id.in_(old_ids)).delete(
+        synchronize_session=False
+    )
+    session.commit()
+    return len(old_ids)
 
 
 def _latest_assessment(session: Session, wallet_id: Any) -> Optional[RiskAssessment]:
@@ -546,10 +604,14 @@ def scan_wallet(
                 if age < timedelta(seconds=SCAN_TTL_SECONDS):
                     return _assessment_payload(session, wallet, latest, cached=True)
 
+        # The pipeline sees every chain: the chain-hopping detector needs rows
+        # from more than one chain to fire at all. ``chain`` still scopes the
+        # response window metadata and the UI filter.
         db_txs = _load_transactions(
             session,
             normalized,
             chain=chain,
+            all_chains=True,
             limit=tx_limit,
             window_days=window_days,
         )
@@ -1225,7 +1287,7 @@ def post_wallet_scan(
 @router.get("/wallets/{wallet_address}/risk/history")
 def get_wallet_risk_history(
     wallet_address: str,
-    limit: int = Query(default=20, ge=1, le=HISTORY_KEEP),
+    limit: int = Query(default=20, ge=1, le=HISTORY_MAX_LIMIT),
     session: Session = Depends(get_db),
     _: Any = Depends(admin_or_analyst),
 ) -> Dict[str, Any]:

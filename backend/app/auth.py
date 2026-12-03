@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 import bcrypt 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, text
 
@@ -39,13 +39,64 @@ class UpdateProfilePreferencesRequest(BaseModel):
 
 
 
+def _environment() -> str:
+    return (os.getenv("ENVIRONMENT") or "local").strip().lower()
+
+
+_DEV_ENVIRONMENTS = {"dev", "development", "local", "test", "testing"}
+
+_GENERATED_SECRET_WARNED = False
+_GENERATED_JWT_SECRET: Optional[str] = None
+
+
 def _get_jwt_secret() -> str:
-    secret = os.getenv("JWT_SECRET_KEY", "dev-only-change-me")
-    return secret
+    """Return the JWT secret or fail closed.
+
+    Dev/local/test may run without a configured secret: a random per-process
+    secret is generated and a warning is logged (existing tokens stop
+    validating on restart). Every other environment raises so the service
+    refuses to start with a predictable, shared secret.
+    """
+    global _GENERATED_SECRET_WARNED, _GENERATED_JWT_SECRET
+    secret = (os.getenv("JWT_SECRET_KEY") or "").strip()
+    if secret:
+        return secret
+
+    if _environment() in _DEV_ENVIRONMENTS:
+        if _GENERATED_JWT_SECRET is None:
+            _GENERATED_JWT_SECRET = secrets.token_urlsafe(48)
+        if not _GENERATED_SECRET_WARNED:
+            logger.warning(
+                "JWT_SECRET_KEY is not set; generated an ephemeral in-process secret. "
+                "Tokens become invalid on restart. Set JWT_SECRET_KEY for stable sessions."
+            )
+            _GENERATED_SECRET_WARNED = True
+        return _GENERATED_JWT_SECRET
+
+    raise RuntimeError(
+        "JWT_SECRET_KEY must be set outside dev/local/test environments. "
+        'Generate one with: python -c "import secrets;print(secrets.token_urlsafe(48))"'
+    )
+
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 
-AUTH_DISABLED = os.getenv("AUTH_DISABLED", "true").lower() == "true"
+
+
+def _auth_disabled() -> bool:
+    """AUTH_DISABLED is opt-in and only legal in a dev/local/test environment."""
+    raw = (os.getenv("AUTH_DISABLED") or "false").strip().lower()
+    if raw not in ("1", "true", "yes", "on"):
+        return False
+    if _environment() not in _DEV_ENVIRONMENTS:
+        raise RuntimeError(
+            "AUTH_DISABLED=true is only allowed when ENVIRONMENT is dev/local/test; "
+            f"refusing to start with ENVIRONMENT={_environment()!r}."
+        )
+    return True
+
+
+AUTH_DISABLED = _auth_disabled()
 
 
 REGISTRATION_RATE_LIMIT = int(os.getenv("REGISTRATION_RATE_LIMIT", "3")) 
@@ -386,6 +437,8 @@ SPAM_SCORE_THRESHOLD = 50
 
 
 class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str = Field(..., min_length=3, max_length=50)
     email: EmailStr = Field(..., max_length=255)
     password: str = Field(..., min_length=8)
@@ -624,11 +677,11 @@ def get_current_user(
 
 
 def _default_user() -> User:
-    """Synthetic admin user returned when no bearer token is supplied.
+    """Synthetic admin user for an explicitly opted-in AUTH_DISABLED dev mode.
 
-    Used in no-auth/demo mode so protected routes keep working without a
-    database lookup (e.g. when the DB session is unavailable). The role is
-    hardcoded to ``admin`` so admin-or-analyst guards pass.
+    Only reachable when ``AUTH_DISABLED=true`` and ``ENVIRONMENT`` is
+    dev/local/test (enforced at import time). The role is hardcoded to ``admin``
+    so dev consoles keep working; it is never returned in a production run.
     """
     return User(
         id=uuid.uuid4(),
@@ -642,12 +695,7 @@ def _default_user() -> User:
 
 
 def _system_user(db: Session) -> User:
-    """Real admin user from the DB for no-auth mode.
-
-    Returns the seeded admin user so rows created by protected routes
-    (e.g. ``UserProfile(user_id=current_user.id)``) keep their foreign keys
-    satisfied. Falls back to :func:`_default_user` when no admin row exists.
-    """
+    """Real admin user from the DB for opted-in no-auth dev mode."""
     try:
         user = db.query(User).filter(User.role == "admin").first()
         if user is not None:
@@ -658,24 +706,32 @@ def _system_user(db: Session) -> User:
 
 
 def require_auth(
-    token: str = Depends(oauth2_scheme),
+    token: Optional[str] = Depends(oauth2_scheme),
     db: Session = Depends(get_db)
 ) -> User:
-    """Return the authenticated user, or the system admin user when no bearer
-    token is supplied.
+    """Return the authenticated user; never fall back on a missing/invalid token.
 
-    In this no-auth deployment protected routes never raise 401 -
-    authentication is intentionally disabled (per project choice).
+    No token -> 401. Invalid, expired, unknown-user, or disabled-user token ->
+    401/403 from :func:`get_current_user`. The only exception is the explicit
+    ``AUTH_DISABLED=true`` opt-in in dev/local/test, which returns the seeded
+    admin so local consoles keep running.
     """
     if not token:
-        return _system_user(db)
-    try:
-        user = get_current_user(token, db)
-        if user is not None:
-            return user
-    except Exception:
-        pass
-    return _system_user(db)
+        if AUTH_DISABLED:
+            return _system_user(db)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    user = get_current_user(token, db)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
 
 
 def optional_auth(
@@ -684,7 +740,7 @@ def optional_auth(
 ) -> Optional[User]:
     """Optional authentication - returns User or None without raising errors."""
     if not token:
-        return None
+        return _system_user(db) if AUTH_DISABLED else None
     try:
         return get_current_user(token, db)
     except HTTPException:
@@ -692,13 +748,14 @@ def optional_auth(
 
 
 def require_admin(
-    current_user: Optional[User] = Depends(optional_auth)
-) -> Optional[User]:
-    """Require admin-capable role - returns None if not authenticated (for no-auth mode)."""
-    if current_user is None:
-        return None
+    current_user: User = Depends(require_auth)
+) -> User:
+    """Require an admin-capable role. Missing token -> 401, wrong role -> 403."""
     if current_user.role not in ("admin", "system_admin"):
-        return None
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required",
+        )
     return current_user
 
 
@@ -877,8 +934,13 @@ def change_password(
 
 
 @router.get("/users", tags=["User Management"])
-def list_users(limit: int = 50, db: Session = Depends(get_db)):
-    """Get list of all users for test environment viewing."""
+def list_users(
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """List active users (admin only, capped at 50 rows)."""
+    limit = max(1, min(int(limit or 50), 50))
     users = db.query(User).filter(User.is_active == True).limit(limit).all()
     return {
         "users": [
@@ -893,6 +955,56 @@ def list_users(limit: int = 50, db: Session = Depends(get_db)):
             }
             for u in users
         ]
+    }
+
+
+class BootstrapAdminRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(..., min_length=3, max_length=50)
+    email: EmailStr = Field(..., max_length=255)
+    password: str = Field(..., min_length=8)
+
+
+@router.post("/bootstrap-admin", status_code=201, tags=["Authentication"])
+def bootstrap_admin(payload: BootstrapAdminRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Create the first admin account, only when explicitly enabled and no users exist.
+
+    Guard rails: the endpoint does not exist unless ``ENABLE_BOOTSTRAP_ADMIN=1``
+    (404 otherwise) and it refuses (409) once the users table is non-empty. This
+    replaces hardcoded admin credentials for demos while keeping the bootstrap a
+    one-time operation. Callers should set the flag off again after bootstrapping.
+    """
+    if (os.getenv("ENABLE_BOOTSTRAP_ADMIN") or "").strip() not in ("1", "true", "yes"):
+        raise HTTPException(status_code=404, detail="Not found")
+
+    if db.query(func.count(User.id)).scalar() or 0:
+        raise HTTPException(status_code=409, detail="Bootstrap already completed")
+
+    username = payload.username.lower().strip()
+    email = payload.email.lower().strip()
+    if db.query(User).filter(User.username == username).first():
+        raise HTTPException(status_code=409, detail="Username already registered")
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=409, detail="Email already registered")
+
+    user = User(
+        username=username,
+        email=email,
+        password_hash=get_password_hash(payload.password),
+        role="admin",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "id": str(user.id),
+        "username": user.username,
+        "email": user.email,
+        "role": user.role,
+        "created_at": user.created_at,
     }
 
 
