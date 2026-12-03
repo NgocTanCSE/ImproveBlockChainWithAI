@@ -1,0 +1,1 @@
+{"status":"success","message":"Case summary fetched","data":{"totals":{"PENDING":8,"VERIFIED":1,"FRAUD":3,"IGNORED":0},"unassigned":12,"high_risk_unassigned":12},"meta":{"timestamp":"2026-12-03T12:39:50.917334+00:00"},"totals":{"PENDING":8,"VERIFIED":1,"FRAUD":3,"IGNORED":0},"unassigned":12,"high_risk_unassigned":12}
