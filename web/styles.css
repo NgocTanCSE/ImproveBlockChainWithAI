@@ -1,0 +1,16 @@
+/* Design tokens ported from frontend/src/app/globals.css — R2 owns the full port.
+   Kept minimal so the scaffold trunk build has a stylesheet to bundle. */
+:root {
+  --canvas-rgb: 7 7 9;
+  --deck-rgb: 10 10 13;
+  --panel-rgb: 14 14 18;
+  --elev-rgb: 20 20 26;
+  --frame-rgb: 32 32 40;
+  --phosphor-rgb: 226 232 240;
+}
+
+body {
+  margin: 0;
+  background: rgb(var(--canvas-rgb));
+  color: rgb(var(--phosphor-rgb));
+}
