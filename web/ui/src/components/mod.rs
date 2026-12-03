@@ -4,9 +4,6 @@
 //! only. Random ids come from `uuid` (never `Math.random`).
 
 pub mod assistant;
-pub mod navigation;
-pub mod panels;
-pub mod wallet;
 pub mod badge;
 pub mod button;
 pub mod detail_dialog;
@@ -16,6 +13,8 @@ pub mod empty;
 pub mod hazbar;
 pub mod input;
 pub mod label;
+pub mod navigation;
+pub mod panels;
 pub mod readout;
 pub mod select;
 pub mod separator;
@@ -23,6 +22,7 @@ pub mod sheet;
 pub mod table;
 pub mod tabs;
 pub mod tooltip;
+pub mod wallet;
 pub mod zone;
 
 use leptos::prelude::*;
