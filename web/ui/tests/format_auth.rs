@@ -298,19 +298,45 @@ fn severity_pill_variant_maps_severities() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn features_registry_has_20_entries() {
-    assert_eq!(TOTAL_FEATURES, 20);
-    assert_eq!(ui::features::FEATURES.len(), 20);
+fn features_registry_has_21_entries() {
+    assert_eq!(TOTAL_FEATURES, 21);
+    assert_eq!(ui::features::FEATURES.len(), 21);
+}
+
+#[test]
+fn core_navigation_has_exactly_six_entries() {
+    use ui::features::{is_core_feature, CORE_FEATURE_IDS};
+
+    assert_eq!(CORE_FEATURE_IDS, [0, 22, 3, 21, 8, 16].as_slice());
+    let labels: Vec<_> = CORE_FEATURE_IDS
+        .iter()
+        .map(|id| get_feature_by_id(*id).map(|feature| feature.label))
+        .collect();
+    assert_eq!(
+        labels,
+        vec![
+            Some("Overview"),
+            Some("Scan"),
+            Some("Wallet / Lab"),
+            Some("Clusters / Network"),
+            Some("Evidence / Audit"),
+            Some("Diagnostics"),
+        ]
+    );
+    assert!(CORE_FEATURE_IDS.iter().all(|id| is_core_feature(*id)));
+    assert!(!is_core_feature(4));
+    assert!(!is_core_feature(20));
 }
 
 #[test]
 fn features_default_and_lookup() {
     assert_eq!(get_default_feature().id, 0);
-    assert_eq!(get_default_feature().label, "Live Overview");
+    assert_eq!(get_default_feature().label, "Overview");
     assert_eq!(
         get_feature_by_id(21).map(|f| f.label),
-        Some("Wallet Intelligence")
+        Some("Clusters / Network")
     );
+    assert_eq!(get_feature_by_id(22).map(|f| f.label), Some("Scan"));
     assert_eq!(get_feature_by_id(99), None);
 }
 

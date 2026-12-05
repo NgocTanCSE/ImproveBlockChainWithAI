@@ -16,6 +16,7 @@ use serde::Deserialize;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::api;
+use crate::components::wallet::demo::DEMO_WALLET_ADDRESS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoadMode {
@@ -92,6 +93,11 @@ pub struct DashboardData {
     pub batch_error: RwSignal<Option<String>>,
     pub batch_busy: RwSignal<bool>,
 
+    pub scan_address: RwSignal<String>,
+    pub scan_result: RwSignal<Option<api::WalletScanResult>>,
+    pub scan_error: RwSignal<Option<String>>,
+    pub scan_busy: RwSignal<bool>,
+
     fetching: RwSignal<bool>,
     last_auto_at: RwSignal<f64>,
     chain: String,
@@ -132,6 +138,10 @@ impl DashboardData {
             batch_result: RwSignal::new(serde_json::Value::Null),
             batch_error: RwSignal::new(None),
             batch_busy: RwSignal::new(false),
+            scan_address: RwSignal::new(DEMO_WALLET_ADDRESS.to_string()),
+            scan_result: RwSignal::new(None),
+            scan_error: RwSignal::new(None),
+            scan_busy: RwSignal::new(false),
             fetching: RwSignal::new(false),
             last_auto_at: RwSignal::new(0.0),
             chain: chain.to_string(),

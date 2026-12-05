@@ -10,7 +10,7 @@ use crate::components::assistant::GlobalAssistantWidget;
 use crate::components::navigation::Sidebar;
 use crate::components::panels::{panel_info, render_panel, ExternalRoutePanel, SettingsEmptyPanel};
 use crate::dashboard_data::{DashboardData, LoadMode};
-use crate::features::get_feature_by_id;
+use crate::features::{get_feature_by_id, is_core_feature};
 
 fn parse_feature(raw: Option<String>) -> i64 {
     raw.and_then(|value| value.parse::<i64>().ok())
@@ -114,6 +114,12 @@ pub fn DashboardPage() -> impl IntoView {
                 {move || data_error.error.get().map(|message| view! {
                     <div class="mx-4 mt-4 border-l-2 border-hazard bg-hazard-glass px-4 py-3 text-[12.5px] text-hazard md:mx-8">
                         {format!("Live data error: {message}")}
+                    </div>
+                })}
+
+                {move || (!is_core_feature(feature())).then(|| view! {
+                    <div class="mx-4 mt-4 border border-frame bg-deck px-4 py-3 font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost md:mx-8">
+                        "Deferred demo surface — kept for walkthroughs, hidden from the engine navigation."
                     </div>
                 })}
 

@@ -8,7 +8,7 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api::{
     self, AuditGap, CaseItem, DiagnosticLog, FeatureConfig, ModelRegistryItem, NotificationEvent,
-    PipelineMetric, PolicyRule, WalletScanResult,
+    PipelineMetric, PolicyRule,
 };
 use crate::components::badge::Badge;
 use crate::components::empty::Empty;
@@ -70,8 +70,12 @@ pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
         ),
         19 => ("Settings", "Project configuration and model updates"),
         21 => (
-            "Wallet Intelligence",
-            "Criminal-network mapping and AI risk scoring",
+            "Clusters / Network",
+            "Graph-first wallet clustering with behaviour as a secondary signal",
+        ),
+        22 => (
+            "Scan Console",
+            "Run a wallet scan and inspect the live detection result",
         ),
         _ => ("Dashboard", "Unified operations console"),
     }
@@ -96,6 +100,7 @@ pub fn render_panel(feature_id: i64) -> Option<AnyView> {
         17 => Some(SloPanel().into_any()),
         18 => Some(DataIntegrityPanel().into_any()),
         21 => Some(WalletIntelligencePanel().into_any()),
+        22 => Some(ScanConsolePanel().into_any()),
         _ => None,
     }
 }
@@ -364,6 +369,115 @@ pub fn OverviewPanel() -> impl IntoView {
                 </Zone>
             </div>
         </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 22 — Scan console
+// ---------------------------------------------------------------------------
+
+fn is_scan_address(value: &str) -> bool {
+    let normalized = value.trim().to_lowercase();
+    normalized.len() == 42
+        && normalized.starts_with("0x")
+        && normalized[2..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+#[component]
+pub fn ScanConsolePanel() -> impl IntoView {
+    // Panel-local state lives in DashboardData so the 2s poll re-render does
+    // not wipe an in-flight scan or its result.
+    let data = expect_context::<DashboardData>();
+    let address = data.scan_address;
+    let busy = data.scan_busy;
+    let result = data.scan_result;
+    let error = data.scan_error;
+
+    let run = Callback::new(move |_: web_sys::MouseEvent| {
+        if busy.get_untracked() {
+            return;
+        }
+        let value = address.get_untracked().trim().to_string();
+        if !is_scan_address(&value) {
+            error.set(Some(
+                "Wallet address must be 0x + 40 hex characters.".to_string(),
+            ));
+            return;
+        }
+        busy.set(true);
+        error.set(None);
+        let data = data.clone();
+        spawn_local(async move {
+            match api::scan_wallet(&value, true, 50, 30, "ethereum").await {
+                Ok(scan) => data.scan_result.set(Some(scan)),
+                Err(message) => data.scan_error.set(Some(message)),
+            }
+            data.scan_busy.set(false);
+        });
+    });
+
+    view! {
+        <Zone label="SCAN CONSOLE">
+            <ZoneBody class="flex flex-col gap-4">
+                <p class="text-[12.5px] leading-relaxed text-dim">
+                    "Run the detection pipeline for any wallet. Results come from the live scan API; nothing is simulated in the browser."
+                </p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input
+                        class="terminal-input min-w-0 flex-1"
+                        prop:value=move || address.get()
+                        placeholder="0x…"
+                        aria-label="Wallet address to scan"
+                        on:input=move |ev| {
+                            if let Some(input) = ev.target().and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok()) {
+                                address.set(input.value());
+                            }
+                        }
+                    />
+                    <button
+                        type="button"
+                        class="btn-primary btn-md shrink-0"
+                        disabled=move || busy.get()
+                        on:click=move |ev| run.run(ev)
+                    >
+                        {move || if busy.get() { "Scanning…" } else { "Run scan" }}
+                    </button>
+                </div>
+                {move || error.get().map(|message| view! {
+                    <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] leading-relaxed text-hazard">
+                        {message}
+                    </p>
+                })}
+                {move || result.get().map(|scan| {
+                    let variant = risk_variant(scan.risk_score);
+                    let actions = scan.suggested_actions.join(" · ");
+                    let show_actions = !actions.is_empty() && actions != scan.recommended_action;
+                    view! {
+                        <div class="flex flex-col gap-3 rounded-[20px] border border-frame bg-elev px-4 py-4">
+                            <div class="flex flex-wrap items-center gap-3">
+                                <span class="font-mono text-[0.58rem] uppercase tracking-[0.1em] text-ghost">"Risk score"</span>
+                                <span class="font-mono text-[30px] font-black leading-none tracking-[-0.05em] text-phosphor">{format!("{:.1}%", scan.risk_score)}</span>
+                                <Badge variant=variant>{scan.headline_level.clone()}</Badge>
+                                <span class="ml-auto font-mono text-[0.58rem] text-ghost">{scan.model.clone().unwrap_or_else(|| "model n/a".to_string())}</span>
+                            </div>
+                            <p class="text-[12.5px] leading-relaxed text-dim">{scan.recommended_action.clone()}</p>
+                            <p class="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                                {format!(
+                                    "confidence {:.0}% · {} detections · {} tx · {}",
+                                    scan.confidence * 100.0,
+                                    scan.detection_count,
+                                    scan.transaction_count,
+                                    if scan.stale { "stale" } else { "fresh" },
+                                )}
+                            </p>
+                            {show_actions.then(|| view! {
+                                <p class="text-[12px] text-dim">{actions.clone()}</p>
+                            })}
+                        </div>
+                    }.into_any()
+                })}
+            </ZoneBody>
+        </Zone>
     }
 }
 

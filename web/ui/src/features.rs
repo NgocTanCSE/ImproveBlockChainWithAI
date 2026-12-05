@@ -55,14 +55,14 @@ pub struct FeatureDefinition {
 pub const FEATURES: &[FeatureDefinition] = &[
     FeatureDefinition {
         id: 0,
-        label: "Live Overview",
+        label: "Overview",
         group: GROUP_OVERVIEW,
         icon: "Layers",
         href: None,
     },
     FeatureDefinition {
         id: 3,
-        label: "Sentinel Wallet",
+        label: "Wallet / Lab",
         group: GROUP_OPERATIONS,
         icon: "Wallet",
         href: Some("/user/exchange"),
@@ -90,9 +90,16 @@ pub const FEATURES: &[FeatureDefinition] = &[
     },
     FeatureDefinition {
         id: 21,
-        label: "Wallet Intelligence",
+        label: "Clusters / Network",
         group: GROUP_SECURITY,
         icon: "Network",
+        href: None,
+    },
+    FeatureDefinition {
+        id: 22,
+        label: "Scan",
+        group: GROUP_OPERATIONS,
+        icon: "ScanSearch",
         href: None,
     },
     FeatureDefinition {
@@ -104,7 +111,7 @@ pub const FEATURES: &[FeatureDefinition] = &[
     },
     FeatureDefinition {
         id: 8,
-        label: "Audit",
+        label: "Evidence / Audit",
         group: GROUP_COMPLIANCE,
         icon: "Monitor",
         href: None,
@@ -160,7 +167,7 @@ pub const FEATURES: &[FeatureDefinition] = &[
     },
     FeatureDefinition {
         id: 16,
-        label: "Diagnostics Logs",
+        label: "Diagnostics",
         group: GROUP_SYSTEM,
         icon: "SquareTerminal",
         href: None,
@@ -195,6 +202,14 @@ pub const FEATURES: &[FeatureDefinition] = &[
     },
 ];
 
+/// The only features exposed in the main navigation. Legacy admin surfaces
+/// remain routable via `?feature=<id>` for demos, but are marked deferred.
+pub const CORE_FEATURE_IDS: &[i64] = &[0, 22, 3, 21, 8, 16];
+
+pub fn is_core_feature(id: i64) -> bool {
+    CORE_FEATURE_IDS.contains(&id)
+}
+
 pub fn get_default_feature() -> &'static FeatureDefinition {
     FEATURES
         .iter()
@@ -221,4 +236,4 @@ pub fn is_external_route(feature: &FeatureDefinition) -> bool {
     feature.href.is_some()
 }
 
-pub const TOTAL_FEATURES: usize = 20;
+pub const TOTAL_FEATURES: usize = 21;

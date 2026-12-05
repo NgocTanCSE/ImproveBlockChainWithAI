@@ -5,7 +5,8 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api;
 use crate::features::{
-    feature_group_label, get_feature_by_id, is_external_route, FEATURES, FEATURE_GROUP_ORDER,
+    feature_group_label, get_feature_by_id, is_external_route, CORE_FEATURE_IDS,
+    FEATURE_GROUP_ORDER,
 };
 
 fn href_for(feature_id: i64) -> String {
@@ -77,9 +78,10 @@ pub fn Sidebar(
 
             <nav class="min-h-0 flex-1 overflow-y-auto px-3 py-5">
                 {FEATURE_GROUP_ORDER.iter().map(|group| {
-                    let items: Vec<_> = FEATURES
+                    let items: Vec<_> = CORE_FEATURE_IDS
                         .iter()
-                        .filter(|feature| feature.group == *group && feature.id != 19)
+                        .filter_map(|id| get_feature_by_id(*id))
+                        .filter(|feature| feature.group == *group)
                         .collect();
                     if items.is_empty() {
                         return ().into_any();
