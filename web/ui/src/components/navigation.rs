@@ -22,6 +22,7 @@ pub fn Sidebar(
     case_count: i64,
     notification_count: i64,
     collapsed: RwSignal<bool>,
+    mobile_open: RwSignal<bool>,
 ) -> impl IntoView {
     let logout = Callback::new(move |_: web_sys::MouseEvent| {
         spawn_local(async move {
@@ -36,7 +37,10 @@ pub fn Sidebar(
 
     view! {
         <aside
-            class="sticky top-0 z-40 flex h-[100dvh] shrink-0 flex-col border-r border-frame bg-white/85 backdrop-blur-xl max-lg:hidden"
+            class=move || {
+                let base = "app-sidebar z-50 flex h-[100dvh] shrink-0 flex-col border-r border-frame bg-white/90 backdrop-blur-xl";
+                if mobile_open.get() { format!("{base} is-open") } else { base.to_string() }
+            }
             style=move || format!("width: {}px", if collapsed.get() { 78 } else { 264 })
         >
             <div class="flex h-20 items-center justify-between gap-2 border-b border-hair px-4">
@@ -51,14 +55,24 @@ pub fn Sidebar(
                         </span>
                     })}
                 </a>
-                <button
-                    type="button"
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost transition-colors hover:text-hazard"
-                    title="Collapse sidebar"
-                    on:click=move |_| collapsed.update(|value| *value = !*value)
-                >
-                    {move || if collapsed.get() { "»" } else { "«" }}
-                </button>
+                <div class="flex items-center gap-1">
+                    <button
+                        type="button"
+                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost transition-colors hover:text-hazard lg:hidden"
+                        title="Close navigation"
+                        on:click=move |_| mobile_open.set(false)
+                    >
+                        "×"
+                    </button>
+                    <button
+                        type="button"
+                        class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost transition-colors hover:text-hazard lg:flex"
+                        title="Collapse sidebar"
+                        on:click=move |_| collapsed.update(|value| *value = !*value)
+                    >
+                        {move || if collapsed.get() { "»" } else { "«" }}
+                    </button>
+                </div>
             </div>
 
             <nav class="min-h-0 flex-1 overflow-y-auto px-3 py-5">
@@ -90,6 +104,7 @@ pub fn Sidebar(
                                     view! {
                                         <a
                                             href=href_for(feature.id)
+                                            on:click=move |_| mobile_open.set(false)
                                             class=if active {
                                                 "group flex items-center gap-2.5 rounded-full bg-hazard px-3 py-2 text-[12.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(255,74,28,0.9)]"
                                             } else {

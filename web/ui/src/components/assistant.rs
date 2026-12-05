@@ -47,7 +47,7 @@ pub fn GlobalAssistantWidget() -> impl IntoView {
         <>
             <button
                 type="button"
-                class="fixed bottom-5 right-5 z-[80] flex h-12 w-12 items-center justify-center rounded-full bg-hazard text-[18px] font-black text-white shadow-[0_18px_40px_-16px_rgba(255,74,28,0.95)] transition-transform hover:scale-105"
+                class="assistant-layer fixed bottom-5 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-hazard text-[18px] font-black text-white shadow-[0_18px_40px_-16px_rgba(255,74,28,0.95)] transition-transform hover:scale-105"
                 aria-label="Open assistant"
                 on:click=move |_| open.update(|value| *value = !*value)
             >
@@ -58,7 +58,7 @@ pub fn GlobalAssistantWidget() -> impl IntoView {
                 when=move || open.get()
                 fallback=|| ().into_any()
             >
-                <section class="fixed bottom-20 right-5 z-[80] flex max-h-[min(70vh,520px)] w-[min(92vw,380px)] flex-col overflow-hidden rounded-[26px] border border-frame bg-white shadow-[0_30px_80px_-28px_rgba(17,17,20,0.45)]">
+                <section class="assistant-layer fixed bottom-20 right-5 flex max-h-[min(70vh,520px)] w-[min(92vw,380px)] flex-col overflow-hidden rounded-[26px] border border-frame bg-white shadow-[0_30px_80px_-28px_rgba(17,17,20,0.45)]">
                     <div class="flex items-center justify-between border-b border-hair px-4 py-3">
                         <div>
                             <p class="text-[13px] font-bold text-phosphor">"Sentinel assistant"</p>

@@ -357,7 +357,7 @@ pub fn WalletInsightPage() -> impl IntoView {
     // Malformed address — honest error state, no API calls.
     if !is_valid_ethereum_address(&address) {
         return view! {
-            <main class="wallet-page min-h-0 bg-canvas px-4 py-10 text-phosphor md:px-6">
+            <main class="wallet-page app-main min-h-0 min-w-0 bg-canvas px-4 py-10 text-phosphor md:px-6">
                 <div class="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
                     <nav class="flex items-center gap-2 text-[12.5px] text-dim" aria-label="Breadcrumb">
                         <a href=back_href class="transition-colors hover:text-phosphor">"Sentinel"</a>
@@ -767,7 +767,7 @@ pub fn WalletInsightPage() -> impl IntoView {
     };
 
     view! {
-        <main class="wallet-page min-h-0 bg-canvas px-4 py-5 text-phosphor md:px-6">
+        <main class="wallet-page app-main min-h-0 min-w-0 bg-canvas px-4 py-5 text-phosphor md:px-6">
             <div class="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <nav class="flex items-center gap-2 text-[12.5px] text-dim" aria-label="Breadcrumb">

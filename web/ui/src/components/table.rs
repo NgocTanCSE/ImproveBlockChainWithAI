@@ -9,7 +9,7 @@ use super::cx;
 #[component]
 pub fn Table(#[prop(optional, into)] class: Option<String>, children: Children) -> impl IntoView {
     view! {
-        <div class="relative w-full overflow-auto">
+        <div class="data-table-wrap relative w-full min-w-0 max-w-full overflow-x-auto">
             <table class=cx("data-table", class.as_deref())>
                 {children()}
             </table>

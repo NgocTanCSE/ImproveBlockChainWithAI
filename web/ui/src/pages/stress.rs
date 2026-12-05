@@ -519,7 +519,7 @@ pub fn StressPage() -> impl IntoView {
     };
 
     view! {
-        <main class="console-page min-h-0 bg-canvas p-3 text-phosphor md:p-5">
+        <main class="console-page app-main min-h-0 min-w-0 bg-canvas p-3 text-phosphor md:p-5">
             <div class="mx-auto flex w-full max-w-[1280px] flex-col gap-4">
                 <Zone label="STRESS CONSOLE">
                     <ZoneBody class="flex flex-wrap items-end justify-between gap-3">

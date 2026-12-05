@@ -177,12 +177,15 @@ impl DashboardData {
     }
 
     async fn fetch_cycle(&self, chain: &str) -> Result<(), String> {
-        // Independent GETs awaited one at a time — the api futures are
-        // wasm-local, so there is no executor requirement to satisfy.
-        let stats = api::fetch_dashboard_stats(chain).await;
-        let flow = api::fetch_flow_stats(chain).await;
-        let alerts = api::fetch_recent_alerts(500, None, None, chain).await;
-        let blocked = api::fetch_blocked_transfers(500, None, None, chain).await;
+        // Independent GETs are joined instead of awaited one by one: a slow
+        // endpoint should not delay every panel behind it. All futures are
+        // wasm-local and can share this single task.
+        let (stats, flow, alerts, blocked) = futures::join!(
+            api::fetch_dashboard_stats(chain),
+            api::fetch_flow_stats(chain),
+            api::fetch_recent_alerts(500, None, None, chain),
+            api::fetch_blocked_transfers(500, None, None, chain),
+        );
         self.dashboard_stats.set(Some(stats));
         self.flow_stats.set(flow);
         let total_alerts = stat_total_matching(&alerts.1).unwrap_or(alerts.0.len() as i64);
@@ -194,59 +197,66 @@ impl DashboardData {
 
         // The remaining endpoints settle independently — a failure keeps the
         // previous value (or the empty fallback), never fake numbers.
-        let node =
-            fetch_items::<api::NodeEndpointItem>("/api/ops/system/node-endpoints?only_active=true")
-                .await;
-        let metrics =
-            fetch_items::<api::PipelineMetric>("/api/ops/system/pipeline-metrics?limit=12").await;
-        let summary = fetch_json_opt(
-            "/api/ops/system/pipeline-metrics/summary",
-            None::<serde_json::Value>,
-        )
-        .await;
-        let slo = fetch_json_opt(
-            "/api/ops/system/slo-metrics?days=14",
-            None::<serde_json::Value>,
-        )
-        .await;
-        let logs = fetch_json::<LogsEnvelope>("/api/admin/diagnostics/logs?limit=50").await;
-        let integrity =
-            fetch_json_opt("/api/ops/system/data-integrity", None::<serde_json::Value>).await;
-        let features = fetch_items::<api::FeatureConfig>("/api/ops/ai/feature-store").await;
-        let registry = fetch_items::<api::ModelRegistryItem>("/api/ops/ai/model-registry").await;
-        let active =
-            fetch_items::<api::ModelRegistryItem>("/api/ops/ai/model-registry/active").await;
-        let alerts_summary = fetch_json_opt(
-            "/api/ops/security/alerts-summary",
-            None::<serde_json::Value>,
-        )
-        .await;
-        let case_summary =
-            fetch_json_opt("/api/ops/security/case-summary", None::<serde_json::Value>).await;
-        let notifications =
-            fetch_items::<api::NotificationEvent>("/api/ops/security/notifications?limit=10").await;
-        let cases = fetch_json::<CasesEnvelope>("/api/cases?limit=500&min_risk=0").await;
-        let policy = fetch_items::<api::PolicyRule>("/api/ops/compliance/policy-rules").await;
-        let reporting = fetch_json_opt(
-            "/api/ops/compliance/reporting/summary?days=30",
-            None::<serde_json::Value>,
-        )
-        .await;
-        let effectiveness = fetch_json_opt(
-            "/api/ops/compliance/reporting/control-effectiveness?days=30",
-            None::<serde_json::Value>,
-        )
-        .await;
-        let completeness = fetch_json_opt(
-            "/api/ops/compliance/reporting/audit-completeness?days=30",
-            None::<serde_json::Value>,
-        )
-        .await;
-        let gaps = fetch_json_opt(
-            "/api/ops/compliance/reporting/audit-gaps?days=30",
-            None::<serde_json::Value>,
-        )
-        .await;
+        let (
+            node,
+            metrics,
+            summary,
+            slo,
+            logs,
+            integrity,
+            features,
+            registry,
+            active,
+            alerts_summary,
+            case_summary,
+            notifications,
+            cases,
+            policy,
+            reporting,
+            effectiveness,
+            completeness,
+            gaps,
+        ) = futures::join!(
+            fetch_items::<api::NodeEndpointItem>("/api/ops/system/node-endpoints?only_active=true"),
+            fetch_items::<api::PipelineMetric>("/api/ops/system/pipeline-metrics?limit=12"),
+            fetch_json_opt(
+                "/api/ops/system/pipeline-metrics/summary",
+                None::<serde_json::Value>,
+            ),
+            fetch_json_opt(
+                "/api/ops/system/slo-metrics?days=14",
+                None::<serde_json::Value>,
+            ),
+            fetch_json::<LogsEnvelope>("/api/admin/diagnostics/logs?limit=50"),
+            fetch_json_opt("/api/ops/system/data-integrity", None::<serde_json::Value>),
+            fetch_items::<api::FeatureConfig>("/api/ops/ai/feature-store"),
+            fetch_items::<api::ModelRegistryItem>("/api/ops/ai/model-registry"),
+            fetch_items::<api::ModelRegistryItem>("/api/ops/ai/model-registry/active"),
+            fetch_json_opt(
+                "/api/ops/security/alerts-summary",
+                None::<serde_json::Value>,
+            ),
+            fetch_json_opt("/api/ops/security/case-summary", None::<serde_json::Value>,),
+            fetch_items::<api::NotificationEvent>("/api/ops/security/notifications?limit=10"),
+            fetch_json::<CasesEnvelope>("/api/cases?limit=500&min_risk=0"),
+            fetch_items::<api::PolicyRule>("/api/ops/compliance/policy-rules"),
+            fetch_json_opt(
+                "/api/ops/compliance/reporting/summary?days=30",
+                None::<serde_json::Value>,
+            ),
+            fetch_json_opt(
+                "/api/ops/compliance/reporting/control-effectiveness?days=30",
+                None::<serde_json::Value>,
+            ),
+            fetch_json_opt(
+                "/api/ops/compliance/reporting/audit-completeness?days=30",
+                None::<serde_json::Value>,
+            ),
+            fetch_json_opt(
+                "/api/ops/compliance/reporting/audit-gaps?days=30",
+                None::<serde_json::Value>,
+            ),
+        );
 
         self.node_endpoints.set(node);
         self.pipeline_metrics.set(metrics);

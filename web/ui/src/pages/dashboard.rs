@@ -25,6 +25,7 @@ pub fn DashboardPage() -> impl IntoView {
     let query = use_query_map();
     let feature = move || parse_feature(query.with(|params| params.get("feature")));
     let sidebar_collapsed = RwSignal::new(false);
+    let mobile_nav = RwSignal::new(false);
 
     let data_poll = data.clone();
     Effect::new(move |_| {
@@ -40,6 +41,14 @@ pub fn DashboardPage() -> impl IntoView {
 
     view! {
         <div class="console-page flex min-h-[100dvh] w-full bg-canvas font-sans text-phosphor">
+            {move || mobile_nav.get().then(|| view! {
+                <button
+                    type="button"
+                    class="app-overlay lg:hidden"
+                    aria-label="Close navigation"
+                    on:click=move |_| mobile_nav.set(false)
+                ></button>
+            })}
             {move || {
                 data_sidebar.refresh.get();
                 view! {
@@ -49,6 +58,7 @@ pub fn DashboardPage() -> impl IntoView {
                         case_count=data_sidebar.total_case_count.get()
                         notification_count=data_sidebar.notification_events.get().len() as i64
                         collapsed=sidebar_collapsed
+                        mobile_open=mobile_nav
                     />
                 }
             }}
@@ -62,12 +72,22 @@ pub fn DashboardPage() -> impl IntoView {
                     view! {
                         <header class="sticky top-0 z-30 border-b border-hair bg-canvas/80 px-4 py-4 backdrop-blur-xl md:px-8">
                             <div class="mx-auto flex w-full max-w-[1440px] flex-wrap items-start justify-between gap-4">
-                                <div class="min-w-0">
+                                <div class="flex min-w-0 items-start gap-3">
+                                    <button
+                                        type="button"
+                                        class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim lg:hidden"
+                                        aria-label="Open navigation"
+                                        on:click=move |_| mobile_nav.set(true)
+                                    >
+                                        "☰"
+                                    </button>
+                                    <div class="min-w-0">
                                     <p class="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-hazard">
                                         "Sentinel // live console"
                                     </p>
                                     <h1 class="console-title mt-1">{title}</h1>
                                     <p class="console-subtitle text-[12.5px]">{subtitle}</p>
+                                    </div>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="console-chip">
@@ -97,7 +117,7 @@ pub fn DashboardPage() -> impl IntoView {
                     </div>
                 })}
 
-                <main class="min-w-0 flex-1 px-4 py-5 md:px-8 md:py-6">
+                <main class="app-main min-w-0 flex-1 px-4 py-5 pb-24 md:px-8 md:py-6 md:pb-24">
                     <div class="panel-host mx-auto w-full max-w-[1440px]">
                         {move || {
                             data_panel.refresh.get();

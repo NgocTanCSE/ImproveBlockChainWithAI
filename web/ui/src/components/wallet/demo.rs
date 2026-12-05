@@ -3,7 +3,7 @@
 //! The user-facing pages run against a single fixed demo wallet. These values
 //! are synthetic; pages that read them must show the "Demo data" label.
 
-pub const DEMO_WALLET_ADDRESS: &str = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb";
+pub const DEMO_WALLET_ADDRESS: &str = "0x1111111111111111111111111111111111111111";
 pub const DEMO_DATA_LABEL: &str = "Demo data";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

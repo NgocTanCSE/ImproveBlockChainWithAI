@@ -254,7 +254,7 @@ pub fn OverviewPanel() -> impl IntoView {
                                 {move || format!("{:.0}", critical_share())}
                                 <span class="text-[0.8rem] text-ghost">"%"</span>
                             </p>
-                            <p class="mt-1 font-mono text-[0.5rem] uppercase tracking-[0.1em] text-ghost">"critical"</p>
+                            <p class="mt-1 font-mono text-[0.5rem] uppercase tracking-[0.1em] text-ghost">"critical share"</p>
                         </div>
                     </div>
                     <div class="min-w-0">
@@ -292,7 +292,7 @@ pub fn OverviewPanel() -> impl IntoView {
                 <Kpi label="Flow out" value=format_eth_units(flow().iter().map(|point| point.outflow).sum()) hint="Latest window" />
             </div>
 
-            <div class="grid gap-4 xl:grid-cols-2">
+            <div class="grid items-start gap-4 xl:grid-cols-2">
                 <Zone label="LIVE THREAT STREAM">
                     <ZoneBody>
                         {move || {

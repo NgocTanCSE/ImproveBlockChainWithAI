@@ -63,7 +63,7 @@ if [ "$login_status" = "200" ]; then
   for route in \
     /reporting/dashboard /stress /user /user/dashboard /user/exchange \
     /user/transactions /user/history /user/profile /user/api /user/batch \
-    /user/wallet /insights/wallet/0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb \
+    /user/wallet /insights/wallet/0x1111111111111111111111111111111111111111 \
     /insights/case/demo-case /insights/policy/1
   do
     check "$route" 200 "$(status -b "$COOKIE_JAR" "$BASE_URL$route")"

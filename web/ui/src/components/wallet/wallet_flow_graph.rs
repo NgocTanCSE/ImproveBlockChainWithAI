@@ -109,7 +109,7 @@ pub fn WalletFlowGraph(
         <div class="w-full overflow-hidden border border-frame bg-deck">
             <svg
                 class="h-auto w-full text-ghost"
-                viewBox=format!("0 0 {GRAPH_WIDTH} {GRAPH_HEIGHT}")
+                viewBox=format!("-50 -40 {} {}", GRAPH_WIDTH + 100.0, GRAPH_HEIGHT + 90.0)
                 role="img"
                 aria-label="Wallet flow graph"
             >

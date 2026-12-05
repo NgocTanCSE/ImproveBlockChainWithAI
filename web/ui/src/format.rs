@@ -144,6 +144,9 @@ pub fn format_number(num: Option<f64>) -> String {
 /// `formatEth` (dashboard-utils) — appends the unit; 0 fraction digits
 /// when the value is >= 100.
 pub fn format_eth_units(eth: f64) -> String {
+    // A negative zero is possible after summing empty flow buckets; display it
+    // as plain zero instead of "-0.00".
+    let eth = if eth == 0.0 { 0.0 } else { eth };
     if eth >= 100.0 {
         format!("{eth:.0} ETH")
     } else {

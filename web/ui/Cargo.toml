@@ -16,6 +16,7 @@ wasm-bindgen-futures = "0.4"
 serde.workspace = true
 serde_json.workspace = true
 console_error_panic_hook = "0.1"
+futures = "0.3"
 gloo-net = "0.6"
 gloo-timers = { version = "0.3", features = ["futures"] }
 uuid = { version = "1", features = ["v4", "js"] }

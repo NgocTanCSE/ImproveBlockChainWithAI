@@ -54,6 +54,7 @@ fn demo_banner() -> impl IntoView {
 pub fn UserShell(children: Children) -> impl IntoView {
     let location = use_location();
     let path = move || location.pathname.get();
+    let mobile_nav = RwSignal::new(false);
     let navigate = use_navigate();
     let logout = {
         let navigate = navigate.clone();
@@ -71,13 +72,24 @@ pub fn UserShell(children: Children) -> impl IntoView {
 
     view! {
         <div class="min-h-[100dvh] bg-canvas font-sans text-phosphor">
-            <div class="flex h-[100dvh]">
-                <aside class="flex w-[var(--sidebar-w)] shrink-0 flex-col border-r border-frame bg-panel">
+            <div class="flex h-[100dvh] min-w-0">
+                {move || mobile_nav.get().then(|| view! {
+                    <button
+                        type="button"
+                        class="app-overlay lg:hidden"
+                        aria-label="Close navigation"
+                        on:click=move |_| mobile_nav.set(false)
+                    ></button>
+                })}
+                <aside class=move || {
+                    let base = "app-sidebar z-50 flex h-[100dvh] w-[var(--sidebar-w)] shrink-0 flex-col border-r border-frame bg-panel";
+                    if mobile_nav.get() { format!("{base} is-open") } else { base.to_string() }
+                }>
                     <div class="flex items-center gap-2.5 border-b border-frame px-3 py-3">
                         <div class="flex h-7 w-7 items-center justify-center border border-hazard-hair bg-hazard-glass">
                             <span class="font-mono text-[0.7rem] text-hazard">"S"</span>
                         </div>
-                        <div class="min-w-0">
+                        <div class="min-w-0 flex-1">
                             <p class="truncate font-mono text-[0.7rem] font-bold uppercase tracking-[0.08em] text-phosphor">
                                 "Sentinel Wallet"
                             </p>
@@ -85,6 +97,14 @@ pub fn UserShell(children: Children) -> impl IntoView {
                                 "User Operations"
                             </p>
                         </div>
+                        <button
+                            type="button"
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost lg:hidden"
+                            aria-label="Close navigation"
+                            on:click=move |_| mobile_nav.set(false)
+                        >
+                            "×"
+                        </button>
                     </div>
 
                     <nav class="flex flex-1 flex-col gap-px overflow-y-auto py-2">
@@ -93,6 +113,7 @@ pub fn UserShell(children: Children) -> impl IntoView {
                             view! {
                                 <a
                                     href=href
+                                    on:click=move |_| mobile_nav.set(false)
                                     class=move || {
                                         let base = "flex items-center gap-2.5 border-l-2 px-3 py-2 font-mono text-[0.68rem] uppercase tracking-[0.06em] transition-colors";
                                         if active() {
@@ -124,8 +145,21 @@ pub fn UserShell(children: Children) -> impl IntoView {
                     </div>
                 </aside>
 
-                <main class="flex-1 overflow-y-auto bg-canvas p-3 md:p-4">
-                    <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
+                <main class="app-main min-w-0 flex-1 overflow-y-auto bg-canvas p-3 pb-24 md:p-4 md:pb-24">
+                    <div class="mobile-topbar lg:hidden">
+                        <button
+                            type="button"
+                            class="flex h-9 w-9 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim"
+                            aria-label="Open navigation"
+                            on:click=move |_| mobile_nav.set(true)
+                        >
+                            "☰"
+                        </button>
+                        <span class="font-mono text-[0.6rem] font-bold uppercase tracking-[0.1em] text-phosphor">
+                            "Sentinel Wallet"
+                        </span>
+                    </div>
+                    <div class="mx-auto flex w-full max-w-[1200px] min-w-0 flex-col gap-4">
                         {children()}
                     </div>
                 </main>
