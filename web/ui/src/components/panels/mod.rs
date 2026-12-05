@@ -466,6 +466,16 @@ pub fn ScanConsolePanel() -> impl IntoView {
                         .policy_version
                         .clone()
                         .unwrap_or_else(|| "policy n/a".to_string());
+                    let evidence = scan
+                        .evidence_id
+                        .clone()
+                        .unwrap_or_else(|| "no evidence".to_string());
+                    let evidence_short = if evidence.len() > 10 {
+                        format!("{}…", &evidence[..8])
+                    } else {
+                        evidence.clone()
+                    };
+                    let policy_short = policy.split('@').next().unwrap_or(&policy).to_string();
                     view! {
                         <div class="flex flex-col gap-3 rounded-[20px] border border-frame bg-elev px-4 py-4">
                             <div class="flex flex-wrap items-center gap-3">
@@ -484,9 +494,12 @@ pub fn ScanConsolePanel() -> impl IntoView {
                                     if scan.stale { "stale" } else { "fresh" },
                                 )}
                             </p>
-                            <p class="font-mono text-[0.58rem] text-ghost">
+                            <p
+                                class="font-mono text-[0.58rem] text-ghost"
+                                title=format!("{policy} · evidence {evidence}")
+                            >
                                 {format!(
-                                    "{schema} · signals {detected}/{} · {policy}",
+                                    "{schema} · signals {detected}/{} · policy {policy_short} · evidence {evidence_short}",
                                     scan.signals.len(),
                                 )}
                             </p>

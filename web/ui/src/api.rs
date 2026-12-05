@@ -1170,6 +1170,8 @@ pub struct WalletScanResult {
     #[serde(default)]
     pub model_version: Option<String>,
     #[serde(default)]
+    pub feature_version: Option<String>,
+    #[serde(default)]
     pub policy_version: Option<String>,
     #[serde(default)]
     pub evidence_id: Option<String>,
