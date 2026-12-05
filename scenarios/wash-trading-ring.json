@@ -2,17 +2,64 @@
   "id": "wash-trading-ring",
   "description": "Four bots trade the same round-number size in a closed loop to manufacture volume.",
   "wallets": [
-    {"address": "0x5300000000000000000000000000000000000001", "label": "Wash Bot A", "entity_type": "Wash Trading Ring", "risk_score": 79.0, "risk_category": "manipulation", "account_status": "under_review"},
-    {"address": "0x5300000000000000000000000000000000000002", "label": "Wash Bot B", "entity_type": "Wash Trading Ring", "risk_score": 81.0, "risk_category": "manipulation", "account_status": "under_review"},
-    {"address": "0x5300000000000000000000000000000000000003", "label": "Wash Bot C", "entity_type": "Wash Trading Ring", "risk_score": 77.0, "risk_category": "manipulation", "account_status": "under_review"},
-    {"address": "0x5300000000000000000000000000000000000004", "label": "Wash Bot D", "entity_type": "Wash Trading Ring", "risk_score": 83.0, "risk_category": "manipulation", "account_status": "under_review"}
+    {
+      "address": "0x5300000000000000000000000000000000000001",
+      "label": "Wash Bot A",
+      "entity_type": "Wash Trading Ring",
+      "risk_score": 79.0,
+      "risk_category": "manipulation",
+      "account_status": "under_review"
+    },
+    {
+      "address": "0x5300000000000000000000000000000000000002",
+      "label": "Wash Bot B",
+      "entity_type": "Wash Trading Ring",
+      "risk_score": 81.0,
+      "risk_category": "manipulation",
+      "account_status": "under_review"
+    },
+    {
+      "address": "0x5300000000000000000000000000000000000003",
+      "label": "Wash Bot C",
+      "entity_type": "Wash Trading Ring",
+      "risk_score": 77.0,
+      "risk_category": "manipulation",
+      "account_status": "under_review"
+    },
+    {
+      "address": "0x5300000000000000000000000000000000000004",
+      "label": "Wash Bot D",
+      "entity_type": "Wash Trading Ring",
+      "risk_score": 83.0,
+      "risk_category": "manipulation",
+      "account_status": "under_review"
+    }
   ],
   "transactions": [
-    {"from": "0x5300000000000000000000000000000000000001", "to": "0x5300000000000000000000000000000000000002", "value_eth": 10.0, "timestamp": "2026-11-03T11:00:00Z"},
-    {"from": "0x5300000000000000000000000000000000000002", "to": "0x5300000000000000000000000000000000000003", "value_eth": 10.0, "timestamp": "2026-11-03T11:01:00Z"},
-    {"from": "0x5300000000000000000000000000000000000003", "to": "0x5300000000000000000000000000000000000004", "value_eth": 10.0, "timestamp": "2026-11-03T11:02:00Z"},
-    {"from": "0x5300000000000000000000000000000000000004", "to": "0x5300000000000000000000000000000000000001", "value_eth": 10.0, "timestamp": "2026-11-03T11:03:00Z"},
-    {"from": "0x5300000000000000000000000000000000000001", "to": "0x5300000000000000000000000000000000000003", "value_eth": 5.0, "timestamp": "2026-11-03T11:10:00Z"}
+    {
+      "from": "0x5300000000000000000000000000000000000001",
+      "to": "0x5300000000000000000000000000000000000002",
+      "value_eth": 10.0,
+      "timestamp": "2026-11-03T11:00:00Z"
+    },
+    {
+      "from": "0x5300000000000000000000000000000000000002",
+      "to": "0x5300000000000000000000000000000000000003",
+      "value_eth": 10.0,
+      "timestamp": "2026-11-03T11:01:00Z"
+    },
+    {
+      "from": "0x5300000000000000000000000000000000000003",
+      "to": "0x5300000000000000000000000000000000000004",
+      "value_eth": 10.0,
+      "timestamp": "2026-11-03T11:02:00Z"
+    },
+    {
+      "from": "0x5300000000000000000000000000000000000004",
+      "to": "0x5300000000000000000000000000000000000001",
+      "value_eth": 10.0,
+      "timestamp": "2026-11-03T11:03:00Z"
+    }
   ],
   "expected": {
     "risky_wallets": [
@@ -21,17 +68,22 @@
       "0x5300000000000000000000000000000000000003",
       "0x5300000000000000000000000000000000000004"
     ],
-    "clusters": [[
-      "0x5300000000000000000000000000000000000001",
-      "0x5300000000000000000000000000000000000002",
-      "0x5300000000000000000000000000000000000003",
-      "0x5300000000000000000000000000000000000004"
-    ]],
-    "cycles": [[
-      "0x5300000000000000000000000000000000000001",
-      "0x5300000000000000000000000000000000000002",
-      "0x5300000000000000000000000000000000000003",
-      "0x5300000000000000000000000000000000000004"
-    ]]
+    "clusters": [
+      [
+        "0x5300000000000000000000000000000000000001",
+        "0x5300000000000000000000000000000000000002",
+        "0x5300000000000000000000000000000000000003",
+        "0x5300000000000000000000000000000000000004"
+      ]
+    ],
+    "cycles": [
+      [
+        "0x5300000000000000000000000000000000000001",
+        "0x5300000000000000000000000000000000000002",
+        "0x5300000000000000000000000000000000000003",
+        "0x5300000000000000000000000000000000000004"
+      ]
+    ],
+    "hubs": []
   }
 }

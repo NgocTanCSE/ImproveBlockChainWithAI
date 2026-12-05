@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-12-05T14:26:03.326208+00:00",
+  "seed": {
+    "scenario_id": "load-20261205T142303Z",
+    "wallet_count": 100000,
+    "transaction_count": 1000000,
+    "wallet_seed_ms": 7341,
+    "transaction_seed_ms": 164554,
+    "total_seed_ms": 171895
+  },
+  "scan": {
+    "sample": 20,
+    "errors": 0,
+    "error_rate": 0.0,
+    "latency_ms": {
+      "p50": 50.98,
+      "p95": 73.16,
+      "p99": 1673.09,
+      "max": 1673.09
+    },
+    "error_samples": []
+  },
+  "db_size_mb": 903.0,
+  "peak_rss_mb": 290.9,
+  "cleanup": {
+    "transactions": 1000000,
+    "wallets": 100000,
+    "alerts": 0,
+    "blocked_transfers": 0
+  },
+  "thresholds": {
+    "max_error_rate": 0.05,
+    "max_p95_ms": 5000.0
+  },
+  "verdict": "PASS"
+}

@@ -1,0 +1,18 @@
+== login ==
+PASS  login                                      200
+== restart app + audit chain ==
+PASS  health after restart                       200
+PASS  audit chain after restart                  True
+== postgres outage: scan must fail closed ==
+PASS  scan while DB down                         5xx
+PASS  health after DB restart                    200
+== anvil outage: ingester must stay alive ==
+PASS  ingester alive while Anvil down            alive
+PASS  ingester pid stable after Anvil restart    2458606
+== append-only audit trigger ==
+PASS  audit delete blocked                       blocked
+== postgres backup/restore smoke ==
+PASS  pg_dump                                    ok
+PASS  restored audit row count                   107
+
+OPS DRILL: pass=10 fail=0

@@ -1029,49 +1029,46 @@ def _find_cycles(
         rotated = cycle[pivot:] + cycle[:pivot]
         return tuple(rotated)
 
-    # 2-cycles (A -> B -> A)
-    for source, targets in adjacency.items():
-        for target in targets:
-            if source < target and source in adjacency.get(target, set()):
-                key = canonical([source, target])
-                found[key] = {
-                    "path": list(key),
-                    "hop_count": 2,
-                    "total_value_eth": round(
-                        _eth(edges[(source, target)]["total_value_wei"])
-                        + _eth(edges[(target, source)]["total_value_wei"]),
-                        8,
-                    ),
-                }
+    def record(path: List[str]) -> None:
+        key = canonical(path)
+        if key in found:
+            return
+        total = 0.0
+        for index, source in enumerate(path):
+            target = path[(index + 1) % len(path)]
+            edge = edges.get((source, target))
+            if edge:
+                total += _eth(edge["total_value_wei"])
+        found[key] = {
+            "path": list(key),
+            "hop_count": len(key),
+            "total_value_eth": round(total, 8),
+        }
 
-    # 3-cycles (A -> B -> C -> A)
-    if len(found) < limit:
-        for a, first_hops in adjacency.items():
-            for b in first_hops:
-                if b == a:
-                    continue
-                for c in adjacency.get(b, set()):
-                    if c in (a, b) or a not in adjacency.get(c, set()):
-                        continue
-                    key = canonical([a, b, c])
-                    if key in found:
-                        continue
-                    total = 0.0
-                    for source, target in ((a, b), (b, c), (c, a)):
-                        edge = edges.get((source, target))
-                        if edge:
-                            total += _eth(edge["total_value_wei"])
-                    found[key] = {
-                        "path": list(key),
-                        "hop_count": 3,
-                        "total_value_eth": round(total, 8),
-                    }
-                    if len(found) >= limit:
-                        break
-                if len(found) >= limit:
-                    break
+    # Enumerate simple directed cycles up to 6 hops. Starting only at the
+    # smallest address in the cycle avoids rotations; canonical() also dedupes.
+    max_hops = 6
+
+    def walk(start: str, current: str, path: List[str], visited: Set[str]) -> None:
+        if len(found) >= limit or len(path) > max_hops:
+            return
+        for target in adjacency.get(current, set()):
+            if target == start:
+                if len(path) >= 2:
+                    record(path)
+            elif target not in visited and target > start:
+                visited.add(target)
+                path.append(target)
+                walk(start, target, path, visited)
+                path.pop()
+                visited.remove(target)
             if len(found) >= limit:
-                break
+                return
+
+    for start in sorted(adjacency):
+        if len(found) >= limit:
+            break
+        walk(start, start, [start], {start})
 
     return list(found.values())[:limit]
 

@@ -8,6 +8,7 @@ CANONICAL_KEYS = {
     "schema_version",
     "wallet",
     "risk_score",
+    "model_score",
     "risk_level",
     "confidence",
     "signals",

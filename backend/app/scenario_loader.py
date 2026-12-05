@@ -172,6 +172,7 @@ def _normalize_scenario(data: Dict[str, Any]) -> Dict[str, Any]:
             "risky_wallets": address_list("risky_wallets"),
             "clusters": normalized_clusters,
             "cycles": normalized_cycles,
+            "hubs": address_list("hubs"),
         },
     }
 

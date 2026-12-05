@@ -24,6 +24,7 @@ class RiskResult(BaseModel):
     schema_version: str = "risk-result/v1"
     wallet: str
     risk_score: float
+    model_score: float = 0.0
     risk_level: str
     confidence: float
     signals: list[RiskSignal] = Field(default_factory=list)
@@ -103,7 +104,13 @@ def build_risk_result(
     )
     result = RiskResult(
         wallet=str(address or payload.get("address") or "").lower(),
-        risk_score=round(float(payload.get("risk_score") or 0.0), 2),
+        # `risk_score` is the final headline score used for decisions;
+        # `model_score` keeps the raw model output for evaluation.
+        risk_score=round(
+            float(payload.get("headline_score") or payload.get("risk_score") or 0.0),
+            2,
+        ),
+        model_score=round(float(payload.get("risk_score") or 0.0), 2),
         risk_level=str(
             payload.get("headline_level") or payload.get("risk_level") or "LOW"
         ),

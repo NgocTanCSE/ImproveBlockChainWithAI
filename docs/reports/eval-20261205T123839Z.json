@@ -1,0 +1,438 @@
+{
+  "generated_at": "2026-12-05T12:38:39.561874+00:00",
+  "scenario_count": 4,
+  "threshold": 80.0,
+  "min_wallet_f1": 0.0,
+  "min_cluster_f1": 0.0,
+  "verdict": "PASS",
+  "failed_scenarios": [],
+  "scenarios": [
+    {
+      "scenario": "mixer-gateway",
+      "description": "Four users fund a mixer gateway; the gateway forwards to a sink and sends a small return hop.",
+      "wallet_count": 6,
+      "transaction_count": 6,
+      "wallet_metrics": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0,
+        "auc": 1.0,
+        "threshold": 80.0
+      },
+      "cluster_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "expected_pairs": 15,
+        "predicted_pairs": 15,
+        "true_positive_pairs": 15,
+        "ari": 1.0,
+        "predicted_cluster_count": 1
+      },
+      "cycle_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "true_positive": 1,
+        "expected": [
+          [
+            "0x5200000000000000000000000000000000000001",
+            "0x5200000000000000000000000000000000000002",
+            "0x5200000000000000000000000000000000000006"
+          ]
+        ],
+        "predicted": [
+          [
+            "0x5200000000000000000000000000000000000001",
+            "0x5200000000000000000000000000000000000002",
+            "0x5200000000000000000000000000000000000006"
+          ]
+        ]
+      },
+      "hub_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "true_positive": 1,
+        "expected": [
+          "0x5200000000000000000000000000000000000001"
+        ],
+        "predicted": [
+          "0x5200000000000000000000000000000000000001"
+        ]
+      },
+      "wallets": [
+        {
+          "wallet": "0x5200000000000000000000000000000000000001",
+          "expected_risky": true,
+          "model_score": 99.0,
+          "headline_score": 99.0,
+          "risk_level": "CRITICAL",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "8d714557-9e2a-4308-b91b-589c795c1ff8"
+        },
+        {
+          "wallet": "0x5200000000000000000000000000000000000002",
+          "expected_risky": false,
+          "model_score": 18.0,
+          "headline_score": 18.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "9b84610b-a106-41d4-a84c-50693cd4d948"
+        },
+        {
+          "wallet": "0x5200000000000000000000000000000000000003",
+          "expected_risky": false,
+          "model_score": 24.0,
+          "headline_score": 24.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "38ec1c0f-8cde-47f5-b04d-98493d0dc58a"
+        },
+        {
+          "wallet": "0x5200000000000000000000000000000000000004",
+          "expected_risky": false,
+          "model_score": 12.0,
+          "headline_score": 12.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "cbc11157-8862-42c4-b878-8e9d9c46adde"
+        },
+        {
+          "wallet": "0x5200000000000000000000000000000000000005",
+          "expected_risky": false,
+          "model_score": 31.0,
+          "headline_score": 31.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "139f4b03-0d65-47a7-b4e4-0dc1372617bc"
+        },
+        {
+          "wallet": "0x5200000000000000000000000000000000000006",
+          "expected_risky": true,
+          "model_score": 84.0,
+          "headline_score": 84.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "4a58ba3f-f8bd-4afa-8517-d5c435bbd85b"
+        }
+      ],
+      "duration_ms": 2229
+    },
+    {
+      "scenario": "normal-payroll",
+      "description": "A payroll wallet pays four employees. No cycles, no blacklist, no mixer interaction.",
+      "wallet_count": 5,
+      "transaction_count": 4,
+      "wallet_metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 5,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0,
+        "auc": null,
+        "threshold": 80.0
+      },
+      "cluster_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "expected_pairs": 10,
+        "predicted_pairs": 10,
+        "true_positive_pairs": 10,
+        "ari": 1.0,
+        "predicted_cluster_count": 1
+      },
+      "cycle_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "true_positive": 0,
+        "expected": [],
+        "predicted": []
+      },
+      "hub_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "true_positive": 1,
+        "expected": [
+          "0x5400000000000000000000000000000000000001"
+        ],
+        "predicted": [
+          "0x5400000000000000000000000000000000000001"
+        ]
+      },
+      "wallets": [
+        {
+          "wallet": "0x5400000000000000000000000000000000000001",
+          "expected_risky": false,
+          "model_score": 4.0,
+          "headline_score": 4.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "ef47119b-b980-4df0-9eb9-643bb1180963"
+        },
+        {
+          "wallet": "0x5400000000000000000000000000000000000002",
+          "expected_risky": false,
+          "model_score": 6.0,
+          "headline_score": 6.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "c258f6c3-1a9f-4300-8b3b-701bc5f729f1"
+        },
+        {
+          "wallet": "0x5400000000000000000000000000000000000003",
+          "expected_risky": false,
+          "model_score": 8.0,
+          "headline_score": 8.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "8c5cc11b-a87c-4fcf-8264-54f427e9097e"
+        },
+        {
+          "wallet": "0x5400000000000000000000000000000000000004",
+          "expected_risky": false,
+          "model_score": 3.0,
+          "headline_score": 3.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "d4ceb3cb-5f8e-4838-8201-77dbbf19e50f"
+        },
+        {
+          "wallet": "0x5400000000000000000000000000000000000005",
+          "expected_risky": false,
+          "model_score": 5.0,
+          "headline_score": 5.0,
+          "risk_level": "LOW",
+          "recommended_action": "MONITOR",
+          "evidence_id": "fdfc8be7-a32c-46c7-8139-29edc0647aee"
+        }
+      ],
+      "duration_ms": 476
+    },
+    {
+      "scenario": "structuring-ring",
+      "description": "Four smurfs send sub-threshold amounts to a hub, which forwards to a collector and receives a small return hop.",
+      "wallet_count": 6,
+      "transaction_count": 6,
+      "wallet_metrics": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 4,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "accuracy": 0.3333,
+        "auc": null,
+        "threshold": 80.0
+      },
+      "cluster_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "expected_pairs": 15,
+        "predicted_pairs": 15,
+        "true_positive_pairs": 15,
+        "ari": 1.0,
+        "predicted_cluster_count": 1
+      },
+      "cycle_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "true_positive": 1,
+        "expected": [
+          [
+            "0x5100000000000000000000000000000000000001",
+            "0x5100000000000000000000000000000000000005",
+            "0x5100000000000000000000000000000000000006"
+          ]
+        ],
+        "predicted": [
+          [
+            "0x5100000000000000000000000000000000000001",
+            "0x5100000000000000000000000000000000000005",
+            "0x5100000000000000000000000000000000000006"
+          ]
+        ]
+      },
+      "hub_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "true_positive": 1,
+        "expected": [
+          "0x5100000000000000000000000000000000000005"
+        ],
+        "predicted": [
+          "0x5100000000000000000000000000000000000005"
+        ]
+      },
+      "wallets": [
+        {
+          "wallet": "0x5100000000000000000000000000000000000001",
+          "expected_risky": true,
+          "model_score": 68.0,
+          "headline_score": 68.0,
+          "risk_level": "MEDIUM",
+          "recommended_action": "ESCALATE",
+          "evidence_id": "8ccdc20d-1055-4260-95eb-f57810adda6d"
+        },
+        {
+          "wallet": "0x5100000000000000000000000000000000000002",
+          "expected_risky": true,
+          "model_score": 66.0,
+          "headline_score": 66.0,
+          "risk_level": "MEDIUM",
+          "recommended_action": "ESCALATE",
+          "evidence_id": "c6b9f905-95eb-44f0-ae10-067da804f28f"
+        },
+        {
+          "wallet": "0x5100000000000000000000000000000000000003",
+          "expected_risky": true,
+          "model_score": 71.0,
+          "headline_score": 71.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "84180c46-1c35-4ad8-bed0-842cca669fd4"
+        },
+        {
+          "wallet": "0x5100000000000000000000000000000000000004",
+          "expected_risky": true,
+          "model_score": 64.0,
+          "headline_score": 64.0,
+          "risk_level": "MEDIUM",
+          "recommended_action": "ESCALATE",
+          "evidence_id": "aa067d2e-989f-4e08-a067-8e4f021b0661"
+        },
+        {
+          "wallet": "0x5100000000000000000000000000000000000005",
+          "expected_risky": true,
+          "model_score": 92.0,
+          "headline_score": 92.0,
+          "risk_level": "CRITICAL",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "2069f112-a418-4f9c-8cb4-7365daa9a344"
+        },
+        {
+          "wallet": "0x5100000000000000000000000000000000000006",
+          "expected_risky": true,
+          "model_score": 88.0,
+          "headline_score": 88.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "a12f4a5d-0f5a-49c8-bd5e-64a735648541"
+        }
+      ],
+      "duration_ms": 437
+    },
+    {
+      "scenario": "wash-trading-ring",
+      "description": "Four bots trade the same round-number size in a closed loop to manufacture volume.",
+      "wallet_count": 4,
+      "transaction_count": 4,
+      "wallet_metrics": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "accuracy": 0.5,
+        "auc": null,
+        "threshold": 80.0
+      },
+      "cluster_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "expected_pairs": 6,
+        "predicted_pairs": 6,
+        "true_positive_pairs": 6,
+        "ari": 1.0,
+        "predicted_cluster_count": 1
+      },
+      "cycle_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "true_positive": 1,
+        "expected": [
+          [
+            "0x5300000000000000000000000000000000000001",
+            "0x5300000000000000000000000000000000000002",
+            "0x5300000000000000000000000000000000000003",
+            "0x5300000000000000000000000000000000000004"
+          ]
+        ],
+        "predicted": [
+          [
+            "0x5300000000000000000000000000000000000001",
+            "0x5300000000000000000000000000000000000002",
+            "0x5300000000000000000000000000000000000003",
+            "0x5300000000000000000000000000000000000004"
+          ]
+        ]
+      },
+      "hub_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "true_positive": 0,
+        "expected": [],
+        "predicted": []
+      },
+      "wallets": [
+        {
+          "wallet": "0x5300000000000000000000000000000000000001",
+          "expected_risky": true,
+          "model_score": 79.0,
+          "headline_score": 79.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "070fe82a-8131-48d2-9a89-3f20413f608e"
+        },
+        {
+          "wallet": "0x5300000000000000000000000000000000000002",
+          "expected_risky": true,
+          "model_score": 81.0,
+          "headline_score": 81.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "8b4fbf5f-ac35-4302-9191-6e743b116178"
+        },
+        {
+          "wallet": "0x5300000000000000000000000000000000000003",
+          "expected_risky": true,
+          "model_score": 77.0,
+          "headline_score": 77.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "4fbe4d09-476f-464f-a496-16c1a9cdfe8e"
+        },
+        {
+          "wallet": "0x5300000000000000000000000000000000000004",
+          "expected_risky": true,
+          "model_score": 83.0,
+          "headline_score": 83.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "8518f4e9-9355-4a9b-ab44-19243075f81c"
+        }
+      ],
+      "duration_ms": 353
+    }
+  ]
+}
