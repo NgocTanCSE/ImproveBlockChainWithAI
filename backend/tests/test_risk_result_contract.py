@@ -14,6 +14,7 @@ CANONICAL_KEYS = {
     "cluster_id",
     "network_findings",
     "model_version",
+    "feature_version",
     "policy_version",
     "evidence_id",
 }
@@ -45,6 +46,13 @@ def test_scan_and_risk_share_canonical_result(client, db):
     assert scan_data["wallet"] == address
     assert isinstance(scan_data["signals"], list)
     assert isinstance(scan_data["network_findings"], dict)
+    assert scan_data["evidence_id"], "scan must produce a decision event"
+    model_health = scan_data.get("model_health") or {}
+    assert scan_data["model_version"] != "unknown"
+    assert scan_data["model_version"] == model_health.get("model_version")
+    assert scan_data["model_version"] in str(model_health.get("model_dir", ""))
+    assert scan_data["feature_version"] == model_health.get("feature_version")
+    assert scan_data["feature_version"]
 
     risk = client.get(f"/wallets/{address}/risk", headers=auth_headers(admin))
     assert risk.status_code == 200, risk.text
@@ -53,3 +61,4 @@ def test_scan_and_risk_share_canonical_result(client, db):
     assert risk_data["schema_version"] == scan_data["schema_version"]
     assert risk_data["wallet"] == scan_data["wallet"]
     assert risk_data["risk_level"] == scan_data["risk_level"]
+    assert risk_data["evidence_id"] == scan_data["evidence_id"]

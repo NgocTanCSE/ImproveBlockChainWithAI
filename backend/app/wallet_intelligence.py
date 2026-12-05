@@ -21,10 +21,12 @@ Design notes
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
 import threading
+import time
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
@@ -36,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import admin_or_analyst
 from app.core.database import get_db
+from app.decision_events import append_decision_event, latest_event_for_wallet
 from app.models.models import Blacklist, RiskAssessment, Transaction, Wallet
 from app.risk_result import build_risk_result
 from app.transfer_policy import resolve_transfer_policy
@@ -329,6 +332,7 @@ def persist_scan_result(
     *,
     confidence: float,
     feature_count: Optional[int] = None,
+    model_version: Optional[str] = None,
 ) -> RiskAssessment:
     """Store one assessment and keep the per-wallet history bounded."""
     now = _utcnow()
@@ -337,7 +341,12 @@ def persist_scan_result(
         score=float(_num(result.get("total_score"))),
         risk_level=str(result.get("risk_level") or "LOW"),
         details=_jsonable(details),
-        model_version=str(result.get("model") or "Multi-Agent-v1.1"),
+        model_version=str(
+            model_version
+            or result.get("model_version")
+            or result.get("model")
+            or "Multi-Agent-v1.1"
+        ),
         feature_count=int(feature_count or 0),
         confidence_score=float(confidence or 0.0),
         assessed_at=now,
@@ -471,11 +480,13 @@ def _assessment_payload(
             "suggested_actions": [],
             "recommended_action": _recommended_action(headline_level, blacklisted),
         }
+        evidence = latest_event_for_wallet(session, wallet.address)
         payload.update(
             build_risk_result(
                 payload,
                 policy_version=resolve_transfer_policy(session).version,
                 address=wallet.address,
+                evidence_id=evidence["event_id"] if evidence else None,
             )
         )
         return _jsonable(payload)
@@ -535,11 +546,13 @@ def _assessment_payload(
         "suggested_actions": details.get("engine_actions") or [],
         "recommended_action": _recommended_action(headline_level, blacklisted),
     }
+    evidence = latest_event_for_wallet(session, wallet.address)
     payload.update(
         build_risk_result(
             payload,
             policy_version=resolve_transfer_policy(session).version,
             address=wallet.address,
+            evidence_id=evidence["event_id"] if evidence else None,
         )
     )
     return _jsonable(payload)
@@ -566,6 +579,7 @@ def scan_wallet(
 ) -> Dict[str, Any]:
     """Run the local AI pipeline and (optionally) persist the assessment."""
     normalized = _validate_address(address)
+    started = time.monotonic()
 
     with _lock_for(normalized):
         wallet = session.query(Wallet).filter(Wallet.address == normalized).first()
@@ -612,11 +626,13 @@ def scan_wallet(
                 "suggested_actions": ["MONITOR"],
                 "recommended_action": "MONITOR",
             }
+            evidence = latest_event_for_wallet(session, wallet.address)
             payload.update(
                 build_risk_result(
                     payload,
                     policy_version=resolve_transfer_policy(session).version,
                     address=wallet.address,
+                    evidence_id=evidence["event_id"] if evidence else None,
                 )
             )
             return _jsonable(payload)
@@ -660,6 +676,11 @@ def scan_wallet(
         confidence = _confidence(result, len(transactions))
         details = _build_details(result, transactions, model_health=model_health)
         feature_count = int((model_health or {}).get("n_features") or 0)
+        model_version = str(
+            (model_health or {}).get("model_version")
+            or result.get("model")
+            or "unknown"
+        )
 
         if persist:
             row = persist_scan_result(
@@ -669,10 +690,46 @@ def scan_wallet(
                 details,
                 confidence=confidence,
                 feature_count=feature_count,
+                model_version=model_version,
             )
             payload = _assessment_payload(session, wallet, row)
             payload["cached"] = False
-            return payload
+            policy_version = str(payload.get("policy_version") or "builtin-v1")
+            event = append_decision_event(
+                session,
+                wallet=wallet.address,
+                decision=str(payload.get("recommended_action") or "MONITOR"),
+                risk=float(payload.get("headline_score") or 0.0),
+                model_version=str(
+                    payload.get("model_version") or payload.get("model") or "unknown"
+                ),
+                policy_version=policy_version,
+                input_payload={
+                    "wallet": normalized,
+                    "chain": chain,
+                    "tx_limit": tx_limit,
+                    "window_days": window_days,
+                    "force": force,
+                },
+                output_payload={
+                    key: value
+                    for key, value in payload.items()
+                    if key != "evidence_id"
+                },
+                latency_ms=int((time.monotonic() - started) * 1000),
+                wallet_id=wallet.id,
+            )
+            session.commit()
+            payload["evidence_id"] = event["event_id"]
+            payload.update(
+                build_risk_result(
+                    payload,
+                    policy_version=policy_version,
+                    address=wallet.address,
+                    evidence_id=event["event_id"],
+                )
+            )
+            return _jsonable(payload)
 
         # Non-persisting mode (legacy /analyze compatibility)
         payload = _assessment_payload(session, wallet, None)
@@ -698,6 +755,7 @@ def scan_wallet(
                     "confidence": confidence,
                     "model": result.get("model"),
                     "model_health": model_health,
+                    "model_version": model_version,
                     "detection_count": detection_count,
                     "transaction_count": len(transactions),
                     "feature_count": feature_count,
@@ -1283,6 +1341,59 @@ class ScanRequest(BaseModel):
     force: bool = Field(default=False)
 
 
+class ScanBatchRequest(ScanRequest):
+    wallets: List[str] = Field(min_length=1, max_length=50)
+
+
+@router.post("/scan/batch")
+def post_scan_batch(
+    payload: ScanBatchRequest,
+    session: Session = Depends(get_db),
+    _: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    results: List[Dict[str, Any]] = []
+    errors: List[Dict[str, str]] = []
+    for address in payload.wallets:
+        try:
+            results.append(
+                scan_wallet(
+                    session,
+                    address,
+                    persist=True,
+                    force=payload.force,
+                    tx_limit=payload.tx_limit,
+                    window_days=payload.window_days,
+                    chain=payload.chain,
+                )
+            )
+        except HTTPException as error:
+            errors.append({"wallet": address, "error": str(error.detail)})
+    return api_success(
+        data={"count": len(results), "results": results, "errors": errors},
+        message="Wallet batch scan completed",
+    )
+
+
+@router.post("/scan/{wallet_address}")
+def post_scan_alias(
+    wallet_address: str,
+    payload: Optional[ScanRequest] = None,
+    session: Session = Depends(get_db),
+    _: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    body = payload or ScanRequest()
+    result = scan_wallet(
+        session,
+        wallet_address,
+        persist=True,
+        force=body.force,
+        tx_limit=body.tx_limit,
+        window_days=body.window_days,
+        chain=body.chain,
+    )
+    return api_success(data=result, message="Wallet scan completed")
+
+
 @router.get("/wallets/{wallet_address}/risk")
 def get_wallet_risk(
     wallet_address: str,
@@ -1347,6 +1458,111 @@ def get_wallet_risk_history(
     return api_success(
         data={"address": normalized, "history": history},
         message="Wallet risk history fetched",
+    )
+
+
+def _global_clusters(
+    session: Session,
+    *,
+    limit: int = 20,
+    tx_limit: int = 2000,
+) -> List[Dict[str, Any]]:
+    """Graph-first connected components over the most recent transactions."""
+    rows = (
+        session.query(Transaction)
+        .order_by(Transaction.timestamp.desc())
+        .limit(tx_limit)
+        .all()
+    )
+    parent: Dict[str, str] = {}
+    edge_value: Dict[Tuple[str, str], float] = {}
+
+    def find(item: str) -> str:
+        while parent[item] != item:
+            parent[item] = parent[parent[item]]
+            item = parent[item]
+        return item
+
+    def union(left: str, right: str) -> None:
+        root_left, root_right = find(left), find(right)
+        if root_left != root_right:
+            parent[root_right] = root_left
+
+    for row in rows:
+        source = (row.from_address or "").lower()
+        target = (row.to_address or "").lower()
+        if not ADDRESS_RE.match(source) or not ADDRESS_RE.match(target):
+            continue
+        parent.setdefault(source, source)
+        parent.setdefault(target, target)
+        union(source, target)
+        key = (source, target)
+        edge_value[key] = edge_value.get(key, 0.0) + float(_num(row.value)) / 1e18
+
+    grouped: Dict[str, List[str]] = {}
+    for address in parent:
+        grouped.setdefault(find(address), []).append(address)
+
+    addresses = list(parent)
+    wallets = (
+        {
+            wallet.address: wallet
+            for wallet in session.query(Wallet)
+            .filter(Wallet.address.in_(addresses))
+            .all()
+        }
+        if addresses
+        else {}
+    )
+
+    clusters: List[Dict[str, Any]] = []
+    for members in grouped.values():
+        if len(members) < 2:
+            continue
+        member_set = set(members)
+        total_value = sum(
+            value
+            for (source, target), value in edge_value.items()
+            if source in member_set and target in member_set
+        )
+        max_risk = max(
+            (float(_num(wallets[address].risk_score)) for address in members if address in wallets),
+            default=0.0,
+        )
+        blacklisted = sum(
+            1
+            for address in members
+            if address in wallets and bool(wallets[address].is_blacklisted)
+        )
+        cluster_id = hashlib.sha256(
+            "|".join(sorted(members)).encode("utf-8")
+        ).hexdigest()[:16]
+        clusters.append(
+            {
+                "id": cluster_id,
+                "size": len(members),
+                "members": sorted(members)[:60],
+                "max_risk": round(max_risk, 2),
+                "blacklisted_count": blacklisted,
+                "total_value_eth": round(total_value, 8),
+            }
+        )
+
+    clusters.sort(key=lambda item: (item["size"], item["max_risk"]), reverse=True)
+    return clusters[:limit]
+
+
+@router.get("/clusters")
+def get_clusters(
+    limit: int = Query(default=20, ge=1, le=100),
+    tx_limit: int = Query(default=2000, ge=100, le=10000),
+    session: Session = Depends(get_db),
+    _: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    clusters = _global_clusters(session, limit=limit, tx_limit=tx_limit)
+    return api_success(
+        data={"count": len(clusters), "clusters": clusters},
+        message="Wallet clusters fetched",
     )
 
 

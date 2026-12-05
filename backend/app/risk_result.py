@@ -30,6 +30,7 @@ class RiskResult(BaseModel):
     cluster_id: Optional[str] = None
     network_findings: dict[str, Any] = Field(default_factory=dict)
     model_version: str = "unknown"
+    feature_version: Optional[str] = None
     policy_version: str = "builtin-v1"
     evidence_id: Optional[str] = None
 
@@ -94,6 +95,7 @@ def build_risk_result(
     evidence_id: Optional[str] = None,
 ) -> dict[str, Any]:
     details = payload.get("details") or {}
+    model_health = payload.get("model_health") or details.get("model_health") or {}
     findings = (
         dict(network_findings)
         if network_findings is not None
@@ -109,7 +111,10 @@ def build_risk_result(
         signals=_signals_from_details(details),
         cluster_id=cluster_id or payload.get("cluster_id"),
         network_findings=findings,
-        model_version=str(payload.get("model") or "unknown"),
+        model_version=str(
+            payload.get("model_version") or payload.get("model") or "unknown"
+        ),
+        feature_version=model_health.get("feature_version"),
         policy_version=policy_version,
         evidence_id=evidence_id,
     )

@@ -1033,6 +1033,24 @@ def ensure_schema() -> None:
                     """
                 )
             )
+            connection.execute(
+                text(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS ux_audit_logs_decision_event_id
+                    ON audit_logs ((details ->> 'event_id'))
+                    WHERE action_type = 'DECISION_EVENT'
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE INDEX IF NOT EXISTS ix_audit_logs_decision_wallet
+                    ON audit_logs ((details ->> 'wallet'))
+                    WHERE action_type = 'DECISION_EVENT'
+                    """
+                )
+            )
 
             # ------------------------------------------------------------------
             # Four-eyes case decisions + decided_by columns

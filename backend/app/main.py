@@ -64,6 +64,7 @@ from sqlalchemy import func, case
 from app import schemas  # noqa: F401  # ensure schemas are imported for OpenAPI generation
 from app.core.database import get_db, ensure_schema
 from app.models.models import Wallet, Transaction, TokenTransfer, RiskAssessment, Blacklist, Alert, User, BlockedTransfer, UserWarning, AuditLog, FeedbackLabel, TransactionCase, NodeEndpoint, PipelineMetric, FeatureStoreConfig, ModelRegistry, PolicyRule, DiagnosticEvent, MoneyFlowSnapshot, Organization, ExchangeRate
+from app.decision_events import verify_decision_event
 from app.transfer_policy import resolve_transfer_policy
 from app.services.persistence import persist_transactions
 from app.admin_diagnostics import (
@@ -2790,6 +2791,19 @@ def verify_audit(
     """Walk the audit hash chain and report the first broken sequence."""
     result = verify_audit_chain(database_session)
     return api_success(data=result, message="Audit chain verified", legacy=result)
+
+
+@app.get("/evidence/{event_id}", tags=["Evidence"])
+def get_decision_evidence(
+    event_id: str,
+    database_session: Session = Depends(get_db),
+    _: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    """Return one decision event and re-compute its audit-chain hash."""
+    event = verify_decision_event(database_session, event_id)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Decision event not found")
+    return api_success(data=event, message="Decision evidence fetched")
 
 
 @app.get("/ops/system/organizations", tags=["System Admin"])

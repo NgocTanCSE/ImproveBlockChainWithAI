@@ -3,6 +3,7 @@
 import logging
 import os
 import json
+import hashlib
 import re
 import threading
 import warnings
@@ -134,10 +135,22 @@ class MLRiskPredictor:
             or None
         )
         metrics = self.model_metrics or {}
+        model_version = (
+            metrics.get("version")
+            or metrics.get("timestamp")
+            or (os.path.basename(self.model_dir) if self.model_dir else None)
+        )
+        feature_names = [str(name) for name in (self.feature_names or [])]
+        feature_version = (
+            hashlib.sha256("\n".join(feature_names).encode("utf-8")).hexdigest()[:16]
+            if feature_names
+            else None
+        )
         return {
             "available": bool(self.is_available),
             "model_dir": self.model_dir,
-            "model_version": metrics.get("version") or metrics.get("timestamp"),
+            "model_version": model_version,
+            "feature_version": feature_version,
             "trained_at": metrics.get("timestamp"),
             "runtime_sklearn": runtime_version,
             "artifact_sklearn": artifact_version,
