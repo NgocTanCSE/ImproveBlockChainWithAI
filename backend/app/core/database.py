@@ -42,6 +42,53 @@ SessionLocal = sessionmaker(
 Base = declarative_base()
 
 
+LEGACY_SHORT_ADDRESS_SQL = """
+    length({column}) BETWEEN 3 AND 41
+    AND {column} ~ '^0x[0-9a-fA-F]+$'
+"""
+
+
+def normalize_legacy_addresses(connection) -> int:
+    """Pad legacy 0x+32-hex fixture addresses to valid 0x+40-hex values.
+
+    An older 10k-wallet seed wrote 32 hex digits. The API validator correctly
+    rejects those addresses, so every persisted reference must be migrated in
+    place. Padding is deterministic, collision-checked for unique columns, and
+    never creates rows.
+    """
+    updates = 0
+    for table, columns in (
+        ("wallets", ("address",)),
+        ("blacklist", ("address",)),
+        ("transactions", ("from_address", "to_address")),
+        ("alerts", ("wallet_address",)),
+        ("blocked_transfers", ("sender_address", "receiver_address")),
+    ):
+        for column in columns:
+            where = LEGACY_SHORT_ADDRESS_SQL.format(column=column)
+            if column == "address" and table in {"wallets", "blacklist"}:
+                where += f"""
+                    AND NOT EXISTS (
+                        SELECT 1 FROM {table} other
+                        WHERE lower(other.address) = lower({table}.address)
+                            || repeat('0', 42 - length({table}.address))
+                    )
+                """
+            result = connection.execute(
+                text(
+                    f"""
+                    UPDATE {table}
+                    SET {column} = lower({column}) || repeat('0', 42 - length({column}))
+                    WHERE {where}
+                    """
+                )
+            )
+            updates += result.rowcount or 0
+    if updates:
+        logger.warning("Normalized %s legacy short wallet addresses to 40 hex", updates)
+    return updates
+
+
 def ensure_schema() -> None:
     """Best-effort schema migrations for dev environments.
 
@@ -1069,7 +1116,7 @@ def ensure_schema() -> None:
                 )
             )
 
-            pass
+            normalize_legacy_addresses(connection)
 
     except Exception as schema_error:
        

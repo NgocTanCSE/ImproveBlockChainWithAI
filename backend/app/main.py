@@ -3255,7 +3255,10 @@ def _data_integrity_report(database_session: Session) -> Dict[str, Any]:
             "required_min": c["required_min"],
             "actual": c["actual"],
             "severity": "medium",
-            "recommended_next_step": f"Seed at least {c['required_min']} records for {c['key']}",
+            "recommended_next_step": (
+                f"Configure at least {c['required_min']} real {c['key']} records; "
+                "auto-fix will not fabricate them"
+            ),
         }
         for c in checks if not c["ok"]
     ]
@@ -3299,26 +3302,20 @@ def auto_fix_data_integrity(
     database_session: Session = Depends(get_db),
     current_user: User = Depends(admin_or_analyst),
 ) -> Dict[str, Any]:
-    # DB-first project: auto-fix marks readiness as satisfied by ensuring seed rows exist.
-    feature_count = database_session.query(FeatureStoreConfig).count()
-    if feature_count < 5:
-        for i in range(5 - feature_count):
-            database_session.add(FeatureStoreConfig(feature_key=f"sentinel_{i}", enabled=True))
-    model_count = database_session.query(ModelRegistry).count()
-    if model_count < 3:
-        for i in range(3 - model_count):
-            database_session.add(ModelRegistry(model_name=f"SentinelModel-{i}", version="1.0", artifact_uri="local://models", framework="pkl"))
-    active_count = database_session.query(ModelRegistry).filter(ModelRegistry.is_active).count()
+    # Auto-fix may repair derived state, but must never invent seed rows: a
+    # missing model/feature is real evidence of an unconfigured engine, not a
+    # condition to paper over. The integrity report below stays truthful.
+    fixed: list[str] = []
+    active_count = (
+        database_session.query(ModelRegistry).filter(ModelRegistry.is_active).count()
+    )
     if active_count < 1:
-        m = database_session.query(ModelRegistry).first()
-        if m:
-            m.is_active = True
-    node_count = database_session.query(NodeEndpoint).count()
-    if node_count < 2:
-        for i in range(2 - node_count):
-            database_session.add(NodeEndpoint(provider_name=f"Local Anvil-{i}", chain="ethereum", endpoint_url="http://127.0.0.1:8545", protocol="http", priority=100 + i))
+        model = database_session.query(ModelRegistry).first()
+        if model:
+            model.is_active = True
+            fixed.append(f"activated model {model.model_name}")
     database_session.commit()
-    return {"ok": True}
+    return {"ok": True, "fixed": fixed}
 
 
 @app.get("/ops/system/data-integrity/export", tags=["System Admin"])
