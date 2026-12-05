@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 import pytest
@@ -103,6 +104,42 @@ def test_batch_is_all_or_nothing(client, db, wallet_pair, admin):
 
     assert response.status_code == 400
     assert _count_transactions(db) == before
+
+
+def test_policy_threshold_controls_transfer_verdict(client, db, wallet_pair):
+    from app.main import screen_verdict
+    from app.models.models import PolicyRule, Wallet
+
+    sender, receiver = wallet_pair
+    wallet = db.query(Wallet).filter(Wallet.address == receiver).one()
+    wallet.risk_score = 60.0
+    db.commit()
+
+    rule = PolicyRule(
+        rule_name=f"test-policy-{uuid.uuid4().hex[:8]}",
+        min_risk_score=50.0,
+        block_blacklisted=True,
+        block_suspended=True,
+        priority=1,
+        is_active=True,
+    )
+    db.add(rule)
+    db.commit()
+
+    strict = screen_verdict(db, sender, receiver, 1.0, record_blocked=False)
+    assert strict["action"] == "block"
+    assert strict["threshold"] == 50.0
+    assert strict["policy_rule"] == rule.rule_name
+    assert strict["policy_version"].startswith(rule.rule_name)
+
+    rule.min_risk_score = 90.0
+    db.commit()
+    relaxed = screen_verdict(db, sender, receiver, 1.0, record_blocked=False)
+    assert relaxed["action"] != "block"
+    assert relaxed["threshold"] == 90.0
+
+    db.delete(rule)
+    db.commit()
 
 
 def test_batch_requires_admin(client, db, wallet_pair):

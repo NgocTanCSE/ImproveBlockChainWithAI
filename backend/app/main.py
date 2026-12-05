@@ -293,6 +293,36 @@ def _ensure_sufficient_balance(database_session: Session, sender: str, amount_we
     return balance
 
 
+def _resolve_transfer_policy(
+    database_session: Session,
+) -> tuple[Optional[PolicyRule], float, bool, bool, str]:
+    """Return the active global transfer rule and its effective settings.
+
+    `policy_rules` is the source of truth when a global rule exists. With no
+    rule the engine keeps the historical 80/blacklist/suspended defaults so
+    existing deployments do not silently stop blocking.
+    """
+    rule = (
+        database_session.query(PolicyRule)
+        .filter(
+            PolicyRule.is_active.is_(True),
+            PolicyRule.organization_id.is_(None),
+        )
+        .order_by(PolicyRule.priority.asc(), PolicyRule.created_at.asc())
+        .first()
+    )
+    if rule is None:
+        return None, 80.0, True, True, "builtin-v1"
+    stamp = rule.updated_at.isoformat() if rule.updated_at else "unversioned"
+    return (
+        rule,
+        float(rule.min_risk_score if rule.min_risk_score is not None else 80.0),
+        bool(rule.block_blacklisted),
+        bool(rule.block_suspended),
+        f"{rule.rule_name}@{stamp}",
+    )
+
+
 def screen_verdict(
     database_session: Session,
     sender: str,
@@ -305,16 +335,19 @@ def screen_verdict(
 
     The same answer feeds all four routes, so a rule that blocks ``/send`` also
     blocks ``/transfers/batch``, ``/send-with-warning`` and
-    ``/transfer/protected``. Checks, in order: active blacklist, most recent alert
-    risk >= 80, persisted wallet risk >= 80, and a frozen/suspended receiver.
-    A database failure propagates as 503 from ``_read_wallet_risk`` - never as an
-    allow.
+    ``/transfer/protected``. Checks, in order: active policy rule, active
+    blacklist (when the policy enables it), most severe alert risk, persisted
+    wallet risk, and a frozen/suspended receiver (when enabled). A database
+    failure propagates as 503 from ``_read_wallet_risk`` - never as an allow.
 
     Returns a plain dict instead of raising so callers keep their own response
     shape (``/transfer/protected`` answers with a body, ``/send`` with a status
     code); ``screen_transfer`` is the thin wrapper that raises for the callers
     which want exceptions.
     """
+    policy_rule, threshold, block_blacklisted, block_suspended, policy_version = (
+        _resolve_transfer_policy(database_session)
+    )
     blacklist_record = (
         database_session.query(Blacklist)
         .filter(Blacklist.address == receiver, Blacklist.is_active.is_(True))
@@ -345,7 +378,7 @@ def screen_verdict(
 
     live_risk = _read_wallet_risk(database_session, receiver)
     receiver_risk = max(cached_risk, alert_risk, live_risk)
-    if blacklist_record:
+    if blacklist_record and block_blacklisted:
         receiver_risk = 100.0
 
     warning_count = (
@@ -355,15 +388,15 @@ def screen_verdict(
     )
 
     block_reason = None
-    if blacklist_record:
+    if blacklist_record and block_blacklisted:
         block_reason = "blacklisted"
-    elif account_status in ("frozen", "suspended"):
+    elif account_status in ("frozen", "suspended") and block_suspended:
         block_reason = f"account status={account_status}"
-    elif alert_risk >= 80:
+    elif alert_risk >= threshold:
         block_reason = f"alert risk={alert_risk}"
-    elif cached_risk >= 80:
+    elif cached_risk >= threshold:
         block_reason = f"cached risk={cached_risk}"
-    elif receiver_risk >= 80:
+    elif receiver_risk >= threshold:
         block_reason = f"risk={receiver_risk}"
 
     if block_reason is not None and record_blocked:
@@ -387,6 +420,9 @@ def screen_verdict(
         "blacklisted": bool(blacklist_record),
         "account_status": account_status,
         "warning_count": int(warning_count),
+        "threshold": threshold,
+        "policy_rule": policy_rule.rule_name if policy_rule is not None else None,
+        "policy_version": policy_version,
     }
 
 
@@ -400,8 +436,8 @@ def screen_transfer(
 ) -> tuple[float, bool]:
     """``screen_verdict`` for callers that want exceptions on a blocked transfer.
 
-    Returns ``(receiver_risk, risk_at_or_above_80)`` when allowed and raises
-    ``HTTPException(403)`` when blocked. A DB failure raises 503.
+    Returns ``(receiver_risk, risk_at_or_above_policy_threshold)`` when allowed
+    and raises ``HTTPException(403)`` when blocked. A DB failure raises 503.
     """
     verdict = screen_verdict(
         database_session, sender, receiver, amount_eth, record_blocked=record_blocked
@@ -412,7 +448,7 @@ def screen_transfer(
             status_code=403,
             detail=f"Receiver blocked ({verdict['reason']})",
         )
-    return receiver_risk, receiver_risk >= 80.0
+    return receiver_risk, receiver_risk >= float(verdict["threshold"])
 
 
 def _initialize_database() -> None:
@@ -1529,6 +1565,9 @@ def protected_transfer(
                 "receiver_risk": receiver_risk,
                 "receiver_status": receiver_status,
                 "block_reason": verdict["reason"],
+                "policy_rule": verdict["policy_rule"],
+                "policy_version": verdict["policy_version"],
+                "risk_threshold": verdict["threshold"],
                 "reason": "Receiver is high-risk or blocked",
                 "message": f"Transfer blocked: Receiver is high-risk (score: {receiver_risk}%)",
             },
@@ -1540,6 +1579,9 @@ def protected_transfer(
             "status": "warning",
             "requires_confirmation": True,
             "receiver_risk": receiver_risk,
+            "policy_rule": verdict["policy_rule"],
+            "policy_version": verdict["policy_version"],
+            "risk_threshold": verdict["threshold"],
             "current_warnings": warning_count,
             "max_warnings": 3,
             "message": f"⚠️ This wallet has a risk score of {receiver_risk}%. Are you sure you want to proceed?",
@@ -2426,6 +2468,9 @@ def send_eth_with_warning_system(
                 "receiver_risk": receiver_risk,
                 "receiver_status": receiver_status,
                 "block_reason": verdict["reason"],
+                "policy_rule": verdict["policy_rule"],
+                "policy_version": verdict["policy_version"],
+                "risk_threshold": verdict["threshold"],
             }
         )
 
@@ -2435,6 +2480,9 @@ def send_eth_with_warning_system(
             "status": "warning",
             "requires_confirmation": True,
             "receiver_risk": receiver_risk,
+            "policy_rule": verdict["policy_rule"],
+            "policy_version": verdict["policy_version"],
+            "risk_threshold": verdict["threshold"],
             "current_warnings": warning_count,
             "max_warnings": 3,
             "message": f"⚠️ This wallet has a risk score of {receiver_risk}%. Are you sure you want to proceed?",
