@@ -1191,6 +1191,8 @@ pub struct WalletScanResult {
     #[serde(default)]
     pub wallet: Option<String>,
     #[serde(default)]
+    pub model_score: Option<f64>,
+    #[serde(default)]
     pub signals: Vec<RiskSignal>,
     #[serde(default)]
     pub cluster_id: Option<String>,
