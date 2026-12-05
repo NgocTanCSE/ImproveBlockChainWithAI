@@ -37,6 +37,8 @@ from sqlalchemy.orm import Session
 from app.auth import admin_or_analyst
 from app.core.database import get_db
 from app.models.models import Blacklist, RiskAssessment, Transaction, Wallet
+from app.risk_result import build_risk_result
+from app.transfer_policy import resolve_transfer_policy
 from app.utils.api_response import api_success
 
 logger = logging.getLogger(__name__)
@@ -445,32 +447,38 @@ def _assessment_payload(
     if row is None:
         headline = stored_score
         headline_level = _risk_level(headline)
-        return _jsonable(
-            {
-                "address": wallet.address,
-                "status": "never_scanned",
-                "risk_score": 0.0,
-                "stored_risk_score": stored_score,
-                "headline_score": headline,
-                "headline_level": headline_level,
-                "score_delta": round(stored_score - 0.0, 2),
-                "risk_level": "LOW",
-                "confidence": 0.0,
-                "blacklisted": blacklisted,
-                "model": None,
-                "model_health": None,
-                "detection_count": 0,
-                "transaction_count": int(wallet.total_transactions or 0),
-                "feature_count": 0,
-                "assessed_at": None,
-                "stale": False,
-                "cached": False,
-                "details": {},
-                "ai_insight": None,
-                "suggested_actions": [],
-                "recommended_action": _recommended_action(headline_level, blacklisted),
-            }
+        payload = {
+            "address": wallet.address,
+            "status": "never_scanned",
+            "risk_score": 0.0,
+            "stored_risk_score": stored_score,
+            "headline_score": headline,
+            "headline_level": headline_level,
+            "score_delta": round(stored_score - 0.0, 2),
+            "risk_level": "LOW",
+            "confidence": 0.0,
+            "blacklisted": blacklisted,
+            "model": None,
+            "model_health": None,
+            "detection_count": 0,
+            "transaction_count": int(wallet.total_transactions or 0),
+            "feature_count": 0,
+            "assessed_at": None,
+            "stale": False,
+            "cached": False,
+            "details": {},
+            "ai_insight": None,
+            "suggested_actions": [],
+            "recommended_action": _recommended_action(headline_level, blacklisted),
+        }
+        payload.update(
+            build_risk_result(
+                payload,
+                policy_version=resolve_transfer_policy(session).version,
+                address=wallet.address,
+            )
         )
+        return _jsonable(payload)
 
     details = row.details or {}
     breakdown = details.get("breakdown") or {}
@@ -487,44 +495,54 @@ def _assessment_payload(
         if (breakdown.get(key) or {}).get("detected"):
             detection_count += 1
 
-    return _jsonable(
-        {
-            "address": wallet.address,
-            "status": "ok",
-            "risk_score": model_score,
-            "stored_risk_score": stored_score,
-            "headline_score": headline,
-            "headline_level": headline_level,
-            "score_delta": round(stored_score - model_score, 2),
-            "risk_level": str(row.risk_level or _risk_level(model_score)),
-            "confidence": float(_num(row.confidence_score)),
-            "blacklisted": blacklisted,
-            "model": row.model_version,
-            "model_health": details.get("model_health"),
-            "detection_count": detection_count,
-            "transaction_count": int((details.get("window") or {}).get("tx_count") or wallet.total_transactions or 0),
-            "feature_count": int(row.feature_count or 0),
-            "assessed_at": assessed_at.isoformat() if assessed_at else None,
-            "stale": stale,
-            "cached": bool(cached),
-            "details": {
-                "breakdown": breakdown,
-                "deep_scan": details.get("deep_scan"),
-                "contributions": details.get("contributions") or {},
-                "window": details.get("window") or {},
-                "raw_insight": details.get("raw_insight"),
-            },
-            "ai_insight": _english_insight(
-                model_score,
-                str(row.risk_level or "LOW"),
-                breakdown,
-                details.get("deep_scan"),
-                detection_count,
-            ),
-            "suggested_actions": details.get("engine_actions") or [],
-            "recommended_action": _recommended_action(headline_level, blacklisted),
-        }
+    payload = {
+        "address": wallet.address,
+        "status": "ok",
+        "risk_score": model_score,
+        "stored_risk_score": stored_score,
+        "headline_score": headline,
+        "headline_level": headline_level,
+        "score_delta": round(stored_score - model_score, 2),
+        "risk_level": str(row.risk_level or _risk_level(model_score)),
+        "confidence": float(_num(row.confidence_score)),
+        "blacklisted": blacklisted,
+        "model": row.model_version,
+        "model_health": details.get("model_health"),
+        "detection_count": detection_count,
+        "transaction_count": int(
+            (details.get("window") or {}).get("tx_count")
+            or wallet.total_transactions
+            or 0
+        ),
+        "feature_count": int(row.feature_count or 0),
+        "assessed_at": assessed_at.isoformat() if assessed_at else None,
+        "stale": stale,
+        "cached": bool(cached),
+        "details": {
+            "breakdown": breakdown,
+            "deep_scan": details.get("deep_scan"),
+            "contributions": details.get("contributions") or {},
+            "window": details.get("window") or {},
+            "raw_insight": details.get("raw_insight"),
+        },
+        "ai_insight": _english_insight(
+            model_score,
+            str(row.risk_level or "LOW"),
+            breakdown,
+            details.get("deep_scan"),
+            detection_count,
+        ),
+        "suggested_actions": details.get("engine_actions") or [],
+        "recommended_action": _recommended_action(headline_level, blacklisted),
+    }
+    payload.update(
+        build_risk_result(
+            payload,
+            policy_version=resolve_transfer_policy(session).version,
+            address=wallet.address,
+        )
     )
+    return _jsonable(payload)
 
 
 def get_risk_payload(session: Session, address: str) -> Dict[str, Any]:
@@ -559,43 +577,49 @@ def scan_wallet(
         # Keep the graph node (flagged `is_sink`) but do not score or persist.
         if normalized in BURN_ADDRESSES:
             stored_score = float(_num(wallet.risk_score))
-            return _jsonable(
-                {
-                    "address": wallet.address,
-                    "status": "ok",
-                    "risk_score": 0.0,
-                    "stored_risk_score": stored_score,
-                    "headline_score": max(0.0, stored_score),
-                    "headline_level": _risk_level(max(0.0, stored_score)),
-                    "score_delta": round(stored_score, 2),
-                    "risk_level": "LOW",
-                    "confidence": 0.0,
-                    "blacklisted": False,
-                    "model": "Sink-Address-Excluded",
-                    "model_health": None,
-                    "detection_count": 0,
-                    "transaction_count": int(wallet.total_transactions or 0),
-                    "feature_count": 0,
-                    "assessed_at": None,
-                    "stale": False,
-                    "cached": False,
+            payload = {
+                "address": wallet.address,
+                "status": "ok",
+                "risk_score": 0.0,
+                "stored_risk_score": stored_score,
+                "headline_score": max(0.0, stored_score),
+                "headline_level": _risk_level(max(0.0, stored_score)),
+                "score_delta": round(stored_score, 2),
+                "risk_level": "LOW",
+                "confidence": 0.0,
+                "blacklisted": False,
+                "model": "Sink-Address-Excluded",
+                "model_health": None,
+                "detection_count": 0,
+                "transaction_count": int(wallet.total_transactions or 0),
+                "feature_count": 0,
+                "assessed_at": None,
+                "stale": False,
+                "cached": False,
+                "sink_address": True,
+                "details": {
                     "sink_address": True,
-                    "details": {
-                        "sink_address": True,
-                        "window": {
-                            "tx_count": int(wallet.total_transactions or 0),
-                            "chain": chain,
-                        },
-                        "raw_insight": "Burn/zero address: risk scoring skipped.",
+                    "window": {
+                        "tx_count": int(wallet.total_transactions or 0),
+                        "chain": chain,
                     },
-                    "ai_insight": (
-                        "Sink address (burn/zero). Incoming transfers are expected, "
-                        "so behavioural risk scoring is not applicable."
-                    ),
-                    "suggested_actions": ["MONITOR"],
-                    "recommended_action": "MONITOR",
-                }
+                    "raw_insight": "Burn/zero address: risk scoring skipped.",
+                },
+                "ai_insight": (
+                    "Sink address (burn/zero). Incoming transfers are expected, "
+                    "so behavioural risk scoring is not applicable."
+                ),
+                "suggested_actions": ["MONITOR"],
+                "recommended_action": "MONITOR",
+            }
+            payload.update(
+                build_risk_result(
+                    payload,
+                    policy_version=resolve_transfer_policy(session).version,
+                    address=wallet.address,
+                )
             )
+            return _jsonable(payload)
 
         if not force:
             latest = _latest_assessment(session, wallet.id)
@@ -702,6 +726,13 @@ def scan_wallet(
                         _risk_level(headline), _is_blacklisted(session, normalized)
                     ),
                 }
+            )
+        )
+        payload.update(
+            build_risk_result(
+                payload,
+                policy_version=resolve_transfer_policy(session).version,
+                address=wallet.address,
             )
         )
         return payload

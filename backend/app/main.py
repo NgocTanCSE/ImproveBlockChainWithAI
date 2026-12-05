@@ -64,6 +64,7 @@ from sqlalchemy import func, case
 from app import schemas  # noqa: F401  # ensure schemas are imported for OpenAPI generation
 from app.core.database import get_db, ensure_schema
 from app.models.models import Wallet, Transaction, TokenTransfer, RiskAssessment, Blacklist, Alert, User, BlockedTransfer, UserWarning, AuditLog, FeedbackLabel, TransactionCase, NodeEndpoint, PipelineMetric, FeatureStoreConfig, ModelRegistry, PolicyRule, DiagnosticEvent, MoneyFlowSnapshot, Organization, ExchangeRate
+from app.transfer_policy import resolve_transfer_policy
 from app.services.persistence import persist_transactions
 from app.admin_diagnostics import (
     diagnostic_logger,
@@ -296,30 +297,14 @@ def _ensure_sufficient_balance(database_session: Session, sender: str, amount_we
 def _resolve_transfer_policy(
     database_session: Session,
 ) -> tuple[Optional[PolicyRule], float, bool, bool, str]:
-    """Return the active global transfer rule and its effective settings.
-
-    `policy_rules` is the source of truth when a global rule exists. With no
-    rule the engine keeps the historical 80/blacklist/suspended defaults so
-    existing deployments do not silently stop blocking.
-    """
-    rule = (
-        database_session.query(PolicyRule)
-        .filter(
-            PolicyRule.is_active.is_(True),
-            PolicyRule.organization_id.is_(None),
-        )
-        .order_by(PolicyRule.priority.asc(), PolicyRule.created_at.asc())
-        .first()
-    )
-    if rule is None:
-        return None, 80.0, True, True, "builtin-v1"
-    stamp = rule.updated_at.isoformat() if rule.updated_at else "unversioned"
+    """Compatibility tuple used by the screening code below."""
+    policy = resolve_transfer_policy(database_session)
     return (
-        rule,
-        float(rule.min_risk_score if rule.min_risk_score is not None else 80.0),
-        bool(rule.block_blacklisted),
-        bool(rule.block_suspended),
-        f"{rule.rule_name}@{stamp}",
+        policy.rule,
+        policy.threshold,
+        policy.block_blacklisted,
+        policy.block_suspended,
+        policy.version,
     )
 
 

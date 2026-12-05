@@ -452,13 +452,27 @@ pub fn ScanConsolePanel() -> impl IntoView {
                     let variant = risk_variant(scan.risk_score);
                     let actions = scan.suggested_actions.join(" · ");
                     let show_actions = !actions.is_empty() && actions != scan.recommended_action;
+                    let detected = scan.signals.iter().filter(|signal| signal.detected).count();
+                    let model = scan
+                        .model_version
+                        .clone()
+                        .or_else(|| scan.model.clone())
+                        .unwrap_or_else(|| "model n/a".to_string());
+                    let schema = scan
+                        .schema_version
+                        .clone()
+                        .unwrap_or_else(|| "risk-result/legacy".to_string());
+                    let policy = scan
+                        .policy_version
+                        .clone()
+                        .unwrap_or_else(|| "policy n/a".to_string());
                     view! {
                         <div class="flex flex-col gap-3 rounded-[20px] border border-frame bg-elev px-4 py-4">
                             <div class="flex flex-wrap items-center gap-3">
                                 <span class="font-mono text-[0.58rem] uppercase tracking-[0.1em] text-ghost">"Risk score"</span>
                                 <span class="font-mono text-[30px] font-black leading-none tracking-[-0.05em] text-phosphor">{format!("{:.1}%", scan.risk_score)}</span>
                                 <Badge variant=variant>{scan.headline_level.clone()}</Badge>
-                                <span class="ml-auto font-mono text-[0.58rem] text-ghost">{scan.model.clone().unwrap_or_else(|| "model n/a".to_string())}</span>
+                                <span class="ml-auto font-mono text-[0.58rem] text-ghost">{model}</span>
                             </div>
                             <p class="text-[12.5px] leading-relaxed text-dim">{scan.recommended_action.clone()}</p>
                             <p class="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
@@ -468,6 +482,12 @@ pub fn ScanConsolePanel() -> impl IntoView {
                                     scan.detection_count,
                                     scan.transaction_count,
                                     if scan.stale { "stale" } else { "fresh" },
+                                )}
+                            </p>
+                            <p class="font-mono text-[0.58rem] text-ghost">
+                                {format!(
+                                    "{schema} · signals {detected}/{} · {policy}",
+                                    scan.signals.len(),
                                 )}
                             </p>
                             {show_actions.then(|| view! {

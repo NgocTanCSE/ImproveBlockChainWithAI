@@ -1113,6 +1113,20 @@ pub struct WalletModelMetrics {
     pub cv_f1: Option<f64>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct RiskSignal {
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub detected: bool,
+    #[serde(default)]
+    pub confidence: f64,
+    #[serde(default)]
+    pub source: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WalletScanResult {
     pub address: String,
@@ -1142,6 +1156,23 @@ pub struct WalletScanResult {
     pub ai_insight: Option<String>,
     pub suggested_actions: Vec<String>,
     pub recommended_action: String,
+    // Canonical RiskResult fields (risk-result/v1).
+    #[serde(default)]
+    pub schema_version: Option<String>,
+    #[serde(default)]
+    pub wallet: Option<String>,
+    #[serde(default)]
+    pub signals: Vec<RiskSignal>,
+    #[serde(default)]
+    pub cluster_id: Option<String>,
+    #[serde(default)]
+    pub network_findings: Option<serde_json::Value>,
+    #[serde(default)]
+    pub model_version: Option<String>,
+    #[serde(default)]
+    pub policy_version: Option<String>,
+    #[serde(default)]
+    pub evidence_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
