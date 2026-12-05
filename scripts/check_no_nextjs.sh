@@ -51,7 +51,7 @@ fi
 # The Rust app must exist and expose the route surface.
 if [ -d web/ui/src ]; then pass "web app exists"; else bad "web app exists"; fi
 if [ -d web/server/src ]; then pass "web server exists"; else bad "web server exists"; fi
-if grep -q 'insights/wallet' web/ui/src/lib.rs; then pass "web router has all 16 pages"; else bad "web router has all 16 pages"; fi
+if grep -q 'insights/wallet' web/ui/src/lib.rs; then pass "web router has all 17 pages"; else bad "web router has all 17 pages"; fi
 
 if [ "$fail" -ne 0 ]; then
   echo
