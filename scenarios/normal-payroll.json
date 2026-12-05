@@ -1,0 +1,28 @@
+{
+  "id": "normal-payroll",
+  "description": "A payroll wallet pays four employees. No cycles, no blacklist, no mixer interaction.",
+  "wallets": [
+    {"address": "0x5400000000000000000000000000000000000001", "label": "Payroll Employer", "entity_type": "Business", "risk_score": 4.0, "account_status": "active"},
+    {"address": "0x5400000000000000000000000000000000000002", "label": "Employee 1", "entity_type": "Retail Trader", "risk_score": 6.0, "account_status": "active"},
+    {"address": "0x5400000000000000000000000000000000000003", "label": "Employee 2", "entity_type": "Retail Trader", "risk_score": 8.0, "account_status": "active"},
+    {"address": "0x5400000000000000000000000000000000000004", "label": "Employee 3", "entity_type": "Retail Trader", "risk_score": 3.0, "account_status": "active"},
+    {"address": "0x5400000000000000000000000000000000000005", "label": "Employee 4", "entity_type": "Retail Trader", "risk_score": 5.0, "account_status": "active"}
+  ],
+  "transactions": [
+    {"from": "0x5400000000000000000000000000000000000001", "to": "0x5400000000000000000000000000000000000002", "value_eth": 2.0, "timestamp": "2026-11-04T08:00:00Z"},
+    {"from": "0x5400000000000000000000000000000000000001", "to": "0x5400000000000000000000000000000000000003", "value_eth": 2.0, "timestamp": "2026-11-04T08:01:00Z"},
+    {"from": "0x5400000000000000000000000000000000000001", "to": "0x5400000000000000000000000000000000000004", "value_eth": 2.0, "timestamp": "2026-11-04T08:02:00Z"},
+    {"from": "0x5400000000000000000000000000000000000001", "to": "0x5400000000000000000000000000000000000005", "value_eth": 2.0, "timestamp": "2026-11-04T08:03:00Z"}
+  ],
+  "expected": {
+    "risky_wallets": [],
+    "clusters": [[
+      "0x5400000000000000000000000000000000000001",
+      "0x5400000000000000000000000000000000000002",
+      "0x5400000000000000000000000000000000000003",
+      "0x5400000000000000000000000000000000000004",
+      "0x5400000000000000000000000000000000000005"
+    ]],
+    "cycles": []
+  }
+}

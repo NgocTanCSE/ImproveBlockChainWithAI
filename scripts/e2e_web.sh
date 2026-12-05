@@ -61,7 +61,7 @@ if [ "$login_status" = "200" ]; then
 
   echo "== authenticated routes =="
   for route in \
-    /reporting/dashboard /stress /user /user/dashboard /user/exchange \
+    /reporting/dashboard /lab /stress /user /user/dashboard /user/exchange \
     /user/transactions /user/history /user/profile /user/api /user/batch \
     /user/wallet /insights/wallet/0x1111111111111111111111111111111111111111 \
     /insights/case/demo-case /insights/policy/1

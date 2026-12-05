@@ -523,6 +523,29 @@ def ensure_schema() -> None:
             connection.execute(text("UPDATE wallets SET chain_id = 'ethereum' WHERE chain_id IS NULL"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS idx_wallets_chain_id ON wallets (chain_id)"))
 
+            wallets_scenario_exists = connection.execute(
+                text(
+                    """
+                    SELECT 1
+                    FROM information_schema.columns
+                    WHERE table_name = 'wallets'
+                      AND column_name = 'scenario_id'
+                    LIMIT 1
+                    """
+                )
+            ).scalar()
+            if not wallets_scenario_exists:
+                logger.warning("Applying schema fix: adding wallets.scenario_id")
+                connection.execute(
+                    text("ALTER TABLE wallets ADD COLUMN scenario_id VARCHAR(120)")
+                )
+            connection.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS idx_wallets_scenario_id "
+                    "ON wallets (scenario_id)"
+                )
+            )
+
             tx_chain_id_exists = connection.execute(
                 text(
                     """
@@ -539,6 +562,29 @@ def ensure_schema() -> None:
                 connection.execute(text("ALTER TABLE transactions ADD COLUMN chain_id VARCHAR(50) DEFAULT 'ethereum'"))
             connection.execute(text("UPDATE transactions SET chain_id = 'ethereum' WHERE chain_id IS NULL"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS idx_transactions_chain_id ON transactions (chain_id)"))
+
+            tx_scenario_exists = connection.execute(
+                text(
+                    """
+                    SELECT 1
+                    FROM information_schema.columns
+                    WHERE table_name = 'transactions'
+                      AND column_name = 'scenario_id'
+                    LIMIT 1
+                    """
+                )
+            ).scalar()
+            if not tx_scenario_exists:
+                logger.warning("Applying schema fix: adding transactions.scenario_id")
+                connection.execute(
+                    text("ALTER TABLE transactions ADD COLUMN scenario_id VARCHAR(120)")
+                )
+            connection.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS idx_transactions_scenario_id "
+                    "ON transactions (scenario_id)"
+                )
+            )
 
            
             alerts_chain_id_exists = connection.execute(

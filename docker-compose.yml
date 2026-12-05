@@ -44,6 +44,7 @@ services:
       - blockchain_data:/data
       - blockchain_logs:/app/logs
       - ./backend/:/app/backend/
+      - ./scenarios:/app/scenarios
       - ./scripts:/app/scripts
       - ./entrypoint.sh:/app/entrypoint.sh
       - ./ai:/app/ai

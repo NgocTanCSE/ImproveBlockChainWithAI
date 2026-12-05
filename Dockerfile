@@ -56,6 +56,7 @@ COPY --from=rust-builder /app/gateway/target/release/gateway /app/gateway/gatewa
 COPY --from=rust-builder /app/event-service/target/release/event-service /app/event-service/event-service
 
 COPY scripts/ ./scripts/
+COPY scenarios/ ./scenarios/
 
 COPY --from=rust-builder /app/web/target/release/server /app/web/server
 COPY --from=rust-builder /app/web/dist /app/web/dist

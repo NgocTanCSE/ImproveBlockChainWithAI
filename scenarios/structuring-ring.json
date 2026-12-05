@@ -1,0 +1,43 @@
+{
+  "id": "structuring-ring",
+  "description": "Four smurfs send sub-threshold amounts to a hub, which forwards to a collector and receives a small return hop.",
+  "wallets": [
+    {"address": "0x5100000000000000000000000000000000000001", "label": "Smurf A", "entity_type": "Smurf Mule", "risk_score": 68.0, "risk_category": "money_laundering", "account_status": "active"},
+    {"address": "0x5100000000000000000000000000000000000002", "label": "Smurf B", "entity_type": "Smurf Mule", "risk_score": 66.0, "risk_category": "money_laundering", "account_status": "active"},
+    {"address": "0x5100000000000000000000000000000000000003", "label": "Smurf C", "entity_type": "Smurf Mule", "risk_score": 71.0, "risk_category": "money_laundering", "account_status": "active"},
+    {"address": "0x5100000000000000000000000000000000000004", "label": "Smurf D", "entity_type": "Smurf Mule", "risk_score": 64.0, "risk_category": "money_laundering", "account_status": "active"},
+    {"address": "0x5100000000000000000000000000000000000005", "label": "Laundering Hub", "entity_type": "Laundering Hub", "risk_score": 92.0, "risk_category": "money_laundering", "account_status": "under_review"},
+    {"address": "0x5100000000000000000000000000000000000006", "label": "Collector", "entity_type": "Laundering Hub", "risk_score": 88.0, "risk_category": "money_laundering", "account_status": "under_review"}
+  ],
+  "transactions": [
+    {"from": "0x5100000000000000000000000000000000000001", "to": "0x5100000000000000000000000000000000000005", "value_eth": 0.91, "timestamp": "2026-11-01T09:00:00Z"},
+    {"from": "0x5100000000000000000000000000000000000002", "to": "0x5100000000000000000000000000000000000005", "value_eth": 0.93, "timestamp": "2026-11-01T09:05:00Z"},
+    {"from": "0x5100000000000000000000000000000000000003", "to": "0x5100000000000000000000000000000000000005", "value_eth": 0.89, "timestamp": "2026-11-01T09:10:00Z"},
+    {"from": "0x5100000000000000000000000000000000000004", "to": "0x5100000000000000000000000000000000000005", "value_eth": 0.95, "timestamp": "2026-11-01T09:15:00Z"},
+    {"from": "0x5100000000000000000000000000000000000005", "to": "0x5100000000000000000000000000000000000006", "value_eth": 3.4, "timestamp": "2026-11-01T09:30:00Z"},
+    {"from": "0x5100000000000000000000000000000000000006", "to": "0x5100000000000000000000000000000000000001", "value_eth": 0.5, "timestamp": "2026-11-01T09:40:00Z"}
+  ],
+  "expected": {
+    "risky_wallets": [
+      "0x5100000000000000000000000000000000000001",
+      "0x5100000000000000000000000000000000000002",
+      "0x5100000000000000000000000000000000000003",
+      "0x5100000000000000000000000000000000000004",
+      "0x5100000000000000000000000000000000000005",
+      "0x5100000000000000000000000000000000000006"
+    ],
+    "clusters": [[
+      "0x5100000000000000000000000000000000000001",
+      "0x5100000000000000000000000000000000000002",
+      "0x5100000000000000000000000000000000000003",
+      "0x5100000000000000000000000000000000000004",
+      "0x5100000000000000000000000000000000000005",
+      "0x5100000000000000000000000000000000000006"
+    ]],
+    "cycles": [[
+      "0x5100000000000000000000000000000000000001",
+      "0x5100000000000000000000000000000000000005",
+      "0x5100000000000000000000000000000000000006"
+    ]]
+  }
+}

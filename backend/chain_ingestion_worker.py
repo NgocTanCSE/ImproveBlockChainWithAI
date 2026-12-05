@@ -11,6 +11,7 @@ import os
 import sys
 import time
 import uuid
+import json
 import logging
 import requests
 from datetime import datetime, timezone
@@ -31,6 +32,35 @@ logger = logging.getLogger("chain_ingester")
 RPC_URL = os.getenv("BLOCKCHAIN_RPC_URL", "http://blockchain-node:8545")
 LOCAL_RPC_URL = os.getenv("LOCAL_RPC_URL", "http://127.0.0.1:8545")
 POLL_INTERVAL_SECONDS = float(os.getenv("INGESTION_POLL_INTERVAL", "1.0"))
+SCENARIO_STATE_FILE = os.getenv("SCENARIO_STATE_FILE", "/data/scenario_state.json")
+
+
+def read_scenario_state() -> tuple[str | None, bool]:
+    """Return (scenario_id, reset_requested) from the shared injector state."""
+    try:
+        with open(SCENARIO_STATE_FILE, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except Exception:
+        return None, False
+    scenario_id = str(payload.get("scenario_id") or "").strip() or None
+    try:
+        expires_at = float(payload.get("expires_at") or 0)
+    except (TypeError, ValueError):
+        expires_at = 0
+    if expires_at and time.time() > expires_at:
+        return None, False
+    return scenario_id, bool(payload.get("reset"))
+
+
+def clear_scenario_reset() -> None:
+    try:
+        with open(SCENARIO_STATE_FILE, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        payload["reset"] = False
+        with open(SCENARIO_STATE_FILE, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+    except Exception:
+        pass
 
 
 def get_active_rpc() -> str:
@@ -90,6 +120,21 @@ def run_worker():
                 continue
 
             current_chain_height = int(block_hex, 16)
+            scenario_id, reset_requested = read_scenario_state()
+            if reset_requested:
+                last_processed_block = current_chain_height
+                try:
+                    with open(checkpoint_file, "w") as handle:
+                        handle.write(str(last_processed_block))
+                except Exception:
+                    pass
+                clear_scenario_reset()
+                logger.info(
+                    "Scenario reset: checkpoint moved to block #%s; next rows "
+                    "will carry scenario_id=%s",
+                    last_processed_block,
+                    scenario_id,
+                )
 
             if current_chain_height > last_processed_block:
                 db = SessionLocal()
@@ -128,7 +173,19 @@ def run_worker():
                             val_eth = Decimal(str(val_wei)) / Decimal("1000000000000000000")
                             total_block_eth += val_eth
 
-                           
+                            # Only scenario-marked transactions carry scenario_id;
+                            # random injector traffic must never be mislabeled while
+                            # a scenario window is open.
+                            tx_scenario_id = None
+                            input_data = tx.get("input") or ""
+                            if scenario_id and input_data.startswith("0x"):
+                                try:
+                                    marker = bytes.fromhex(input_data[2:]).decode("utf-8")
+                                except (ValueError, UnicodeDecodeError):
+                                    marker = ""
+                                if marker == scenario_id:
+                                    tx_scenario_id = scenario_id
+
                             existing_tx = db.query(m.Transaction).filter(m.Transaction.tx_hash == tx_hash).first()
                             if not existing_tx:
                                
@@ -165,6 +222,7 @@ def run_worker():
                                     gas_used=gas_limit,
                                     status=1,
                                     chain_id="ethereum",
+                                    scenario_id=tx_scenario_id,
                                     case_status="PENDING",
                                     normalized_risk_score=normalized_risk,
                                     is_flagged=is_flagged,
@@ -191,6 +249,7 @@ def run_worker():
                                         account_status="active",
                                         risk_score=10.0,
                                         chain_id="ethereum",
+                                        scenario_id=tx_scenario_id,
                                         first_seen_at=b_timestamp,
                                         last_activity_at=b_timestamp,
                                         total_transactions=1,
@@ -203,6 +262,8 @@ def run_worker():
                                    
                                     seen_wallets[addr] = wallet
                                 else:
+                                    if tx_scenario_id and not wallet.scenario_id:
+                                        wallet.scenario_id = tx_scenario_id
                                     wallet.total_transactions = (wallet.total_transactions or 0) + 1
                                     wallet.last_activity_at = b_timestamp
                                     if is_sender:

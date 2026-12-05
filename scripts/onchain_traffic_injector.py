@@ -41,7 +41,11 @@ import random
 import sys
 import time
 import urllib.request
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
 
 # Anvil default account #0 (được funding 10,000 ETH khi chạy --accounts 10000)
 DEFAULT_RPC = os.environ.get("BLOCKCHAIN_RPC_URL", "http://127.0.0.1:8545")
@@ -79,17 +83,39 @@ class Rpc:
     def nonce(self, address: str) -> int:
         return int(self.call("eth_getTransactionCount", [address, "latest"]), 16)
 
-    def send_managed(self, sender: str, to: str, value_wei: int, nonce: int) -> str:
+    def send_managed(
+        self,
+        sender: str,
+        to: str,
+        value_wei: int,
+        nonce: int,
+        *,
+        data: str = "",
+    ) -> str:
         """eth_sendTransaction cho account do Anvil quản lý (nó sign bằng key nội bộ,
         không cần unlock). Gửi với nonce đã tính toán bên ngoài để tránh 'nonce too low'
         khi burst nhiều tx cùng sender."""
-        return self.send(sender, to, value_wei, nonce)
+        return self.send(sender, to, value_wei, nonce, data=data)
 
-    def send(self, sender: str, to: str, value_wei: int, nonce: int) -> str:
-        return self.call("eth_sendTransaction", [{
-            "from": sender, "to": to,
-            "value": hex(value_wei), "nonce": hex(nonce), "gas": hex(21000),
-        }])
+    def send(
+        self, sender: str, to: str, value_wei: int, nonce: int, *, data: str = ""
+    ) -> str:
+        payload = {
+            "from": sender,
+            "to": to,
+            "value": hex(value_wei),
+            "nonce": hex(nonce),
+            "gas": hex(50000 if data else 21000),
+        }
+        if data:
+            payload["data"] = data
+        return self.call("eth_sendTransaction", [payload])
+
+    def set_balance(self, address: str, value_wei: int) -> None:
+        self.call("anvil_setBalance", [address, hex(value_wei)])
+
+    def impersonate(self, address: str) -> None:
+        self.call("anvil_impersonateAccount", [address])
 
 
 def wei(eth: float) -> int:
@@ -207,7 +233,99 @@ def emit(logs: List[Dict[str, Any]]) -> None:
         print(json.dumps({"ground_truth": log}))
 
 
+DEFAULT_STATE_FILE = os.environ.get("SCENARIO_STATE_FILE", "/data/scenario_state.json")
+
+
+def write_scenario_state(path: str, scenario_id: str, *, reset: bool, ttl: int) -> None:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "scenario_id": scenario_id,
+        "reset": bool(reset),
+        "expires_at": time.time() + max(10, ttl),
+    }
+    tmp = target.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    tmp.replace(target)
+
+
+def run_scenario(args: argparse.Namespace) -> int:
+    """Inject a scenario's exact from/to/value graph using Anvil impersonation."""
+    from app.scenario_loader import get_scenario
+
+    scenario = get_scenario(args.scenario_id)
+    rpc = Rpc(args.rpc)
+    write_scenario_state(
+        args.state_file,
+        scenario["id"],
+        reset=args.reset,
+        ttl=args.scenario_ttl,
+    )
+    emit(
+        [
+            {
+                "scenario_id": scenario["id"],
+                "expected": scenario["expected"],
+            }
+        ]
+    )
+    if args.reset:
+        # Give the ingester a poll to move its checkpoint past old blocks.
+        time.sleep(args.reset_delay)
+
+    nonces: Dict[str, int] = {}
+    funded: set[str] = set()
+
+    def next_nonce(sender: str) -> int:
+        if sender not in nonces:
+            nonces[sender] = rpc.nonce(sender)
+        nonce = nonces[sender]
+        nonces[sender] = nonce + 1
+        return nonce
+
+    sent = 0
+    for tx in scenario["transactions"]:
+        sender = tx["from"]
+        receiver = tx["to"]
+        if sender not in funded:
+            rpc.set_balance(sender, wei(100.0))
+            rpc.impersonate(sender)
+            funded.add(sender)
+        value_wei = wei(float(tx["value_eth"]))
+        marker = "0x" + scenario["id"].encode("utf-8").hex()
+        try:
+            tx_hash = rpc.send_managed(
+                sender, receiver, value_wei, next_nonce(sender), data=marker
+            )
+            sent += 1
+            print(
+                json.dumps(
+                    {
+                        "event": "tx",
+                        "scenario_id": scenario["id"],
+                        "from": sender,
+                        "to": receiver,
+                        "amount_eth": float(tx["value_eth"]),
+                        "tx_hash": tx_hash,
+                    }
+                )
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(
+                f"[injector] scenario send failed ({sender}->{receiver}): {exc}",
+                file=sys.stderr,
+            )
+    print(
+        f"[injector] scenario={scenario['id']} sent={sent} "
+        f"planned={len(scenario['transactions'])}",
+        file=sys.stderr,
+    )
+    return 0 if sent == len(scenario["transactions"]) else 1
+
+
 def run(args: argparse.Namespace) -> int:
+    if args.scenario_id:
+        return run_scenario(args)
     rpc = Rpc(args.rpc)
     accounts = rpc.accounts()
     if not accounts:
@@ -257,6 +375,35 @@ def parse_args(argv: List[str] | None = None) -> argparse.Namespace:
     p.add_argument("--rate", type=int, default=int(os.environ.get("INJECTOR_RATE_PER_MIN", "0")) or None)
     p.add_argument("--blacklist-addr", default=os.environ.get("INJECTOR_BLACKLIST_ADDR", DEFAULT_BLACKLIST))
     p.add_argument("--seed", type=int, default=None)
+    p.add_argument(
+        "--scenario-id",
+        default=os.environ.get("INJECTOR_SCENARIO_ID"),
+        help="inject a deterministic scenarios/<id>.json instead of random traffic",
+    )
+    p.add_argument(
+        "--state-file",
+        default=DEFAULT_STATE_FILE,
+        help="shared scenario state file read by the chain ingester",
+    )
+    p.add_argument(
+        "--scenario-ttl",
+        type=int,
+        default=int(os.environ.get("SCENARIO_TTL_SECONDS", "600")),
+        help="seconds the ingester should stamp new rows with the scenario id",
+    )
+    p.add_argument(
+        "--reset-delay",
+        type=float,
+        default=float(os.environ.get("SCENARIO_RESET_DELAY", "2.0")),
+        help="seconds to wait after requesting an ingester reset",
+    )
+    p.add_argument(
+        "--no-reset",
+        dest="reset",
+        action="store_false",
+        default=True,
+        help="do not reset the ingestion checkpoint before injecting",
+    )
     args = p.parse_args(argv)
     if args.count is None:
         args.count = random.randint(200, 500)

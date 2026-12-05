@@ -65,6 +65,14 @@ from app import schemas  # noqa: F401  # ensure schemas are imported for OpenAPI
 from app.core.database import get_db, ensure_schema
 from app.models.models import Wallet, Transaction, TokenTransfer, RiskAssessment, Blacklist, Alert, User, BlockedTransfer, UserWarning, AuditLog, FeedbackLabel, TransactionCase, NodeEndpoint, PipelineMetric, FeatureStoreConfig, ModelRegistry, PolicyRule, DiagnosticEvent, MoneyFlowSnapshot, Organization, ExchangeRate
 from app.decision_events import verify_decision_event
+from app.scenario_loader import (
+    SCENARIO_RE,
+    ScenarioError,
+    get_scenario,
+    list_scenarios,
+    load_scenario,
+    reset_scenario,
+)
 from app.transfer_policy import resolve_transfer_policy
 from app.services.persistence import persist_transactions
 from app.admin_diagnostics import (
@@ -136,6 +144,29 @@ class UpdateWalletStatusRequest(BaseModel):
     status: str = ""
     reason: str = ""
     admin_id: str = "system"
+
+
+class WalletCreateRequest(BaseModel):
+    address: str = ""
+    label: Optional[str] = None
+    entity_type: str = "Unknown"
+    risk_score: float = 0.0
+    risk_category: Optional[str] = None
+    account_status: str = "active"
+    is_blacklisted: bool = False
+    notes: Optional[str] = None
+    scenario_id: Optional[str] = None
+
+
+class WalletUpdateRequest(BaseModel):
+    label: Optional[str] = None
+    entity_type: Optional[str] = None
+    risk_score: Optional[float] = None
+    risk_category: Optional[str] = None
+    account_status: Optional[str] = None
+    is_blacklisted: Optional[bool] = None
+    notes: Optional[str] = None
+    scenario_id: Optional[str] = None
 
 class SubmitFeedbackRequest(BaseModel):
     wallet_address: str = ""
@@ -1805,6 +1836,150 @@ def send_eth(
 # ADMIN DASHBOARD ENDPOINTS
 # ==========================================
 
+def _wallet_fixture_payload(wallet: Wallet) -> Dict[str, Any]:
+    return {
+        "id": str(wallet.id),
+        "address": wallet.address,
+        "label": wallet.label,
+        "entity_type": wallet.entity_type,
+        "account_status": wallet.account_status,
+        "risk_score": float(wallet.risk_score or 0),
+        "risk_category": wallet.risk_category,
+        "is_blacklisted": bool(wallet.is_blacklisted),
+        "scenario_id": wallet.scenario_id,
+        "notes": wallet.notes,
+    }
+
+
+@app.post("/wallets", tags=["Admin - Wallets"])
+def create_wallet_fixture(
+    payload: WalletCreateRequest,
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Create a test/demo wallet fixture. Not a production account layer."""
+    address = _validate_ethereum_address(payload.address)
+    if database_session.query(Wallet).filter(Wallet.address == address).first():
+        raise HTTPException(status_code=409, detail="Wallet already exists")
+    status = (payload.account_status or "active").lower()
+    if status not in {"active", "suspended", "frozen", "under_review"}:
+        raise HTTPException(status_code=400, detail="Invalid account_status")
+    score = float(payload.risk_score or 0.0)
+    if not 0.0 <= score <= 100.0:
+        raise HTTPException(status_code=400, detail="risk_score must be 0..100")
+
+    wallet = Wallet(
+        address=address,
+        label=payload.label,
+        entity_type=payload.entity_type or "Unknown",
+        risk_score=score,
+        risk_category=payload.risk_category,
+        account_status=status,
+        is_blacklisted=bool(payload.is_blacklisted),
+        notes=payload.notes,
+        scenario_id=payload.scenario_id,
+        chain_id="ethereum",
+    )
+    database_session.add(wallet)
+    database_session.flush()
+    append_audit(
+        database_session,
+        action_type="WALLET_FIXTURE_CREATE",
+        entity_type="wallet",
+        entity_id=wallet.id,
+        actor=admin,
+        details={"wallet_address": address, "scenario_id": wallet.scenario_id},
+    )
+    database_session.commit()
+    return {"success": True, "wallet": _wallet_fixture_payload(wallet)}
+
+
+@app.patch("/wallets/{wallet_address}", tags=["Admin - Wallets"])
+def update_wallet_fixture(
+    wallet_address: str,
+    payload: WalletUpdateRequest,
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    address = _validate_ethereum_address(wallet_address)
+    wallet = database_session.query(Wallet).filter(Wallet.address == address).first()
+    if wallet is None:
+        raise HTTPException(status_code=404, detail="Wallet not found")
+
+    values = payload.model_dump(exclude_unset=True)
+    if "account_status" in values and values["account_status"] is not None:
+        values["account_status"] = str(values["account_status"]).lower()
+        if values["account_status"] not in {
+            "active",
+            "suspended",
+            "frozen",
+            "under_review",
+        }:
+            raise HTTPException(status_code=400, detail="Invalid account_status")
+    if "risk_score" in values and values["risk_score"] is not None:
+        values["risk_score"] = float(values["risk_score"])
+        if not 0.0 <= values["risk_score"] <= 100.0:
+            raise HTTPException(status_code=400, detail="risk_score must be 0..100")
+    for field, value in values.items():
+        setattr(wallet, field, value)
+    wallet.updated_at = datetime.now(timezone.utc)
+    append_audit(
+        database_session,
+        action_type="WALLET_FIXTURE_UPDATE",
+        entity_type="wallet",
+        entity_id=wallet.id,
+        actor=admin,
+        details={"wallet_address": address, "fields": sorted(values)},
+    )
+    database_session.commit()
+    return {"success": True, "wallet": _wallet_fixture_payload(wallet)}
+
+
+@app.delete("/wallets/{wallet_address}", tags=["Admin - Wallets"])
+def delete_wallet_fixture(
+    wallet_address: str,
+    admin: User = Depends(require_admin),
+    database_session: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Delete a wallet fixture only when it has no transactions.
+
+    Transactions are evidence-bearing; blocking the delete is safer than a
+    silent cascade. Reset a scenario through `/ops/lab/...` when it owns the
+    transactions.
+    """
+    address = _validate_ethereum_address(wallet_address)
+    wallet = database_session.query(Wallet).filter(Wallet.address == address).first()
+    if wallet is None:
+        raise HTTPException(status_code=404, detail="Wallet not found")
+    tx_count = (
+        database_session.query(Transaction)
+        .filter(
+            (Transaction.from_address == address) | (Transaction.to_address == address)
+        )
+        .count()
+    )
+    if tx_count:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Wallet has {tx_count} transaction(s); reset its scenario or "
+                "delete the transactions first."
+            ),
+        )
+    wallet_id = wallet.id
+    database_session.delete(wallet)
+    append_audit(
+        database_session,
+        action_type="WALLET_FIXTURE_DELETE",
+        entity_type="wallet",
+        entity_id=wallet_id,
+        actor=admin,
+        details={"wallet_address": address},
+    )
+    database_session.commit()
+    return {"success": True, "wallet_address": address}
+
+
 @app.get("/wallets", tags=["Admin - Wallets"])
 def get_all_wallets(
     current_user: User = Depends(admin_or_analyst),
@@ -2804,6 +2979,72 @@ def get_decision_evidence(
     if event is None:
         raise HTTPException(status_code=404, detail="Decision event not found")
     return api_success(data=event, message="Decision evidence fetched")
+
+
+@app.get("/ops/lab/scenarios", tags=["Lab"])
+def get_lab_scenarios(
+    _: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    """List deterministic fixture scenarios available to the Lab."""
+    items = list_scenarios()
+    return api_success(data={"count": len(items), "items": items}, message="Scenarios listed")
+
+
+@app.get("/ops/lab/scenarios/{scenario_id}", tags=["Lab"])
+def get_lab_scenario(
+    scenario_id: str,
+    _: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    try:
+        scenario = get_scenario(scenario_id)
+    except ScenarioError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return api_success(
+        data={
+            "id": scenario["id"],
+            "description": scenario["description"],
+            "wallet_count": len(scenario["wallets"]),
+            "transaction_count": len(scenario["transactions"]),
+            "expected": scenario["expected"],
+        },
+        message="Scenario fetched",
+    )
+
+
+@app.post("/ops/lab/scenarios/{scenario_id}/load", tags=["Lab"])
+def load_lab_scenario(
+    scenario_id: str,
+    reset: bool = True,
+    database_session: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    try:
+        result = load_scenario(database_session, scenario_id, reset=reset)
+    except ScenarioError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return api_success(
+        data={
+            "scenario_id": result["scenario"]["id"],
+            "reset": result["reset"],
+            "created_wallets": result["created_wallets"],
+            "updated_wallets": result["updated_wallets"],
+            "created_transactions": result["created_transactions"],
+            "skipped_transactions": result["skipped_transactions"],
+        },
+        message="Scenario loaded",
+    )
+
+
+@app.post("/ops/lab/scenarios/{scenario_id}/reset", tags=["Lab"])
+def reset_lab_scenario(
+    scenario_id: str,
+    database_session: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    if not SCENARIO_RE.match(scenario_id):
+        raise HTTPException(status_code=400, detail="Invalid scenario id")
+    result = reset_scenario(database_session, scenario_id)
+    return api_success(data=result, message="Scenario reset")
 
 
 @app.get("/ops/system/organizations", tags=["System Admin"])

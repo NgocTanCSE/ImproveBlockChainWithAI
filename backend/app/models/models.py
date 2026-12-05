@@ -136,6 +136,7 @@ class Wallet(Base):
     flagged_by = Column(String(255), nullable=True)
     notes = Column(Text, nullable=True)
     chain_id = Column(String(50), default='ethereum', index=True)
+    scenario_id = Column(String(120), nullable=True, index=True)
     is_blacklisted = Column(Boolean, default=False)
     last_scanned_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -178,6 +179,7 @@ class Transaction(Base):
     flag_reason = Column(String(100), nullable=True)
     organization_id = Column(SA_UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True, index=True)
     chain_id = Column(String(50), default='ethereum', index=True)
+    scenario_id = Column(String(120), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
