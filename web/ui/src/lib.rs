@@ -21,6 +21,7 @@ pub fn App() -> impl IntoView {
                 <Route path=path!("/") view=|| view! { <Redirect path="/reporting/dashboard"/> } />
                 <Route path=path!("/login") view=pages::login::LoginPage />
                 <Route path=path!("/reporting/dashboard") view=pages::dashboard::DashboardPage />
+                <Route path=path!("/lab") view=pages::lab::LabPage />
                 <Route path=path!("/user") view=pages::user::UserIndexPage />
                 <Route path=path!("/user/dashboard") view=pages::user::UserDashboardPage />
                 <Route path=path!("/user/exchange") view=pages::user::UserExchangePage />

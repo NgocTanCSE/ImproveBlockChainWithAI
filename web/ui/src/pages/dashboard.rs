@@ -131,8 +131,8 @@ pub fn DashboardPage() -> impl IntoView {
                             match id {
                                 3 => view! {
                                     <ExternalRoutePanel
-                                        route="/user/exchange".to_string()
-                                        label="Sentinel Wallet".to_string()
+                                        route="/lab".to_string()
+                                        label="Wallet / Lab".to_string()
                                     />
                                 }.into_any(),
                                 20 => view! {

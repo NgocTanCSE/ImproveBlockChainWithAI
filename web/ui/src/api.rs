@@ -143,6 +143,35 @@ pub async fn fetch_json<T: DeserializeOwned>(path: &str, fallback: T) -> T {
     }
 }
 
+/// Send a JSON request and unwrap `{data}`; returns the error detail on non-2xx.
+pub async fn send_json<T: DeserializeOwned>(
+    method: &str,
+    path: &str,
+    body: Option<serde_json::Value>,
+) -> Result<T, String> {
+    let init = json_init(method, body)?;
+    let res = fetch_api(path, init).await?;
+    if !res.ok() {
+        let body = try_response_json(&res)
+            .await
+            .unwrap_or(serde_json::Value::Null);
+        return Err(extract_error_message(
+            &body,
+            &format!("Request failed ({})", res.status()),
+        ));
+    }
+    let payload = response_json(&res).await?;
+    unwrap_payload::<T>(&payload).ok_or_else(|| "invalid response payload".to_string())
+}
+
+/// POST JSON and unwrap `{data}`; returns the error detail on non-2xx.
+pub async fn post_json<T: DeserializeOwned>(
+    path: &str,
+    body: serde_json::Value,
+) -> Result<T, String> {
+    send_json("POST", path, Some(body)).await
+}
+
 /// Build a JSON `RequestInit` for POST/PUT/PATCH/DELETE.
 pub fn json_init(method: &str, body: Option<serde_json::Value>) -> Result<RequestInit, String> {
     let init = RequestInit::new();

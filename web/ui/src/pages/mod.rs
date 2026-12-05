@@ -5,6 +5,7 @@
 
 pub mod dashboard;
 pub mod insights;
+pub mod lab;
 pub mod login;
 pub mod stress;
 pub mod user;

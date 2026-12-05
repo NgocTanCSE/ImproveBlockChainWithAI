@@ -65,7 +65,7 @@ pub const FEATURES: &[FeatureDefinition] = &[
         label: "Wallet / Lab",
         group: GROUP_OPERATIONS,
         icon: "Wallet",
-        href: Some("/user/exchange"),
+        href: Some("/lab"),
     },
     FeatureDefinition {
         id: 4,
