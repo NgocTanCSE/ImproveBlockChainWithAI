@@ -326,7 +326,7 @@ fn KpiCard(
         <div class="flex flex-col gap-1">
             <span class="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">{label}</span>
             <span class=format!("font-mono text-[18px] font-semibold {color} flex items-baseline gap-1")>
-                {value.run(())}
+                {move || value.run(())}
                 {match unit {
                     Some(unit) => {
                         view! { <span class="font-sans text-[11px] font-normal text-ghost">{unit}</span> }
@@ -784,7 +784,7 @@ pub fn WalletInsightPage() -> impl IntoView {
                     </a>
                 </div>
 
-                {header_view()}
+                {header_view}
 
                 <div class="flex flex-wrap items-center gap-2">
                     {scan_button()}

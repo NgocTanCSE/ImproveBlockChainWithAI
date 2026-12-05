@@ -144,10 +144,7 @@ def append_decision_event(
     return decision_event_payload(row)
 
 
-def verify_decision_event(session: Session, event_id: str) -> Optional[Dict[str, Any]]:
-    row = _find_event(session, event_id)
-    if row is None:
-        return None
+def _row_is_valid(row: AuditLog) -> bool:
     payload = build_payload(
         action_type=row.action_type,
         entity_type=row.entity_type,
@@ -159,6 +156,29 @@ def verify_decision_event(session: Session, event_id: str) -> Optional[Dict[str,
         details=row.details or {},
     )
     expected = compute_hash(row.prev_hash, int(row.seq or 0), payload)
+    return bool(row.hash) and row.hash == expected
+
+
+def list_decision_events(session: Session, *, limit: int = 50) -> list[Dict[str, Any]]:
+    rows = (
+        session.query(AuditLog)
+        .filter(AuditLog.action_type == DECISION_EVENT_ACTION)
+        .order_by(AuditLog.seq.desc())
+        .limit(max(1, min(limit, 200)))
+        .all()
+    )
+    items = []
+    for row in rows:
+        event = decision_event_payload(row)
+        event["valid"] = _row_is_valid(row)
+        items.append(event)
+    return items
+
+
+def verify_decision_event(session: Session, event_id: str) -> Optional[Dict[str, Any]]:
+    row = _find_event(session, event_id)
+    if row is None:
+        return None
     event = decision_event_payload(row)
-    event["valid"] = bool(row.hash) and row.hash == expected
+    event["valid"] = _row_is_valid(row)
     return event

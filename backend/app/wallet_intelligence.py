@@ -567,6 +567,25 @@ def get_risk_payload(session: Session, address: str) -> Dict[str, Any]:
     return _assessment_payload(session, wallet, row)
 
 
+def _require_model_available() -> None:
+    """Fail closed when the model artifact is missing.
+
+    Heuristics alone would still produce a number, but that number no longer
+    means what the RiskResult contract promises. Refusing to scan is the honest
+    behaviour; callers can surface the 503 instead of treating a degraded score
+    as a real model verdict.
+    """
+    from ai.ai_engine import MLRiskPredictor
+
+    health = MLRiskPredictor().health()
+    if not bool(health.get("available")):
+        logger.error("Risk model unavailable; refusing to scan: %s", health)
+        raise HTTPException(
+            status_code=503,
+            detail="Risk model unavailable: refusing to score without model artifacts",
+        )
+
+
 def scan_wallet(
     session: Session,
     address: str,
@@ -636,6 +655,10 @@ def scan_wallet(
                 )
             )
             return _jsonable(payload)
+
+        # Model-first: never fall back to heuristics silently. A missing
+        # artifact is a 503, not a different kind of score.
+        _require_model_available()
 
         if not force:
             latest = _latest_assessment(session, wallet.id)

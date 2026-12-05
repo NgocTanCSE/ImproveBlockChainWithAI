@@ -205,7 +205,6 @@ pub fn OverviewPanel() -> impl IntoView {
     let overview = move || data.dashboard_stats.get().map(|stats| stats.overview);
     let alerts = move || data.recent_alerts.get();
     let blocked = move || data.blocked_transfers.get();
-    let flow = move || data.flow_stats.get();
     let critical_share = move || {
         let stats = data.dashboard_stats.get();
         let total = stats
@@ -288,14 +287,38 @@ pub fn OverviewPanel() -> impl IntoView {
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
                 <Kpi label="Wallets" value=format_compact(overview().map(|value| value.total_wallets).unwrap_or(0) as f64) hint="Monitored addresses" />
+                <Kpi label="Transactions" value=format_compact(overview().map(|value| value.total_transactions).unwrap_or(0) as f64) hint="Indexed rows" />
+                <Kpi label="Clusters" value=format_compact(overview().map(|value| value.total_clusters).unwrap_or(0) as f64) hint="Graph components" />
                 <Kpi label="Alerts" value=format_compact(data.total_alert_count.get() as f64) hint="All open signals" />
                 <Kpi label="Critical" value=format_compact(overview().map(|value| value.critical_alerts).unwrap_or(0) as f64) hint="Needs action" />
                 <Kpi label="Blocked" value=format_compact(data.total_blocked_count.get() as f64) hint="Held transfers" />
-                <Kpi label="Flow in" value=format_eth_units(flow().iter().map(|point| point.inflow).sum()) hint="Latest window" />
-                <Kpi label="Flow out" value=format_eth_units(flow().iter().map(|point| point.outflow).sum()) hint="Latest window" />
+                <Kpi label="Scan p95" value=format!("{:.0} ms", overview().map(|value| value.scan_latency_p95_ms).unwrap_or(0.0)) hint="Last 200 decisions" />
+                <Kpi label="Alerts today" value=format_compact(overview().map(|value| value.alerts_today).unwrap_or(0) as f64) hint="Since 00:00 UTC" />
             </div>
+
+            <Zone label="RISK DISTRIBUTION">
+                <ZoneBody>
+                    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        {move || {
+                            let value = overview();
+                            let critical = value.as_ref().map(|v| v.risk_critical).unwrap_or(0);
+                            let high = value.as_ref().map(|v| v.risk_high).unwrap_or(0);
+                            let medium = value.as_ref().map(|v| v.risk_medium).unwrap_or(0);
+                            let low = value.as_ref().map(|v| v.risk_low).unwrap_or(0);
+                            [
+                                ("Critical", ">= 85", critical),
+                                ("High", "70–84", high),
+                                ("Medium", "50–69", medium),
+                                ("Low", "< 50", low),
+                            ].into_iter().map(|(label, band, count)| view! {
+                                <Kpi label=label value=format_compact(count as f64) hint=band />
+                            }).collect_view()
+                        }}
+                    </div>
+                </ZoneBody>
+            </Zone>
 
             <div class="grid items-start gap-4 xl:grid-cols-2">
                 <Zone label="LIVE THREAT STREAM">
@@ -692,16 +715,72 @@ pub fn PolicyRulesPanel() -> impl IntoView {
 #[component]
 pub fn AuditPanel() -> impl IntoView {
     let data = expect_context::<DashboardData>();
+    let chain_valid = move || {
+        data.audit_verify
+            .get()
+            .and_then(|value| value.get("valid").and_then(|inner| inner.as_bool()))
+    };
     view! {
         <div class="flex flex-col gap-4">
-            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
                 {move || data.audit_completeness.get().map(|audit| view! {
                     <Kpi label="Completeness" value=format!("{:.1}%", audit.completeness_pct) hint="Required actions covered" />
                     <Kpi label="Present" value=audit.present_actions.to_string() hint="Audit actions seen" />
                     <Kpi label="Required" value=audit.required_actions.to_string() hint="Required set" />
                     <Kpi label="Period" value=format!("{}d", audit.period_days) hint="Lookback" />
                 })}
+                {move || chain_valid().map(|valid| view! {
+                    <Kpi label="Chain" value=if valid { "valid" } else { "broken" } hint="Hash chain" />
+                })}
             </div>
+            <div class="flex flex-wrap gap-2">
+                <a class="btn-ghost btn-sm" href="/api/ops/compliance/reporting/export?format=evidence&days=30">"Export evidence JSON"</a>
+                <a class="btn-ghost btn-sm" href="/api/ops/compliance/reporting/export?format=metrics&days=30">"Export metrics"</a>
+                <span class="font-mono text-[0.58rem] uppercase tracking-[0.06em] text-ghost">"Synthetic evidence; verify with scripts/verify_export.py"</span>
+            </div>
+            <Zone label="DECISION EVIDENCE">
+                <ZoneBody>
+                    {move || {
+                        let rows = data.evidence.get();
+                        if rows.is_empty() {
+                            return view! { <Empty message="No decision evidence returned by the API.".to_string() /> }.into_any();
+                        }
+                        view! {
+                            <Table>
+                                <TableHeader><TableRow>
+                                    <TableHead>"Event"</TableHead><TableHead>"Wallet"</TableHead>
+                                    <TableHead>"Decision"</TableHead><TableHead>"Risk"</TableHead>
+                                    <TableHead>"Policy"</TableHead><TableHead>"Chain"</TableHead>
+                                </TableRow></TableHeader>
+                                <TableBody>
+                                    {rows.into_iter().take(20).map(|event| {
+                                        let event_id = event.get("event_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                        let wallet = event.get("wallet").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                        let decision = event.get("decision").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                        let risk = event.get("risk").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                                        let policy = event.get("policy_version").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                        let valid = event.get("valid").and_then(|v| v.as_bool()).unwrap_or(false);
+                                        let variant = risk_variant(risk);
+                                        let policy_short = policy.split('@').next().unwrap_or(&policy).to_string();
+                                        view! {
+                                            <TableRow>
+                                                <TableCell><span class="font-mono text-[0.56rem] text-dim" title=event_id.clone()>{event_id.chars().take(10).collect::<String>()}</span></TableCell>
+                                                <TableCell>
+                                                    <a class="font-mono text-[0.58rem] text-hazard underline" href=format!("/insights/wallet/{wallet}")>{format_address_dash(Some(&wallet))}</a>
+                                                </TableCell>
+                                                <TableCell><span class="font-mono text-[0.56rem] text-dim">{decision}</span></TableCell>
+                                                <TableCell><Badge variant=variant>{format!("{risk:.0}")}</Badge></TableCell>
+                                                <TableCell><span class="font-mono text-[0.55rem] text-ghost">{policy_short}</span></TableCell>
+                                                <TableCell><Badge variant=if valid { "low" } else { "critical" }>{if valid { "valid" } else { "broken" }}</Badge></TableCell>
+                                            </TableRow>
+                                        }
+                                    }).collect_view()}
+                                </TableBody>
+                            </Table>
+                        }.into_any()
+                    }}
+                </ZoneBody>
+            </Zone>
             <Zone label="COMPLETENESS CHECKS">
                 <ZoneBody>
                     {move || {
@@ -1164,35 +1243,48 @@ pub fn DataIntegrityPanel() -> impl IntoView {
 pub fn WalletIntelligencePanel() -> impl IntoView {
     let data = expect_context::<DashboardData>();
     view! {
-        <Zone label="WALLET INTELLIGENCE">
+        <Zone label="CLUSTERS / NETWORK">
             <ZoneBody class="flex flex-col gap-3">
                 <p class="text-[12.5px] leading-relaxed text-dim">
-                    "Alerts with a wallet address link into the wallet intelligence surface."
+                    "Graph-first connected components over recent transactions. Behaviour similarity is a secondary, explainable signal."
                 </p>
                 {move || {
-                    let rows = data.recent_alerts.get();
+                    let rows = data.clusters.get();
                     if rows.is_empty() {
-                        view! { <Empty message="No wallet-linked alerts returned by the API.".to_string() /> }.into_any()
+                        view! { <Empty message="No graph clusters returned by the API.".to_string() /> }.into_any()
                     } else {
                         view! {
                             <Table>
                                 <TableHeader><TableRow>
-                                    <TableHead>"Wallet"</TableHead><TableHead>"Severity"</TableHead>
-                                    <TableHead>"Message"</TableHead><TableHead>"Detected"</TableHead>
+                                    <TableHead>"Cluster"</TableHead><TableHead>"Size"</TableHead>
+                                    <TableHead>"Max risk"</TableHead><TableHead>"Blacklisted"</TableHead>
+                                    <TableHead>"Members"</TableHead><TableHead>"Value"</TableHead>
+                                    <TableHead>"Open"</TableHead>
                                 </TableRow></TableHeader>
                                 <TableBody>
-                                    {rows.into_iter().map(|alert| {
-                                        let variant = risk_variant(alert.risk_score.unwrap_or(0.0));
+                                    {rows.into_iter().take(20).map(|cluster| {
+                                        let variant = risk_variant(cluster.max_risk);
+                                        let first = cluster.members.first().cloned().unwrap_or_default();
+                                        let member_links = cluster.members.iter().take(3).map(|address| {
+                                            let address = address.clone();
+                                            let href = format!("/insights/wallet/{address}");
+                                            view! {
+                                                <a class="font-mono text-[0.56rem] text-hazard underline" href=href>
+                                                    {format_address_dash(Some(&address))}
+                                                </a>
+                                            }
+                                        }).collect_view();
                                         view! {
                                             <TableRow>
+                                                <TableCell><span class="font-mono text-[0.58rem] text-dim">{cluster.id.chars().take(10).collect::<String>()}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.62rem] text-phosphor">{cluster.size}</span></TableCell>
+                                                <TableCell><Badge variant=variant>{format!("{:.0}", cluster.max_risk)}</Badge></TableCell>
+                                                <TableCell><span class="font-mono text-[0.6rem] text-dim">{cluster.blacklisted_count}</span></TableCell>
+                                                <TableCell><div class="flex flex-wrap gap-1.5">{member_links}</div></TableCell>
+                                                <TableCell><span class="font-mono text-[0.58rem] text-dim">{format_eth_units(cluster.total_value_eth)}</span></TableCell>
                                                 <TableCell>
-                                                    <a class="font-mono text-[0.62rem] text-hazard underline" href=format!("/insights/wallet/{}", alert.wallet_address)>
-                                                        {alert.wallet_address.clone()}
-                                                    </a>
+                                                    <a class="font-mono text-[0.58rem] text-hazard underline" href=format!("/insights/wallet/{first}")>"Graph"</a>
                                                 </TableCell>
-                                                <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
-                                                <TableCell><span class="text-[11px] text-dim">{alert.message.clone()}</span></TableCell>
-                                                <TableCell><span class="font-mono text-[0.58rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
                                             </TableRow>
                                         }
                                     }).collect_view()}

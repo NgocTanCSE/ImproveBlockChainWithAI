@@ -237,6 +237,20 @@ pub struct DashboardOverview {
     pub critical_alerts: i64,
     pub alerts_today: i64,
     pub total_blocked: i64,
+    #[serde(default)]
+    pub total_transactions: i64,
+    #[serde(default)]
+    pub total_clusters: i64,
+    #[serde(default)]
+    pub scan_latency_p95_ms: f64,
+    #[serde(default)]
+    pub risk_critical: i64,
+    #[serde(default)]
+    pub risk_high: i64,
+    #[serde(default)]
+    pub risk_medium: i64,
+    #[serde(default)]
+    pub risk_low: i64,
 }
 
 /// `DEFAULT_DASHBOARD_STATS` from the TS — the fallback returned on any error.
@@ -266,8 +280,39 @@ pub fn default_dashboard_stats() -> DashboardStats {
             critical_alerts: 0,
             alerts_today: 0,
             total_blocked: 0,
+            total_transactions: 0,
+            total_clusters: 0,
+            scan_latency_p95_ms: 0.0,
+            risk_critical: 0,
+            risk_high: 0,
+            risk_medium: 0,
+            risk_low: 0,
         },
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ClusterItem {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub size: i64,
+    #[serde(default)]
+    pub members: Vec<String>,
+    #[serde(default)]
+    pub max_risk: f64,
+    #[serde(default)]
+    pub blacklisted_count: i64,
+    #[serde(default)]
+    pub total_value_eth: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ClustersEnvelope {
+    #[serde(default)]
+    pub count: i64,
+    #[serde(default)]
+    pub clusters: Vec<ClusterItem>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -371,7 +416,7 @@ pub struct BlockedTransfer {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WalletBalance {
     pub address: String,
-    pub balance_wei: String,
+    pub balance_wei: i64,
     pub balance_eth: f64,
     pub risk_score: f64,
     pub total_transactions: i64,
@@ -499,6 +544,7 @@ pub struct WalletStats {
     pub sent_count: i64,
     pub received_count: i64,
     pub total_transactions: i64,
+    #[serde(default)]
     pub account_status: String,
     pub wallet_info: Option<WalletInfoSummary>,
 }
@@ -2244,6 +2290,13 @@ fn assistant_offline_response(
                 critical_alerts: 0,
                 alerts_today: 0,
                 total_blocked: 0,
+                total_transactions: 0,
+                total_clusters: 0,
+                scan_latency_p95_ms: 0.0,
+                risk_critical: 0,
+                risk_high: 0,
+                risk_medium: 0,
+                risk_low: 0,
             },
             top_risky_wallets: Vec::new(),
             wallet_focus: None,

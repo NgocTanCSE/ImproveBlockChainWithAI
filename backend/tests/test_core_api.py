@@ -28,6 +28,27 @@ def test_clusters_and_scan_alias(client, db, cleanup):
     db.commit()
     admin = make_user(db, "admin")
 
+    stats = client.get(
+        "/statistics/dashboard?chain=ethereum", headers=auth_headers(admin)
+    )
+    assert stats.status_code == 200, stats.text
+    overview = stats.json()["overview"]
+    for key in (
+        "total_wallets",
+        "total_transactions",
+        "total_clusters",
+        "scan_latency_p95_ms",
+        "risk_critical",
+        "risk_high",
+        "risk_medium",
+        "risk_low",
+    ):
+        assert key in overview
+
+    evidence = client.get("/evidence?limit=5", headers=auth_headers(admin))
+    assert evidence.status_code == 200, evidence.text
+    assert "items" in evidence.json()["data"]
+
     clusters = client.get("/clusters?limit=10", headers=auth_headers(admin))
     assert clusters.status_code == 200, clusters.text
     payload = clusters.json()["data"]
@@ -60,3 +81,24 @@ def test_clusters_and_scan_alias(client, db, cleanup):
     assert batch.status_code == 200, batch.text
     assert batch.json()["data"]["count"] == 0
     assert len(batch.json()["data"]["errors"]) == 1
+
+
+def test_scan_fails_closed_when_model_is_unavailable(client, db, cleanup, monkeypatch):
+    from ai.ai_engine import MLRiskPredictor
+    from app.models.models import Wallet
+
+    address = "0x" + "d" * 40
+    db.add(Wallet(address=address, account_status="active", risk_score=0.0))
+    db.commit()
+    admin = make_user(db, "admin")
+
+    monkeypatch.setattr(MLRiskPredictor, "health", lambda self: {"available": False})
+
+    response = client.post(
+        f"/scan/{address}",
+        json={"force": True, "tx_limit": 20, "window_days": 30, "chain": "ethereum"},
+        headers=auth_headers(admin),
+    )
+
+    assert response.status_code == 503, response.text
+    assert "model unavailable" in response.text.lower()

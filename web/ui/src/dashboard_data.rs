@@ -62,6 +62,7 @@ pub struct DashboardData {
     pub total_alert_count: RwSignal<i64>,
     pub blocked_transfers: RwSignal<Vec<api::BlockedTransfer>>,
     pub total_blocked_count: RwSignal<i64>,
+    pub clusters: RwSignal<Vec<api::ClusterItem>>,
 
     pub node_endpoints: RwSignal<Vec<api::NodeEndpointItem>>,
     pub pipeline_metrics: RwSignal<Vec<api::PipelineMetric>>,
@@ -85,6 +86,8 @@ pub struct DashboardData {
     pub control_effectiveness: RwSignal<Option<api::ControlEffectiveness>>,
     pub audit_completeness: RwSignal<Option<api::AuditCompleteness>>,
     pub audit_gaps: RwSignal<Option<api::AuditGap>>,
+    pub evidence: RwSignal<Vec<serde_json::Value>>,
+    pub audit_verify: RwSignal<Option<serde_json::Value>>,
 
     // Panel-local state kept here so re-rendering a panel after a poll does
     // not wipe an operator's draft/filter.
@@ -115,6 +118,7 @@ impl DashboardData {
             total_alert_count: RwSignal::new(0),
             blocked_transfers: RwSignal::new(Vec::new()),
             total_blocked_count: RwSignal::new(0),
+            clusters: RwSignal::new(Vec::new()),
             node_endpoints: RwSignal::new(Vec::new()),
             pipeline_metrics: RwSignal::new(Vec::new()),
             pipeline_summary: RwSignal::new(None),
@@ -134,6 +138,8 @@ impl DashboardData {
             control_effectiveness: RwSignal::new(None),
             audit_completeness: RwSignal::new(None),
             audit_gaps: RwSignal::new(None),
+            evidence: RwSignal::new(Vec::new()),
+            audit_verify: RwSignal::new(None),
             batch_csv: RwSignal::new(String::new()),
             batch_result: RwSignal::new(serde_json::Value::Null),
             batch_error: RwSignal::new(None),
@@ -226,6 +232,9 @@ impl DashboardData {
             effectiveness,
             completeness,
             gaps,
+            clusters,
+            evidence,
+            audit_verify,
         ) = futures::join!(
             fetch_items::<api::NodeEndpointItem>("/api/ops/system/node-endpoints?only_active=true"),
             fetch_items::<api::PipelineMetric>("/api/ops/system/pipeline-metrics?limit=12"),
@@ -266,6 +275,9 @@ impl DashboardData {
                 "/api/ops/compliance/reporting/audit-gaps?days=30",
                 None::<serde_json::Value>,
             ),
+            fetch_json::<api::ClustersEnvelope>("/api/clusters?limit=20&tx_limit=2000"),
+            fetch_items::<serde_json::Value>("/api/evidence?limit=20"),
+            fetch_json_opt("/api/ops/system/audit/verify", None::<serde_json::Value>,),
         );
 
         self.node_endpoints.set(node);
@@ -300,6 +312,9 @@ impl DashboardData {
             .set(completeness.and_then(|v| serde_json::from_value(v).ok()));
         self.audit_gaps
             .set(gaps.and_then(|v| serde_json::from_value(v).ok()));
+        self.clusters.set(clusters.clusters);
+        self.evidence.set(evidence);
+        self.audit_verify.set(audit_verify);
         Ok(())
     }
 }

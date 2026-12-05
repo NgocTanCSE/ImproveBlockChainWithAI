@@ -90,6 +90,27 @@ curl -X POST http://localhost:8000/auth/bootstrap-admin \
 Sau đó đăng nhập tại `/login`. Đăng ký công khai (`POST /auth/register`) luôn tạo role
 `user`; không có cách nào tự nâng quyền qua payload.
 
+### Demo fixture + evidence
+
+`/lab` là fixture manager cho test/demo (không phải ví production): chọn scenario,
+seed/reset, CRUD ví, xem report gần nhất. Scenario JSON nằm trong `scenarios/`.
+
+Một lệnh demo synthetic (reset → seed → scan → evidence):
+
+```bash
+SKIP_UP=1 ./scripts/demo.sh
+# hoặc đổi scenario/ví:
+SCENARIO=mixer-gateway WALLET=0x5200000000000000000000000000000000000001 \
+  SKIP_UP=1 ./scripts/demo.sh
+```
+
+Eval và load test ghi report vào `docs/reports/`:
+
+```bash
+PYTHONPATH=backend:. python scripts/eval_engine.py --scenario structuring-ring
+PYTHONPATH=backend:. python scripts/load_engine.py --wallets 10000 --tx-per-wallet 10 --cleanup
+```
+
 Các biến quan trọng:
 
 | Biến | Mặc định | Ý nghĩa |

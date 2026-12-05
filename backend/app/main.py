@@ -64,7 +64,7 @@ from sqlalchemy import func, case
 from app import schemas  # noqa: F401  # ensure schemas are imported for OpenAPI generation
 from app.core.database import get_db, ensure_schema
 from app.models.models import Wallet, Transaction, TokenTransfer, RiskAssessment, Blacklist, Alert, User, BlockedTransfer, UserWarning, AuditLog, FeedbackLabel, TransactionCase, NodeEndpoint, PipelineMetric, FeatureStoreConfig, ModelRegistry, PolicyRule, DiagnosticEvent, MoneyFlowSnapshot, Organization, ExchangeRate
-from app.decision_events import verify_decision_event
+from app.decision_events import list_decision_events, verify_decision_event
 from app.scenario_loader import (
     SCENARIO_RE,
     ScenarioError,
@@ -2461,6 +2461,45 @@ def get_dashboard_statistics(
 
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     alerts_today = database_session.query(Alert).filter(Alert.detected_at >= today_start).count()
+    total_transactions = (
+        database_session.query(Transaction)
+        .filter(Transaction.chain_id == canonical_chain)
+        .count()
+    )
+
+    risk_critical = sum(1 for wallet in all_wallets if float(wallet.risk_score or 0) >= 85)
+    risk_high = sum(
+        1 for wallet in all_wallets if 70 <= float(wallet.risk_score or 0) < 85
+    )
+    risk_medium = sum(
+        1 for wallet in all_wallets if 50 <= float(wallet.risk_score or 0) < 70
+    )
+    risk_low = max(len(all_wallets) - risk_critical - risk_high - risk_medium, 0)
+
+    # Graph-first cluster count over a bounded recent window; this keeps the
+    # dashboard cheap enough for the 2s poll while remaining real transaction data.
+    try:
+        from app.wallet_intelligence import _global_clusters
+
+        total_clusters = len(_global_clusters(database_session, limit=500, tx_limit=500))
+    except Exception:
+        total_clusters = 0
+
+    events = (
+        database_session.query(AuditLog)
+        .filter(AuditLog.action_type == "DECISION_EVENT")
+        .order_by(AuditLog.seq.desc())
+        .limit(200)
+        .all()
+    )
+    latencies = sorted(
+        float((event.details or {}).get("latency_ms") or 0.0) for event in events
+    )
+    if latencies:
+        index = min(len(latencies) - 1, max(0, int(len(latencies) * 0.95) - 1))
+        scan_latency_p95 = round(latencies[index], 2)
+    else:
+        scan_latency_p95 = 0.0
 
     return {
         "money_laundering": {
@@ -2486,7 +2525,14 @@ def get_dashboard_statistics(
             "total_alerts": total_alerts,
             "critical_alerts": critical_alerts,
             "alerts_today": alerts_today,
-            "total_blocked": total_blocked
+            "total_blocked": total_blocked,
+            "total_transactions": total_transactions,
+            "total_clusters": total_clusters,
+            "scan_latency_p95_ms": scan_latency_p95,
+            "risk_critical": risk_critical,
+            "risk_high": risk_high,
+            "risk_medium": risk_medium,
+            "risk_low": risk_low,
         }
     }
 
@@ -2966,6 +3012,20 @@ def verify_audit(
     """Walk the audit hash chain and report the first broken sequence."""
     result = verify_audit_chain(database_session)
     return api_success(data=result, message="Audit chain verified", legacy=result)
+
+
+@app.get("/evidence", tags=["Evidence"])
+def list_decision_evidence(
+    limit: int = 50,
+    database_session: Session = Depends(get_db),
+    _: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    """List recent decision events with a fresh hash verification."""
+    items = list_decision_events(database_session, limit=limit)
+    return api_success(
+        data={"count": len(items), "items": items},
+        message="Decision evidence listed",
+    )
 
 
 @app.get("/evidence/{event_id}", tags=["Evidence"])
