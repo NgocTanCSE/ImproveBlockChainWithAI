@@ -2,6 +2,8 @@
 # target/: cargo release+debug artifacts (hundreds of MB), compiled in the
 #          rust-builder stage itself.
 target/
+web/target/
+web/dist/
 node_modules/
 api/gateway/target/
 api/event-service/target/
