@@ -132,7 +132,7 @@ pub fn DialogContent(
                 {children()}
                 <button
                     type="button"
-                    class="absolute right-2.5 top-2.5 inline-flex h-6 w-6 items-center justify-center rounded-none border border-transparent text-ghost transition-colors hover:border-frame hover:text-hazard focus:outline-none disabled:pointer-events-none"
+                    class="absolute right-2.5 top-2.5 inline-flex h-6 w-6 items-center justify-center rounded-none border border-transparent text-ghost transition-colors hover:border-frame hover:text-hazard-text focus:outline-none disabled:pointer-events-none"
                     on:click=move |_| open.set(false)
                 >
                     <IconX />
@@ -211,7 +211,7 @@ pub fn DialogClose(
         <button
             type="button"
             class=cx(
-                "inline-flex h-6 w-6 items-center justify-center rounded-none border border-transparent text-ghost transition-colors hover:border-frame hover:text-hazard focus:outline-none disabled:pointer-events-none",
+                "inline-flex h-6 w-6 items-center justify-center rounded-none border border-transparent text-ghost transition-colors hover:border-frame hover:text-hazard-text focus:outline-none disabled:pointer-events-none",
                 class.as_deref(),
             )
             aria-label=label

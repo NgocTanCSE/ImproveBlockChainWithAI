@@ -82,7 +82,7 @@ pub fn DashboardPage() -> impl IntoView {
                                         "☰"
                                     </button>
                                     <div class="min-w-0">
-                                    <p class="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-hazard">
+                                    <p class="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-hazard-text">
                                         "Sentinel // live console"
                                     </p>
                                     <h1 class="console-title mt-1">{title}</h1>
@@ -112,7 +112,7 @@ pub fn DashboardPage() -> impl IntoView {
                 }}
 
                 {move || data_error.error.get().map(|message| view! {
-                    <div class="mx-4 mt-4 border-l-2 border-hazard bg-hazard-glass px-4 py-3 text-[12.5px] text-hazard md:mx-8">
+                    <div class="mx-4 mt-4 border-l-2 border-hazard bg-hazard-glass px-4 py-3 text-[12.5px] text-hazard-text md:mx-8">
                         {format!("Live data error: {message}")}
                     </div>
                 })}

@@ -1,9 +1,11 @@
 # Blockchain AI Sentinel
 
-Một **SOC console chạy local bằng Docker**. Định vị: **evidence layer** — lớp biến
-phát hiện của bạn thành bằng chứng được kiểm chứng (audit hash chain, signature,
-export + STR draft). Đây là **PoC / synthetic benchmark**, **không phải sản phẩm KYT/AML**
-production và không xử lý giao dịch thật (xem ADR-003).
+Một **wallet risk engine chạy local bằng Docker** — scan → detect → cluster → wallet
+analysis, cộng thêm **evidence layer** biến phát hiện thành bằng chứng kiểm chứng được
+(audit hash chain, signature, export + STR draft). Giao diện admin chỉ là surface mỏng;
+CRUD ví trong `/lab` chỉ là fixture cho test độ chính xác, load/endurance và demo.
+Đây là **PoC / synthetic benchmark**, **không phải sản phẩm KYT/AML** production và
+không xử lý giao dịch thật (xem ADR-003).
 
 ---
 
@@ -63,7 +65,8 @@ Một lớp (layer) chạy trên một máy:
 | PostgreSQL 16 | 5432 | Ledger giả lập, audit, case |
 | Anvil | 8545 | Chuỗi local cho injector (tuỳ chọn) |
 
-Luồng chuẩn: **alert → case → analyst review → 4-eyes cho FRAUD → audit → báo cáo**.
+Luồng engine: **scan → detect → cluster → wallet analysis → evidence**.
+Luồng điều tra (demo cũ): **alert → case → analyst review → 4-eyes cho FRAUD → audit → báo cáo**.
 UI hợp nhất một sidebar; không còn role-switcher client-side. Phân quyền nằm ở backend
 theo JWT role (`system_admin`, `ai_data_engineer`, `security_analyst`,
 `compliance_risk_manager`, `user`).

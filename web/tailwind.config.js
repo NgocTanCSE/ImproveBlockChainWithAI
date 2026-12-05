@@ -16,6 +16,7 @@ module.exports = {
         dim: "rgb(var(--dim-rgb) / <alpha-value>)",
         ghost: "rgb(var(--ghost-rgb) / <alpha-value>)",
         hazard: "rgb(var(--hazard-rgb) / <alpha-value>)",
+        "hazard-text": "rgb(var(--hazard-text-rgb) / <alpha-value>)",
         "hazard-dim": "rgb(var(--hazard-dim-rgb) / <alpha-value>)",
         "hazard-glass": "var(--hazard-glass)",
         "hazard-hair": "var(--hazard-hair)",

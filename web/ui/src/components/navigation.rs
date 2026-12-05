@@ -46,7 +46,7 @@ pub fn Sidebar(
         >
             <div class="flex h-20 items-center justify-between gap-2 border-b border-hair px-4">
                 <a href="/reporting/dashboard" class="flex min-w-0 items-center gap-3">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-hazard text-[15px] font-black text-white shadow-[0_10px_24px_-12px_rgba(255,74,28,0.9)]">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-hazard text-[15px] font-black text-phosphor shadow-[0_10px_24px_-12px_rgba(255,74,28,0.9)]">
                         "S"
                     </span>
                     {move || (!collapsed.get()).then(|| view! {
@@ -59,7 +59,7 @@ pub fn Sidebar(
                 <div class="flex items-center gap-1">
                     <button
                         type="button"
-                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost transition-colors hover:text-hazard lg:hidden"
+                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost transition-colors hover:text-hazard-text lg:hidden"
                         title="Close navigation"
                         on:click=move |_| mobile_open.set(false)
                     >
@@ -67,7 +67,7 @@ pub fn Sidebar(
                     </button>
                     <button
                         type="button"
-                        class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost transition-colors hover:text-hazard lg:flex"
+                        class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost transition-colors hover:text-hazard-text lg:flex"
                         title="Collapse sidebar"
                         on:click=move |_| collapsed.update(|value| *value = !*value)
                     >
@@ -108,7 +108,7 @@ pub fn Sidebar(
                                             href=href_for(feature.id)
                                             on:click=move |_| mobile_open.set(false)
                                             class=if active {
-                                                "group flex items-center gap-2.5 rounded-full bg-hazard px-3 py-2 text-[12.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(255,74,28,0.9)]"
+                                                "group flex items-center gap-2.5 rounded-full bg-hazard px-3 py-2 text-[12.5px] font-semibold text-phosphor shadow-[0_10px_22px_-14px_rgba(255,74,28,0.9)]"
                                             } else {
                                                 "group flex items-center gap-2.5 rounded-full px-3 py-2 text-[12.5px] font-medium text-dim transition-all hover:translate-x-1 hover:bg-[rgba(255,74,28,0.06)] hover:text-phosphor"
                                             }
@@ -141,7 +141,7 @@ pub fn Sidebar(
                 })}
                 <button
                     type="button"
-                    class="w-full rounded-full border border-frame bg-white px-3 py-2 font-mono text-[0.58rem] uppercase tracking-[0.08em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard"
+                    class="w-full rounded-full border border-frame bg-white px-3 py-2 font-mono text-[0.58rem] uppercase tracking-[0.08em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard-text"
                     on:click=move |ev| logout.run(ev)
                 >
                     {move || if collapsed.get() { "↩" } else { "Log out" }}

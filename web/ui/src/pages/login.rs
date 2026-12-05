@@ -15,7 +15,7 @@ use crate::components::label::Label;
 fn ShieldMark() -> impl IntoView {
     view! {
         <svg
-            class="h-4 w-4 text-hazard"
+            class="h-4 w-4 text-hazard-text"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -86,7 +86,7 @@ pub fn LoginPage() -> impl IntoView {
         <main class="flex min-h-[100dvh] items-center justify-center bg-canvas px-4 py-10 font-sans text-phosphor">
             <div class="w-full max-w-md rounded-[30px] border border-frame bg-panel shadow-[0_30px_80px_-30px_rgba(17,17,20,0.35)]">
                 <div class="flex items-center gap-3 border-b border-hair px-5 py-4">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-hazard text-white shadow-[0_10px_24px_-12px_rgba(255,74,28,0.9)]">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-hazard text-phosphor shadow-[0_10px_24px_-12px_rgba(255,74,28,0.9)]">
                         <ShieldMark />
                     </span>
                     <div class="min-w-0">
@@ -135,7 +135,7 @@ pub fn LoginPage() -> impl IntoView {
                         {move || {
                             let message = error.get().unwrap_or_default();
                             view! {
-                                <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard">
+                                <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard-text">
                                     {message}
                                 </p>
                             }

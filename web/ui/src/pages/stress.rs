@@ -97,7 +97,7 @@ fn IconRefresh(#[prop(optional, into)] class: Option<String>) -> impl IntoView {
 
 fn error_box(message: String) -> impl IntoView {
     view! {
-        <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.06em] text-hazard">
+        <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.06em] text-hazard-text">
             {message}
         </p>
     }
@@ -360,7 +360,7 @@ pub fn StressPage() -> impl IntoView {
         let running = status.get().running;
         let disabled = busy || running;
         view! {
-            <button type="button" class="inline-flex items-center justify-center gap-2 rounded-full bg-hazard px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50" disabled=disabled on:click=move |_| {
+            <button type="button" class="inline-flex items-center justify-center gap-2 rounded-full bg-hazard px-3 py-1.5 text-[12px] font-semibold text-phosphor disabled:opacity-50" disabled=disabled on:click=move |_| {
                 let rate = rate_text
                     .get()
                     .trim()
@@ -669,7 +669,7 @@ pub fn StressPage() -> impl IntoView {
                                                 let risk_score = json_f64(&account, "risk_score").unwrap_or(0.0);
                                                 let balance = format_eth_value(json_f64(&account, "balance_eth"));
                                                 let total_txs = json_i64(&account, "total_transactions").unwrap_or(0);
-                                                let risk_tone = if risk_score > 50.0 { "text-hazard" } else { "text-dim" };
+                                                let risk_tone = if risk_score > 50.0 { "text-hazard-text" } else { "text-dim" };
                                                 let address_text = address
                                                     .as_deref()
                                                     .map(|a| format_address_dash(Some(a)))
@@ -732,9 +732,9 @@ pub fn StressPage() -> impl IntoView {
                                     } else {
                                         view! {
                                             {rows.into_iter().map(|event| {
-                                                let risk_tone = if event.risk_score > 50.0 { "text-hazard" } else { "text-dim" };
+                                                let risk_tone = if event.risk_score > 50.0 { "text-hazard-text" } else { "text-dim" };
                                                 let hit_tone = if event.detected { "text-phosphor" } else { "text-ghost" };
-                                                let blocked_tone = if event.blocked { "text-hazard" } else { "text-ghost" };
+                                                let blocked_tone = if event.blocked { "text-hazard-text" } else { "text-ghost" };
                                                 let blocked_text = if event.blocked { "yes" } else { "--" };
                                                 let hit_text = if event.detected { "yes" } else { "no" };
                                                 view! {
@@ -806,7 +806,7 @@ pub fn StressPage() -> impl IntoView {
                         </div>
                         {move || match trace_error.get() {
                             Some(message) => view! {
-                                <p class="font-mono text-[0.62rem] text-hazard">{message}</p>
+                                <p class="font-mono text-[0.62rem] text-hazard-text">{message}</p>
                             }
                             .into_any(),
                             None => ().into_any(),
@@ -839,7 +839,7 @@ pub fn StressPage() -> impl IntoView {
                         </div>
                         {move || match scan_error.get() {
                             Some(message) => view! {
-                                <p class="font-mono text-[0.62rem] text-hazard">{message}</p>
+                                <p class="font-mono text-[0.62rem] text-hazard-text">{message}</p>
                             }
                             .into_any(),
                             None => ().into_any(),

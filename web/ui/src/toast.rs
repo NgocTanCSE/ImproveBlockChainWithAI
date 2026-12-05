@@ -32,9 +32,9 @@ impl ToastTone {
 pub fn toast_tone_class(tone: ToastTone) -> &'static str {
     match tone {
         ToastTone::Success => "border-l-phosphor border-frame bg-deck text-phosphor",
-        ToastTone::Error => "border-l-hazard border-hazard-hair bg-hazard-glass text-hazard",
+        ToastTone::Error => "border-l-hazard border-hazard-hair bg-hazard-glass text-hazard-text",
         ToastTone::Info => "border-l-dim border-frame bg-deck text-dim",
-        ToastTone::Warning => "border-l-hazard border-hazard-hair bg-deck text-hazard",
+        ToastTone::Warning => "border-l-hazard border-hazard-hair bg-deck text-hazard-text",
     }
 }
 

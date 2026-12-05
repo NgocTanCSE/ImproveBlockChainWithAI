@@ -32,7 +32,24 @@ check "healthz" 200 "$(status "$BASE_URL/healthz")"
 check "anonymous dashboard" 303 "$(status "$BASE_URL/reporting/dashboard")"
 check "anonymous api" 401 "$(status "$BASE_URL/api/statistics/dashboard?chain=ethereum")"
 check "login page" 200 "$(status "$BASE_URL/login")"
-check "wasm/js/css asset" 200 "$(status "$BASE_URL/styles.generated.css")"
+
+echo "== static assets =="
+index_html=$(curl -sS "$BASE_URL/login")
+for asset in $(printf '%s' "$index_html" | grep -oE '/(styles|ui)[.-][^"]+\.(css|js|wasm)' | sort -u); do
+  result=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$BASE_URL$asset")
+  asset_code=${result%% *}
+  asset_type=${result#* }
+  case "$asset" in
+    *.css) expected_type="text/css" ;;
+    *.js) expected_type="text/javascript" ;;
+    *.wasm) expected_type="application/wasm" ;;
+  esac
+  check "$asset" 200 "$asset_code"
+  case "$asset_type" in
+    "$expected_type"*) echo "PASS  $asset mime ($asset_type)" ;;
+    *) echo "FAIL  $asset mime expected $expected_type, got $asset_type"; fail=1 ;;
+  esac
+done
 
 echo "== login =="
 login_status=$(status -c "$COOKIE_JAR" -X POST "$BASE_URL/api/auth/login" \

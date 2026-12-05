@@ -35,7 +35,7 @@ const USER_NAV: [(&str, &str); 8] = [
 
 fn error_box(message: String) -> impl IntoView {
     view! {
-        <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard">
+        <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard-text">
             {message}
         </p>
     }
@@ -87,7 +87,7 @@ pub fn UserShell(children: Children) -> impl IntoView {
                 }>
                     <div class="flex items-center gap-2.5 border-b border-frame px-3 py-3">
                         <div class="flex h-7 w-7 items-center justify-center border border-hazard-hair bg-hazard-glass">
-                            <span class="font-mono text-[0.7rem] text-hazard">"S"</span>
+                            <span class="font-mono text-[0.7rem] text-hazard-text">"S"</span>
                         </div>
                         <div class="min-w-0 flex-1">
                             <p class="truncate font-mono text-[0.7rem] font-bold uppercase tracking-[0.08em] text-phosphor">
@@ -137,7 +137,7 @@ pub fn UserShell(children: Children) -> impl IntoView {
                         <p class="text-dim">"Authenticated session"</p>
                         <button
                             type="button"
-                            class="mt-2 w-full border border-frame px-2 py-1 text-[0.6rem] uppercase tracking-[0.06em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard"
+                            class="mt-2 w-full border border-frame px-2 py-1 text-[0.6rem] uppercase tracking-[0.06em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard-text"
                             on:click=move |ev| logout.run(ev)
                         >
                             "Log out"
@@ -245,7 +245,7 @@ pub fn UserDashboardPage() -> impl IntoView {
                 <ZoneCell>
                     <div class="bg-panel px-3 py-2">
                         <p class="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">"Blocked"</p>
-                        <p class="font-mono text-[20px] text-hazard">
+                        <p class="font-mono text-[20px] text-hazard-text">
                             {move || summary().map(|value| value.total_blocked.to_string()).unwrap_or_else(|| "—".to_string())}
                         </p>
                     </div>
@@ -456,7 +456,7 @@ fn user_tx_table(transactions: Vec<UserTransaction>, from_demo: &'static str) ->
                         <TableRow>
                             <TableCell><span class="font-mono text-[0.6rem] text-dim">{format_address(Some(&tx.tx_hash), 8)}</span></TableCell>
                             <TableCell>
-                                <span class=if incoming { "font-mono text-[0.6rem] uppercase text-phosphor" } else { "font-mono text-[0.6rem] uppercase text-hazard" }>
+                                <span class=if incoming { "font-mono text-[0.6rem] uppercase text-phosphor" } else { "font-mono text-[0.6rem] uppercase text-hazard-text" }>
                                     {if incoming { "received" } else { "sent" }}
                                 </span>
                             </TableCell>
@@ -583,7 +583,7 @@ pub fn UserTransactionsPage() -> impl IntoView {
                             view! {
                                 <button
                                     type="button"
-                                    class=move || if active() { "border border-hazard bg-elev px-2 py-1 font-mono text-[0.6rem] uppercase text-hazard" } else { "border border-frame px-2 py-1 font-mono text-[0.6rem] uppercase text-dim" }
+                                    class=move || if active() { "border border-hazard bg-elev px-2 py-1 font-mono text-[0.6rem] uppercase text-hazard-text" } else { "border border-frame px-2 py-1 font-mono text-[0.6rem] uppercase text-dim" }
                                     on:click=move |_| direction.set(value.to_string())
                                 >
                                     {value}
@@ -627,7 +627,7 @@ fn WalletTransactionsView(rows: Vec<WalletTransaction>) -> impl IntoView {
                 <TableRow>
                     <TableCell><span class="font-mono text-[0.6rem] text-dim">{format_address(Some(&tx.tx_hash), 8)}</span></TableCell>
                     <TableCell>
-                        <span class=if sent { "font-mono text-[0.6rem] uppercase text-hazard" } else { "font-mono text-[0.6rem] uppercase text-phosphor" }>
+                        <span class=if sent { "font-mono text-[0.6rem] uppercase text-hazard-text" } else { "font-mono text-[0.6rem] uppercase text-phosphor" }>
                             {if sent { "sent" } else { "received" }}
                         </span>
                     </TableCell>
@@ -721,7 +721,7 @@ pub fn UserHistoryPage() -> impl IntoView {
                     view! {
                         <button
                             type="button"
-                            class=move || if active() { "border-b-2 border-hazard px-3 py-2 font-mono text-[0.62rem] uppercase text-hazard" } else { "border-b-2 border-transparent px-3 py-2 font-mono text-[0.62rem] uppercase text-ghost" }
+                            class=move || if active() { "border-b-2 border-hazard px-3 py-2 font-mono text-[0.62rem] uppercase text-hazard-text" } else { "border-b-2 border-transparent px-3 py-2 font-mono text-[0.62rem] uppercase text-ghost" }
                             on:click=move |_| tab.set(value.to_string())
                         >
                             {value}

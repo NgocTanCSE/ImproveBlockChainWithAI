@@ -118,7 +118,7 @@ pub fn ExternalRoutePanel(
             </p>
             <a
                 href=route
-                class="inline-flex items-center gap-2 rounded-full bg-hazard px-5 py-2.5 text-[12.5px] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(255,74,28,0.85)]"
+                class="inline-flex items-center gap-2 rounded-full bg-hazard px-5 py-2.5 text-[12.5px] font-semibold text-phosphor shadow-[0_10px_24px_-12px_rgba(255,74,28,0.85)]"
             >
                 {format!("Open {label}")}
             </a>
@@ -134,7 +134,7 @@ pub fn SettingsEmptyPanel() -> impl IntoView {
                 <p class="text-[13px] leading-relaxed text-dim">
                     "Settings is not rendered as an inline panel on this surface."
                 </p>
-                <a class="text-[12.5px] text-hazard underline" href="/reporting/dashboard?feature=0">
+                <a class="text-[12.5px] text-hazard-text underline" href="/reporting/dashboard?feature=0">
                     "Back to Live Overview"
                 </a>
             </ZoneBody>
@@ -262,7 +262,7 @@ pub fn OverviewPanel() -> impl IntoView {
                         </div>
                     </div>
                     <div class="min-w-0">
-                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-hazard">"Risk posture"</p>
+                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-hazard-text">"Risk posture"</p>
                         <h2 class="mt-1 text-xl font-black tracking-[-0.04em] text-phosphor">"Live exposure"</h2>
                         <p class="mt-1 text-[11.5px] leading-relaxed text-ghost">
                             "Critical share of open alerts, straight from the live API."
@@ -341,7 +341,7 @@ pub fn OverviewPanel() -> impl IntoView {
                                                     <TableRow>
                                                         <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
                                                         <TableCell>
-                                                            <a class="font-mono text-[0.6rem] text-dim hover:text-hazard" href=format!("/insights/wallet/{}", alert.wallet_address)>
+                                                            <a class="font-mono text-[0.6rem] text-dim hover:text-hazard-text" href=format!("/insights/wallet/{}", alert.wallet_address)>
                                                                 {format_address_dash(Some(&alert.wallet_address))}
                                                             </a>
                                                         </TableCell>
@@ -467,7 +467,7 @@ pub fn ScanConsolePanel() -> impl IntoView {
                     </button>
                 </div>
                 {move || error.get().map(|message| view! {
-                    <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] leading-relaxed text-hazard">
+                    <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] leading-relaxed text-hazard-text">
                         {message}
                     </p>
                 })}
@@ -576,7 +576,7 @@ pub fn AlertQueuePanel() -> impl IntoView {
                                                 <TableRow>
                                                     <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
                                                     <TableCell>
-                                                        <a class="font-mono text-[0.6rem] text-dim hover:text-hazard" href=format!("/insights/wallet/{}", alert.wallet_address)>
+                                                        <a class="font-mono text-[0.6rem] text-dim hover:text-hazard-text" href=format!("/insights/wallet/{}", alert.wallet_address)>
                                                             {format_address_dash(Some(&alert.wallet_address))}
                                                         </a>
                                                     </TableCell>
@@ -635,7 +635,7 @@ pub fn CaseQueuePanel() -> impl IntoView {
                                             view! {
                                                 <TableRow>
                                                     <TableCell>
-                                                        <a class="font-mono text-[0.6rem] text-dim hover:text-hazard" href=format!("/insights/case/{}", item.tx_hash)>
+                                                        <a class="font-mono text-[0.6rem] text-dim hover:text-hazard-text" href=format!("/insights/case/{}", item.tx_hash)>
                                                             {format_address_dash(Some(&item.tx_hash))}
                                                         </a>
                                                     </TableCell>
@@ -766,7 +766,7 @@ pub fn AuditPanel() -> impl IntoView {
                                             <TableRow>
                                                 <TableCell><span class="font-mono text-[0.56rem] text-dim" title=event_id.clone()>{event_id.chars().take(10).collect::<String>()}</span></TableCell>
                                                 <TableCell>
-                                                    <a class="font-mono text-[0.58rem] text-hazard underline" href=format!("/insights/wallet/{wallet}")>{format_address_dash(Some(&wallet))}</a>
+                                                    <a class="font-mono text-[0.58rem] text-hazard-text underline" href=format!("/insights/wallet/{wallet}")>{format_address_dash(Some(&wallet))}</a>
                                                 </TableCell>
                                                 <TableCell><span class="font-mono text-[0.56rem] text-dim">{decision}</span></TableCell>
                                                 <TableCell><Badge variant=variant>{format!("{risk:.0}")}</Badge></TableCell>
@@ -868,14 +868,14 @@ pub fn BatchUploadPanel() -> impl IntoView {
                     <div class="flex items-center gap-2">
                         <button
                             type="button"
-                            class="rounded-full bg-hazard px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
+                            class="rounded-full bg-hazard px-4 py-2 text-[12px] font-semibold text-phosphor disabled:opacity-50"
                             disabled=move || busy.get()
                             on:click=move |ev| submit.run(ev)
                         >
                             {move || if busy.get() { "Uploading…" } else { "Submit batch" }}
                         </button>
                         {move || error.get().map(|message| view! {
-                            <span class="text-[11.5px] text-hazard">{message}</span>
+                            <span class="text-[11.5px] text-hazard-text">{message}</span>
                         })}
                     </div>
                 </ZoneBody>
@@ -1269,7 +1269,7 @@ pub fn WalletIntelligencePanel() -> impl IntoView {
                                             let address = address.clone();
                                             let href = format!("/insights/wallet/{address}");
                                             view! {
-                                                <a class="font-mono text-[0.56rem] text-hazard underline" href=href>
+                                                <a class="font-mono text-[0.56rem] text-hazard-text underline" href=href>
                                                     {format_address_dash(Some(&address))}
                                                 </a>
                                             }
@@ -1283,7 +1283,7 @@ pub fn WalletIntelligencePanel() -> impl IntoView {
                                                 <TableCell><div class="flex flex-wrap gap-1.5">{member_links}</div></TableCell>
                                                 <TableCell><span class="font-mono text-[0.58rem] text-dim">{format_eth_units(cluster.total_value_eth)}</span></TableCell>
                                                 <TableCell>
-                                                    <a class="font-mono text-[0.58rem] text-hazard underline" href=format!("/insights/wallet/{first}")>"Graph"</a>
+                                                    <a class="font-mono text-[0.58rem] text-hazard-text underline" href=format!("/insights/wallet/{first}")>"Graph"</a>
                                                 </TableCell>
                                             </TableRow>
                                         }

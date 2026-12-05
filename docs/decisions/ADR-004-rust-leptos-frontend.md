@@ -42,7 +42,7 @@ runtime.
 - `cargo test` covers the server contract (cookie attributes, Bearer injection,
   303/401 matrix, 502 on backend outage) and the UI library (golden fixtures,
   formatters, wallet analytics/layout). Docker E2E (`scripts/e2e_web.sh`) covers
-  login, all 16 routes, the `/api` proxy and logout.
+  login, all routed pages, the `/api` proxy, static-asset MIME types and logout.
 - The UI is CSR only. There is no SSR/streaming; first paint is the static shell.
 - The visual system is a light 60/30/10 palette (paper / ink / accent orange)
   with large radii and strong entrance/hover motion, replacing the earlier dark

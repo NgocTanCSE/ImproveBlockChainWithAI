@@ -47,7 +47,7 @@ pub fn GlobalAssistantWidget() -> impl IntoView {
         <>
             <button
                 type="button"
-                class="assistant-layer fixed bottom-5 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-hazard text-[18px] font-black text-white shadow-[0_18px_40px_-16px_rgba(255,74,28,0.95)] transition-transform hover:scale-105"
+                class="assistant-layer fixed bottom-5 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-hazard text-[18px] font-black text-phosphor shadow-[0_18px_40px_-16px_rgba(255,74,28,0.95)] transition-transform hover:scale-105"
                 aria-label="Open assistant"
                 on:click=move |_| open.update(|value| *value = !*value)
             >
@@ -68,7 +68,7 @@ pub fn GlobalAssistantWidget() -> impl IntoView {
                         </div>
                         <button
                             type="button"
-                            class="h-7 w-7 rounded-full border border-frame text-[12px] text-ghost hover:text-hazard"
+                            class="h-7 w-7 rounded-full border border-frame text-[12px] text-ghost hover:text-hazard-text"
                             on:click=move |_| open.set(false)
                         >
                             "×"
@@ -88,7 +88,7 @@ pub fn GlobalAssistantWidget() -> impl IntoView {
                                 let user = role == "user";
                                 view! {
                                     <div class=if user {
-                                        "ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-hazard px-3 py-2 text-[12px] leading-relaxed text-white"
+                                        "ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-hazard px-3 py-2 text-[12px] leading-relaxed text-phosphor"
                                     } else {
                                         "mr-auto max-w-[90%] rounded-2xl rounded-bl-md bg-elev px-3 py-2 text-[12px] leading-relaxed text-dim"
                                     }>
@@ -112,7 +112,7 @@ pub fn GlobalAssistantWidget() -> impl IntoView {
                         />
                         <button
                             type="button"
-                            class="rounded-full bg-hazard px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-40"
+                            class="rounded-full bg-hazard px-3 py-2 text-[11px] font-semibold text-phosphor disabled:opacity-40"
                             disabled=move || busy.get()
                             on:click=move |ev| send.run(ev)
                         >

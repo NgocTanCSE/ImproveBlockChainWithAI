@@ -13,7 +13,7 @@ pub fn Readout(
 ) -> impl IntoView {
     let tone = if tone.is_empty() { "default" } else { tone };
     let color = if tone == "hazard" {
-        "text-hazard"
+        "text-hazard-text"
     } else if tone == "dim" {
         "text-dim"
     } else {

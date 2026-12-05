@@ -12,9 +12,9 @@ pub fn button_variant_class(variant: &str) -> &'static str {
         "outline" => "btn-ghost border border-frame hover:border-frame/60",
         "secondary" => "btn-ghost border border-frame/60",
         "ghost" => "btn-ghost border border-transparent",
-        "link" => "text-hazard underline-offset-4 hover:underline bg-transparent border border-transparent",
+        "link" => "text-hazard-text underline-offset-4 hover:underline bg-transparent border border-transparent",
         "neon" => "btn-ghost border border-frame text-dim hover:text-phosphor",
-        "neon-red" => "btn-ghost border border-frame text-hazard hover:bg-hazard-glass",
+        "neon-red" => "btn-ghost border border-frame text-hazard-text hover:bg-hazard-glass",
         "neon-green" => "btn-ghost border border-frame text-dim hover:text-phosphor",
         _ => "btn-primary border border-hazard-dim",
     }

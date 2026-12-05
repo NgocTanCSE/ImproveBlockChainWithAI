@@ -47,7 +47,7 @@ pub fn WalletIdentity(
             </div>
             <div class="text-right">
                 <p class="font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost">"Headline risk"</p>
-                <p class="font-mono text-[32px] leading-none text-hazard">
+                <p class="font-mono text-[32px] leading-none text-hazard-text">
                     {format!("{:.1}", result.headline_score)}
                     <span class="text-[0.8rem] text-ghost">"%"</span>
                 </p>

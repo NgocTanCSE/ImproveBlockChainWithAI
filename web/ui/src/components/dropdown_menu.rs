@@ -119,7 +119,7 @@ pub fn DropdownMenuItem(
             role="menuitem"
             attr:data-disabled=if disabled { "true" } else { "false" }
             class=cx(
-                "relative flex cursor-default select-none items-center rounded-none px-2 py-1.5 font-mono text-[0.68rem] uppercase tracking-[0.04em] outline-none transition-colors focus:bg-elev focus:text-hazard data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+                "relative flex cursor-default select-none items-center rounded-none px-2 py-1.5 font-mono text-[0.68rem] uppercase tracking-[0.04em] outline-none transition-colors focus:bg-elev focus:text-hazard-text data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
                 class.as_deref(),
             )
             disabled=disabled
@@ -154,7 +154,7 @@ pub fn DropdownMenuCheckboxItem(
             attr:aria-checked=move || if checked.get() { "true" } else { "false" }
             attr:data-disabled=if disabled { "true" } else { "false" }
             class=cx3(
-                "relative flex cursor-default select-none items-center rounded-none py-1.5 pl-8 pr-2 font-mono text-[0.68rem] uppercase tracking-[0.04em] outline-none transition-colors focus:bg-elev focus:text-hazard data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+                "relative flex cursor-default select-none items-center rounded-none py-1.5 pl-8 pr-2 font-mono text-[0.68rem] uppercase tracking-[0.04em] outline-none transition-colors focus:bg-elev focus:text-hazard-text data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
                 inset.unwrap_or(false).then_some("pl-12"),
                 class.as_deref(),
             )
@@ -199,7 +199,7 @@ pub fn DropdownMenuRadioItem(
             attr:aria-checked=move || if checked.get() { "true" } else { "false" }
             attr:data-disabled=if disabled { "true" } else { "false" }
             class=cx3(
-                "relative flex cursor-default select-none items-center rounded-none py-1.5 pl-8 pr-2 font-mono text-[0.68rem] uppercase tracking-[0.04em] outline-none transition-colors focus:bg-elev focus:text-hazard data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+                "relative flex cursor-default select-none items-center rounded-none py-1.5 pl-8 pr-2 font-mono text-[0.68rem] uppercase tracking-[0.04em] outline-none transition-colors focus:bg-elev focus:text-hazard-text data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
                 inset.unwrap_or(false).then_some("pl-12"),
                 class.as_deref(),
             )

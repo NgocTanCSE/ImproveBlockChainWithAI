@@ -29,7 +29,7 @@ pub fn WalletTransactions(
             <TableBody>
                 {rows.into_iter().map(|tx| {
                     let sent = matches!(&tx.direction, WalletTransactionDirection::Sent);
-                    let direction_class = if sent { "text-hazard" } else { "text-phosphor" };
+                    let direction_class = if sent { "text-hazard-text" } else { "text-phosphor" };
                     let risk_variant = if tx.counterparty_risk >= 70.0 { "critical" } else if tx.counterparty_risk >= 50.0 { "high" } else { "outline" };
                     view! {
                         <TableRow>

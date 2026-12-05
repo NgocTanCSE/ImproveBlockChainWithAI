@@ -67,7 +67,7 @@ pub fn TabsTrigger(
     let trigger_classes = move || {
         cx3(
             "inline-flex items-center justify-center whitespace-nowrap rounded-none border-b-2 border-transparent px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-[0.06em] text-ghost transition-colors hover:text-phosphor focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40",
-            is_active().then_some("border-hazard bg-elev text-hazard"),
+            is_active().then_some("border-hazard bg-elev text-hazard-text"),
             class.as_deref(),
         )
     };

@@ -21,7 +21,7 @@ pub fn NotFound() -> impl IntoView {
                 <h1 class="mt-2 font-mono text-lg uppercase tracking-[0.06em] text-phosphor">
                     "Route not found"
                 </h1>
-                <a class="mt-4 inline-block text-hazard underline" href="/reporting/dashboard">
+                <a class="mt-4 inline-block text-hazard-text underline" href="/reporting/dashboard">
                     "Return to dashboard"
                 </a>
             </div>

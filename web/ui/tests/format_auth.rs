@@ -101,7 +101,7 @@ fn format_number_returns_zero_for_null() {
 
 #[test]
 fn get_risk_color_maps_score_ranges() {
-    assert_eq!(get_risk_color(95.0), "text-hazard");
+    assert_eq!(get_risk_color(95.0), "text-hazard-text");
     assert_eq!(get_risk_color(80.0), "text-hazard-dim");
     assert_eq!(get_risk_color(60.0), "text-dim");
     assert_eq!(get_risk_color(30.0), "text-ghost");
@@ -124,7 +124,7 @@ fn get_status_color_maps_status_strings() {
     assert!(get_status_color("active").contains("text-dim"));
     assert!(get_status_color("under_review").contains("text-dim"));
     assert!(get_status_color("suspended").contains("text-hazard-dim"));
-    assert!(get_status_color("frozen").contains("text-hazard"));
+    assert!(get_status_color("frozen").contains("text-hazard-text"));
 }
 
 #[test]

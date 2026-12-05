@@ -62,7 +62,7 @@ pub fn DetailRow(
             <span class="shrink-0 uppercase tracking-[0.06em] text-ghost">
                 {label()}
             </span>
-            <span class=if hazard { "text-right text-hazard break-all" } else { "text-right text-phosphor break-all" }>
+            <span class=if hazard { "text-right text-hazard-text break-all" } else { "text-right text-phosphor break-all" }>
                 {value()}
             </span>
         </div>

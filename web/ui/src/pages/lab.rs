@@ -234,7 +234,7 @@ pub fn LabPage() -> impl IntoView {
             <div class="mx-auto flex w-full max-w-[1280px] min-w-0 flex-col gap-4">
                 <header class="flex flex-wrap items-end justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-hazard">
+                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-hazard-text">
                             "Sentinel // lab"
                         </p>
                         <h1 class="console-title mt-1">"Lab / Fixtures"</h1>
@@ -291,7 +291,7 @@ pub fn LabPage() -> impl IntoView {
                         </div>
 
                         {move || error.get().map(|message| view! {
-                            <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard">
+                            <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard-text">
                                 {message}
                             </p>
                         })}
@@ -388,7 +388,7 @@ pub fn LabPage() -> impl IntoView {
                             <Button variant="destructive" size="sm" disabled=wallet_busy.get() on_click=delete_wallet.clone()>"Delete"</Button>
                         </div>
                         {move || wallet_error.get().map(|message| view! {
-                            <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard">
+                            <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard-text">
                                 {message}
                             </p>
                         })}

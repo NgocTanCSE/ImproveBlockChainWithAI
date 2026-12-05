@@ -14,7 +14,7 @@
 fn tw_group(class: &str) -> Option<String> {
     // Group key: the prefix before the first digit/`[` (p-4 → p, text-[...] →
     // text); for digit-less classes the prefix before the first hyphen
-    // (text-hazard → text, font-mono → font), mirroring tailwind-merge's
+    // (text-hazard-text → text, font-mono → font), mirroring tailwind-merge's
     // conflict groups. Classes without either are their own group.
     let end = class
         .find(|c: char| c.is_ascii_digit() || c == '[')
@@ -212,7 +212,7 @@ pub fn format_address_dash(address: Option<&str>) -> String {
 
 pub fn get_risk_color(score: f64) -> &'static str {
     if score >= 90.0 {
-        "text-hazard"
+        "text-hazard-text"
     } else if score >= 70.0 {
         "text-hazard-dim"
     } else if score >= 50.0 {
@@ -248,7 +248,7 @@ pub fn get_status_color(status: &str) -> &'static str {
     match status {
         "active" | "under_review" => "text-dim bg-hair border-frame",
         "suspended" => "text-hazard-dim bg-hazard-glass border-hazard-hair",
-        "frozen" => "text-hazard bg-hazard-glass border-hazard-hair",
+        "frozen" => "text-hazard-text bg-hazard-glass border-hazard-hair",
         _ => "text-ghost bg-panel border-frame",
     }
 }
@@ -367,7 +367,7 @@ pub fn metric_block_tone(tone: Option<&str>, value: &str) -> &'static str {
     let is_zero = numeric.parse::<f64>().map(|n| n == 0.0).unwrap_or(false);
     let normalized = tone.unwrap_or("").to_lowercase();
     if HAZARD_TONES.contains(&normalized.as_str()) && !is_zero {
-        "text-hazard"
+        "text-hazard-text"
     } else if NEUTRAL_TONES.contains(&normalized.as_str()) {
         "text-ghost"
     } else {

@@ -17,6 +17,9 @@ fail-open behaviours.
 - One `screen_transfer()` used by `/send`, `/send-with-warning`, `/transfer/protected`
   and `/transfers/batch`.
 - Any failure reading blacklist/risk raises HTTP 503 and writes no transaction.
+- Wallet scans require a loadable model artifact. If `MLRiskPredictor.health()`
+  reports `available=false`, `/scan` and `/scan/batch` refuse to score (503)
+  instead of silently returning heuristic-only numbers.
 - Authentication is mandatory by default. Anonymous requests get 401, non-admin requests
   to admin routes get 403. `AUTH_DISABLED=true` is accepted only in dev/local/test.
 - JWT secret comes from the environment; there is no hardcoded fallback.

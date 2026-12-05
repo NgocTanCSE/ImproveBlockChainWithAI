@@ -97,7 +97,7 @@ fn IconArrowLeft(#[prop(optional, into)] class: Option<String>) -> impl IntoView
 
 fn error_box(message: String) -> impl IntoView {
     view! {
-        <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] leading-relaxed text-hazard">
+        <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] leading-relaxed text-hazard-text">
             {message}
         </p>
     }
@@ -316,7 +316,7 @@ fn KpiCard(
 ) -> impl IntoView {
     let tone = if tone.is_empty() { "default" } else { tone };
     let color = if tone == "hazard" {
-        "text-hazard"
+        "text-hazard-text"
     } else if tone == "dim" {
         "text-dim"
     } else {
@@ -366,7 +366,7 @@ pub fn WalletInsightPage() -> impl IntoView {
                     </nav>
                     <Zone label="INVALID ADDRESS">
                         <ZoneBody class="flex flex-col items-center gap-4 py-16 text-center">
-                            <p class="max-w-lg break-all font-mono text-[15px] text-hazard">
+                            <p class="max-w-lg break-all font-mono text-[15px] text-hazard-text">
                                 {raw_address.clone()}
                             </p>
                             <p class="max-w-md text-[13px] leading-relaxed text-dim">
@@ -470,7 +470,7 @@ pub fn WalletInsightPage() -> impl IntoView {
                             None => ().into_any(),
                         }}
                         {move || match errors.get().get("balance").cloned() {
-                            Some(message) => view! { <p class="text-[12.5px] text-hazard">{message}</p> }
+                            Some(message) => view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }
                                 .into_any(),
                             None => ().into_any(),
                         }}
@@ -489,7 +489,7 @@ pub fn WalletInsightPage() -> impl IntoView {
                     <div class="mt-2 flex items-center gap-2">
                         <Spinner label="Fetching assessment" />
                         {move || match errors.get().get("risk").cloned() {
-                            Some(message) => view! { <p class="text-[12.5px] text-hazard">{message}</p> }
+                            Some(message) => view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }
                                 .into_any(),
                             None => ().into_any(),
                         }}
@@ -567,7 +567,7 @@ pub fn WalletInsightPage() -> impl IntoView {
         match risk.get() {
         Some(result) => view! { <WalletVerdict result=result /> }.into_any(),
         None => match errors.get().get("risk").cloned() {
-            Some(message) => view! { <p class="text-[12.5px] text-hazard">{message}</p> }.into_any(),
+            Some(message) => view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }.into_any(),
             None => {
                 view! { <div class="flex items-center gap-2"><Spinner label="Fetching assessment" /></div> }
                     .into_any()
@@ -585,7 +585,7 @@ pub fn WalletInsightPage() -> impl IntoView {
         match network.get() {
         Some(net) => view! { <WalletCounterpartyMix network=net /> }.into_any(),
         None => match errors.get().get("network").cloned() {
-            Some(message) => view! { <p class="text-[12.5px] text-hazard">{message}</p> }.into_any(),
+            Some(message) => view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }.into_any(),
             None => {
                 view! { <div class="flex items-center gap-2"><Spinner label="Loading network" /></div> }
                     .into_any()
@@ -598,7 +598,7 @@ pub fn WalletInsightPage() -> impl IntoView {
         Some(net) => view! { <WalletFlowGraph network=net /> }.into_any(),
         None => match errors.get().get("network").cloned() {
             Some(message) => {
-                view! { <p class="text-[12.5px] text-hazard">{message}</p> }.into_any()
+                view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }.into_any()
             }
             None => view! {
                 <div class="flex items-center justify-center gap-2 py-10">
@@ -613,7 +613,7 @@ pub fn WalletInsightPage() -> impl IntoView {
         Some(txs) => view! { <WalletTransactions transactions=txs /> }.into_any(),
         None => match errors.get().get("transactions").cloned() {
             Some(message) => {
-                view! { <p class="text-[12.5px] text-hazard">{message}</p> }.into_any()
+                view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }.into_any()
             }
             None => view! {
                 <div class="flex items-center justify-center gap-2 py-10">
@@ -634,7 +634,7 @@ pub fn WalletInsightPage() -> impl IntoView {
         .into_any(),
         None => match errors.get().get("network").cloned() {
             Some(message) => {
-                view! { <p class="text-[12.5px] text-hazard">{message}</p> }.into_any()
+                view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }.into_any()
             }
             None => view! {
                 <div class="flex items-center justify-center gap-2 py-10">
@@ -812,12 +812,12 @@ pub fn WalletInsightPage() -> impl IntoView {
                         <div class="flex flex-col gap-4">
                             <div class="flex flex-wrap items-center gap-2">
                                 {move || match errors.get().get("scan").cloned() {
-                                    Some(message) => view! { <p class="text-[12.5px] text-hazard">{message}</p> }
+                                    Some(message) => view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }
                                         .into_any(),
                                     None => ().into_any(),
                                 }}
                                 {move || match errors.get().get("action").cloned() {
-                                    Some(message) => view! { <p class="text-[12.5px] text-hazard">{message}</p> }
+                                    Some(message) => view! { <p class="text-[12.5px] text-hazard-text">{message}</p> }
                                         .into_any(),
                                     None => ().into_any(),
                                 }}
@@ -1083,13 +1083,13 @@ pub fn CaseInsightPage() -> impl IntoView {
             <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.58rem] uppercase tracking-[0.08em]">
                     <div class="flex items-center gap-1.5 text-ghost">
-                        <a href=back_href class="transition-colors hover:text-hazard">"Dashboard"</a>
+                        <a href=back_href class="transition-colors hover:text-hazard-text">"Dashboard"</a>
                         <span>{"/"}</span>
                         <span class="text-dim">"Case insight"</span>
                     </div>
                     <a
                         href=back_href
-                        class="inline-flex items-center gap-1.5 border border-frame px-2 py-1 text-ghost transition-colors hover:text-hazard"
+                        class="inline-flex items-center gap-1.5 border border-frame px-2 py-1 text-ghost transition-colors hover:text-hazard-text"
                     >
                         <IconArrowLeft class="h-3 w-3" />
                         {"Back to context"}
@@ -1197,7 +1197,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                 let time_text = format_date_time(tx.timestamp.as_deref());
                                 let flagged = tx.is_flagged.unwrap_or(false);
                                 let flag_tone: &'static str = if flagged {
-                                    "text-hazard"
+                                    "text-hazard-text"
                                 } else {
                                     "text-dim"
                                 };
@@ -1212,7 +1212,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                     .map(|reason| format!("({reason})"));
                                 let onchain_text = on_chain_status(tx.status);
                                 let onchain_tone: &'static str = if tx.status == Some(0) {
-                                    "text-hazard"
+                                    "text-hazard-text"
                                 } else {
                                     "text-phosphor"
                                 };
@@ -1411,7 +1411,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                         </div>
                                         {move || match action_error.get() {
                                             Some(message) => view! {
-                                                <p class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.62rem] text-hazard">
+                                                <p class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.62rem] text-hazard-text">
                                                     {message}
                                                 </p>
                                             }
@@ -1577,13 +1577,13 @@ pub fn PolicyInsightPage() -> impl IntoView {
             <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.58rem] uppercase tracking-[0.08em]">
                     <div class="flex items-center gap-1.5 text-ghost">
-                        <a href=back_href class="transition-colors hover:text-hazard">"Dashboard"</a>
+                        <a href=back_href class="transition-colors hover:text-hazard-text">"Dashboard"</a>
                         <span>{"/"}</span>
                         <span class="text-dim">"Policy insight"</span>
                     </div>
                     <a
                         href=back_href
-                        class="inline-flex items-center gap-1.5 border border-frame px-2 py-1 text-ghost transition-colors hover:text-hazard"
+                        class="inline-flex items-center gap-1.5 border border-frame px-2 py-1 text-ghost transition-colors hover:text-hazard-text"
                     >
                         <IconArrowLeft class="h-3 w-3" />
                         {"Back to context"}
