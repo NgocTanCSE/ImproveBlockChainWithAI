@@ -12,9 +12,7 @@ use crate::api::{
 };
 use crate::components::badge::Badge;
 use crate::components::empty::Empty;
-use crate::components::input::Input;
 use crate::components::table::{Table, TableBody, TableCell, TableHead, TableHeader, TableRow};
-use crate::components::wallet::wallet_flow_graph::WalletFlowGraph;
 use crate::components::zone::{Zone, ZoneBody};
 use crate::dashboard_data::DashboardData;
 use crate::format::{format_address_dash, format_compact, format_date_time, format_eth_units};
@@ -142,6 +140,30 @@ pub fn SettingsEmptyPanel() -> impl IntoView {
     }
 }
 
+#[component]
+pub fn PanelSkeleton() -> impl IntoView {
+    view! {
+        <div class="flex flex-col gap-4" aria-busy="true" aria-live="polite">
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {(0..4).map(|_| view! {
+                    <div class="flex flex-col gap-2 rounded-[20px] border border-frame bg-white px-4 py-3">
+                        <span class="skeleton h-3 w-2/3 rounded-full"></span>
+                        <span class="skeleton h-5 w-1/2 rounded-full"></span>
+                        <span class="skeleton h-2.5 w-3/4 rounded-full"></span>
+                    </div>
+                }).collect_view()}
+            </div>
+            <Zone label="LOADING">
+                <ZoneBody class="flex flex-col gap-2.5">
+                    {(0..5).map(|_| view! {
+                        <span class="skeleton h-3.5 w-full rounded-full"></span>
+                    }).collect_view()}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Shared helpers
 // ---------------------------------------------------------------------------
@@ -153,17 +175,37 @@ fn Kpi(
     #[prop(into)] hint: String,
 ) -> impl IntoView {
     view! {
-        <div class="flex flex-col gap-1 rounded-[20px] border border-frame bg-white px-4 py-3">
-            <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">{label}</span>
+        <div class="flex flex-col gap-1 rounded-[20px] border border-frame bg-white px-4 py-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-hazard-hair hover:shadow-[0_18px_40px_-28px_rgba(17,17,20,0.4)]">
+            <span class="font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">{label}</span>
             <span class="font-mono text-[22px] font-semibold tracking-[-0.04em] text-phosphor">{value}</span>
-            <span class="text-[11px] text-ghost">{hint}</span>
+            <span class="text-[12px] leading-snug text-ghost">{hint}</span>
         </div>
     }
 }
 
-fn simple_table(headers: Vec<&'static str>, rows: Vec<Vec<String>>) -> AnyView {
+/// Skeleton rows that hold the table's height while the first poll is in flight.
+fn table_skeleton() -> AnyView {
+    view! {
+        <div class="flex flex-col gap-2.5" aria-busy="true">
+            {(0..4).map(|_| view! { <span class="skeleton h-3.5 w-full rounded-full"></span> }).collect_view()}
+        </div>
+    }.into_any()
+}
+
+/// Empty message only once the data actually settled; skeleton before that.
+fn empty_state(message: &str, settled: bool) -> AnyView {
+    if settled {
+        view! { <Empty message=message.to_string() /> }.into_any()
+    } else {
+        table_skeleton()
+    }
+}
+
+/// Rows table with an explicit loading state: an empty vector before the first
+/// poll settles means "not fetched yet", not "no results".
+fn simple_table(headers: Vec<&'static str>, rows: Vec<Vec<String>>, settled: bool) -> AnyView {
     if rows.is_empty() {
-        return view! { <Empty message="No rows returned by the API.".to_string() /> }.into_any();
+        return empty_state("No rows returned by the API.", settled);
     }
     view! {
         <Table>
@@ -228,25 +270,20 @@ pub fn OverviewPanel() -> impl IntoView {
                 "Money laundering",
                 stats
                     .as_ref()
-                    .map(|value| value.money_laundering.wallet_count)
-                    .unwrap_or(0),
+                    .map(|value| value.money_laundering.wallet_count),
             ),
             (
                 "Manipulation",
-                stats
-                    .as_ref()
-                    .map(|value| value.manipulation.wallet_count)
-                    .unwrap_or(0),
+                stats.as_ref().map(|value| value.manipulation.wallet_count),
             ),
             (
                 "Scam / honeypot",
-                stats
-                    .as_ref()
-                    .map(|value| value.scam.wallet_count)
-                    .unwrap_or(0),
+                stats.as_ref().map(|value| value.scam.wallet_count),
             ),
         ]
     };
+    // `None` means "not loaded yet"; the UI shows a dash instead of a fake zero.
+    let posture_ready = move || data.dashboard_stats.get().is_some();
 
     view! {
         <div class="flex flex-col gap-4">
@@ -255,14 +292,14 @@ pub fn OverviewPanel() -> impl IntoView {
                     <div class="score-ring shrink-0" style=move || format!("--score: {:.1}", critical_share())>
                         <div class="text-center">
                             <p class="font-mono text-[30px] font-black leading-none tracking-[-0.06em] text-phosphor">
-                                {move || format!("{:.0}", critical_share())}
+                                {move || if posture_ready() { format!("{:.0}", critical_share()) } else { "—".to_string() }}
                                 <span class="text-[0.8rem] text-ghost">"%"</span>
                             </p>
-                            <p class="mt-1 font-mono text-[0.5rem] uppercase tracking-[0.1em] text-ghost">"critical share"</p>
+                            <p class="mt-1 font-mono text-[0.7rem] uppercase tracking-[0.1em] text-ghost">"critical share"</p>
                         </div>
                     </div>
                     <div class="min-w-0">
-                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-hazard-text">"Risk posture"</p>
+                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.12em] text-hazard-text">"Risk posture"</p>
                         <h2 class="mt-1 text-xl font-black tracking-[-0.04em] text-phosphor">"Live exposure"</h2>
                         <p class="mt-1 text-[11.5px] leading-relaxed text-ghost">
                             "Critical share of open alerts, straight from the live API."
@@ -270,32 +307,48 @@ pub fn OverviewPanel() -> impl IntoView {
                     </div>
                 </div>
                 <div class="zone flex flex-col justify-center gap-3 p-5">
-                    <p class="font-mono text-[0.55rem] uppercase tracking-[0.12em] text-ghost">"Threat categories"</p>
+                    <p class="font-mono text-[0.65rem] uppercase tracking-[0.12em] text-ghost">"Threat categories"</p>
                     {move || {
                         let rows = threat_rows();
-                        let max = rows.iter().map(|(_, value)| *value).max().unwrap_or(0).max(1);
-                        rows.into_iter().map(|(label, value)| view! {
-                            <div class="flex items-center gap-3">
-                                <span class="w-36 shrink-0 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-dim">{label}</span>
-                                <div class="h-2 flex-1 overflow-hidden rounded-full bg-elev">
-                                    <div class="h-full rounded-full bg-hazard" style=format!("width: {:.1}%", value as f64 / max as f64 * 100.0)></div>
+                        let loaded = posture_ready();
+                        let max = rows
+                            .iter()
+                            .filter_map(|(_, value)| *value)
+                            .max()
+                            .unwrap_or(0)
+                            .max(1);
+                        rows.into_iter().map(|(label, value)| {
+                            let (bar, text) = match value {
+                                Some(value) => (
+                                    format!("width: {:.1}%", value as f64 / max as f64 * 100.0),
+                                    format_compact(value as f64),
+                                ),
+                                None if loaded => ("width: 0%".to_string(), "0".to_string()),
+                                None => ("width: 0%".to_string(), "—".to_string()),
+                            };
+                            view! {
+                                <div class="flex items-center gap-3">
+                                    <span class="w-36 shrink-0 font-mono text-[0.7rem] uppercase tracking-[0.06em] text-dim">{label}</span>
+                                    <div class="h-2 flex-1 overflow-hidden rounded-full bg-elev">
+                                        <div class="h-full rounded-full bg-hazard" style=bar></div>
+                                    </div>
+                                    <span class="w-12 text-right font-mono text-[0.74rem] text-phosphor">{text}</span>
                                 </div>
-                                <span class="w-12 text-right font-mono text-[0.65rem] text-phosphor">{format_compact(value as f64)}</span>
-                            </div>
+                            }
                         }).collect_view()
                     }}
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-                <Kpi label="Wallets" value=format_compact(overview().map(|value| value.total_wallets).unwrap_or(0) as f64) hint="Monitored addresses" />
-                <Kpi label="Transactions" value=format_compact(overview().map(|value| value.total_transactions).unwrap_or(0) as f64) hint="Indexed rows" />
-                <Kpi label="Clusters" value=format_compact(overview().map(|value| value.total_clusters).unwrap_or(0) as f64) hint="Graph components" />
-                <Kpi label="Alerts" value=format_compact(data.total_alert_count.get() as f64) hint="All open signals" />
-                <Kpi label="Critical" value=format_compact(overview().map(|value| value.critical_alerts).unwrap_or(0) as f64) hint="Needs action" />
-                <Kpi label="Blocked" value=format_compact(data.total_blocked_count.get() as f64) hint="Held transfers" />
-                <Kpi label="Scan p95" value=format!("{:.0} ms", overview().map(|value| value.scan_latency_p95_ms).unwrap_or(0.0)) hint="Last 200 decisions" />
-                <Kpi label="Alerts today" value=format_compact(overview().map(|value| value.alerts_today).unwrap_or(0) as f64) hint="Since 00:00 UTC" />
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
+                <Kpi label="Wallets" value=overview().map(|value| format_compact(value.total_wallets as f64)).unwrap_or_else(|| "—".to_string()) hint="Monitored addresses" />
+                <Kpi label="Transactions" value=overview().map(|value| format_compact(value.total_transactions as f64)).unwrap_or_else(|| "—".to_string()) hint="Indexed rows" />
+                <Kpi label="Clusters" value=overview().map(|value| format_compact(value.total_clusters as f64)).unwrap_or_else(|| "—".to_string()) hint="Graph components" />
+                <Kpi label="Alerts" value=overview().map(|_| format_compact(data.total_alert_count.get() as f64)).unwrap_or_else(|| "—".to_string()) hint="All open signals" />
+                <Kpi label="Critical" value=overview().map(|value| format_compact(value.critical_alerts as f64)).unwrap_or_else(|| "—".to_string()) hint="Needs action" />
+                <Kpi label="Blocked" value=overview().map(|_| format_compact(data.total_blocked_count.get() as f64)).unwrap_or_else(|| "—".to_string()) hint="Held transfers" />
+                <Kpi label="Scan p95" value=overview().map(|value| format!("{:.0} ms", value.scan_latency_p95_ms)).unwrap_or_else(|| "—".to_string()) hint="Last 200 decisions" />
+                <Kpi label="Alerts today" value=overview().map(|value| format_compact(value.alerts_today as f64)).unwrap_or_else(|| "—".to_string()) hint="Since 00:00 UTC" />
             </div>
 
             <Zone label="RISK DISTRIBUTION">
@@ -303,30 +356,32 @@ pub fn OverviewPanel() -> impl IntoView {
                     <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {move || {
                             let value = overview();
-                            let critical = value.as_ref().map(|v| v.risk_critical).unwrap_or(0);
-                            let high = value.as_ref().map(|v| v.risk_high).unwrap_or(0);
-                            let medium = value.as_ref().map(|v| v.risk_medium).unwrap_or(0);
-                            let low = value.as_ref().map(|v| v.risk_low).unwrap_or(0);
+                            let cell = |count: Option<i64>| {
+                                count
+                                    .map(|count| format_compact(count as f64))
+                                    .unwrap_or_else(|| "—".to_string())
+                            };
+                            let bands = value.as_ref().map(|v| (v.risk_critical, v.risk_high, v.risk_medium, v.risk_low));
                             [
-                                ("Critical", ">= 85", critical),
-                                ("High", "70–84", high),
-                                ("Medium", "50–69", medium),
-                                ("Low", "< 50", low),
+                                ("Critical", ">= 85", cell(bands.map(|bands| bands.0))),
+                                ("High", "70–84", cell(bands.map(|bands| bands.1))),
+                                ("Medium", "50–69", cell(bands.map(|bands| bands.2))),
+                                ("Low", "< 50", cell(bands.map(|bands| bands.3))),
                             ].into_iter().map(|(label, band, count)| view! {
-                                <Kpi label=label value=format_compact(count as f64) hint=band />
+                                <Kpi label=label value=count hint=band />
                             }).collect_view()
                         }}
                     </div>
                 </ZoneBody>
             </Zone>
 
-            <div class="grid items-start gap-4 xl:grid-cols-2">
+            <div class="grid items-start gap-4 min-[1400px]:grid-cols-2">
                 <Zone label="LIVE THREAT STREAM">
                     <ZoneBody>
                         {move || {
                             let rows = alerts();
                             if rows.is_empty() {
-                                view! { <Empty message="No alerts returned by the API.".to_string() /> }.into_any()
+                                empty_state("No alerts returned by the API.", data.core_settled.get())
                             } else {
                                 view! {
                                     <Table>
@@ -341,12 +396,12 @@ pub fn OverviewPanel() -> impl IntoView {
                                                     <TableRow>
                                                         <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
                                                         <TableCell>
-                                                            <a class="font-mono text-[0.6rem] text-dim hover:text-hazard-text" href=format!("/insights/wallet/{}", alert.wallet_address)>
+                                                            <a class="font-mono text-[0.7rem] text-dim hover:text-hazard-text" href=format!("/insights/wallet/{}", alert.wallet_address)>
                                                                 {format_address_dash(Some(&alert.wallet_address))}
                                                             </a>
                                                         </TableCell>
                                                         <TableCell><span class="text-[11px] text-ghost">{alert.alert_type.clone()}</span></TableCell>
-                                                        <TableCell><span class="font-mono text-[0.58rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
+                                                        <TableCell><span class="font-mono text-[0.68rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
                                                     </TableRow>
                                                 }
                                             }).collect_view()}
@@ -363,7 +418,7 @@ pub fn OverviewPanel() -> impl IntoView {
                         {move || {
                             let rows = blocked();
                             if rows.is_empty() {
-                                view! { <Empty message="No blocked transfers returned by the API.".to_string() /> }.into_any()
+                                empty_state("No blocked transfers returned by the API.", data.core_settled.get())
                             } else {
                                 view! {
                                     <Table>
@@ -376,9 +431,9 @@ pub fn OverviewPanel() -> impl IntoView {
                                                 let variant = risk_variant(item.risk_score);
                                                 view! {
                                                     <TableRow>
-                                                        <TableCell><span class="font-mono text-[0.58rem] text-dim">{format_address_dash(Some(&item.sender_address))}</span></TableCell>
-                                                        <TableCell><span class="font-mono text-[0.58rem] text-dim">{format_address_dash(Some(&item.receiver_address))}</span></TableCell>
-                                                        <TableCell><span class="font-mono text-[0.62rem] text-phosphor">{format!("{:.4}", item.amount_eth)}</span></TableCell>
+                                                        <TableCell><span class="font-mono text-[0.68rem] text-dim">{format_address_dash(Some(&item.sender_address))}</span></TableCell>
+                                                        <TableCell><span class="font-mono text-[0.68rem] text-dim">{format_address_dash(Some(&item.receiver_address))}</span></TableCell>
+                                                        <TableCell><span class="font-mono text-[0.72rem] text-phosphor">{format!("{:.4}", item.amount_eth)}</span></TableCell>
                                                         <TableCell><Badge variant=variant>{format!("{:.0}", item.risk_score)}</Badge></TableCell>
                                                     </TableRow>
                                                 }
@@ -502,13 +557,13 @@ pub fn ScanConsolePanel() -> impl IntoView {
                     view! {
                         <div class="flex flex-col gap-3 rounded-[20px] border border-frame bg-elev px-4 py-4">
                             <div class="flex flex-wrap items-center gap-3">
-                                <span class="font-mono text-[0.58rem] uppercase tracking-[0.1em] text-ghost">"Risk score"</span>
+                                <span class="font-mono text-[0.68rem] uppercase tracking-[0.1em] text-ghost">"Risk score"</span>
                                 <span class="font-mono text-[30px] font-black leading-none tracking-[-0.05em] text-phosphor">{format!("{:.1}%", scan.risk_score)}</span>
                                 <Badge variant=variant>{scan.headline_level.clone()}</Badge>
-                                <span class="ml-auto font-mono text-[0.58rem] text-ghost">{model}</span>
+                                <span class="ml-auto font-mono text-[0.68rem] text-ghost">{model}</span>
                             </div>
                             <p class="text-[12.5px] leading-relaxed text-dim">{scan.recommended_action.clone()}</p>
-                            <p class="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                            <p class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-ghost">
                                 {format!(
                                     "confidence {:.0}% · {} detections · {} tx · {}",
                                     scan.confidence * 100.0,
@@ -518,7 +573,7 @@ pub fn ScanConsolePanel() -> impl IntoView {
                                 )}
                             </p>
                             <p
-                                class="font-mono text-[0.58rem] text-ghost"
+                                class="font-mono text-[0.68rem] text-ghost"
                                 title=format!("{policy} · evidence {evidence}")
                             >
                                 {format!(
@@ -560,7 +615,7 @@ pub fn AlertQueuePanel() -> impl IntoView {
                     {move || {
                         let rows = data.recent_alerts.get();
                         if rows.is_empty() {
-                            view! { <Empty message="No alerts returned by the API.".to_string() /> }.into_any()
+                            empty_state("No alerts returned by the API.", data.core_settled.get())
                         } else {
                             view! {
                                 <Table>
@@ -576,14 +631,14 @@ pub fn AlertQueuePanel() -> impl IntoView {
                                                 <TableRow>
                                                     <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
                                                     <TableCell>
-                                                        <a class="font-mono text-[0.6rem] text-dim hover:text-hazard-text" href=format!("/insights/wallet/{}", alert.wallet_address)>
+                                                        <a class="font-mono text-[0.7rem] text-dim hover:text-hazard-text" href=format!("/insights/wallet/{}", alert.wallet_address)>
                                                             {format_address_dash(Some(&alert.wallet_address))}
                                                         </a>
                                                     </TableCell>
                                                     <TableCell><span class="text-[11px] text-ghost">{alert.alert_type.clone()}</span></TableCell>
                                                     <TableCell><span class="text-[11px] text-dim">{alert.message.clone()}</span></TableCell>
-                                                    <TableCell><span class="font-mono text-[0.62rem] text-phosphor">{format!("{:.0}", alert.risk_score.unwrap_or(0.0))}</span></TableCell>
-                                                    <TableCell><span class="font-mono text-[0.58rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
+                                                    <TableCell><span class="font-mono text-[0.72rem] text-phosphor">{format!("{:.0}", alert.risk_score.unwrap_or(0.0))}</span></TableCell>
+                                                    <TableCell><span class="font-mono text-[0.68rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
                                                 </TableRow>
                                             }
                                         }).collect_view()}
@@ -620,7 +675,7 @@ pub fn CaseQueuePanel() -> impl IntoView {
                     {move || {
                         let rows = data.case_items.get();
                         if rows.is_empty() {
-                            view! { <Empty message="No cases returned by the API.".to_string() /> }.into_any()
+                            empty_state("No cases returned by the API.", data.settled.get())
                         } else {
                             view! {
                                 <Table>
@@ -635,7 +690,7 @@ pub fn CaseQueuePanel() -> impl IntoView {
                                             view! {
                                                 <TableRow>
                                                     <TableCell>
-                                                        <a class="font-mono text-[0.6rem] text-dim hover:text-hazard-text" href=format!("/insights/case/{}", item.tx_hash)>
+                                                        <a class="font-mono text-[0.7rem] text-dim hover:text-hazard-text" href=format!("/insights/case/{}", item.tx_hash)>
                                                             {format_address_dash(Some(&item.tx_hash))}
                                                         </a>
                                                     </TableCell>
@@ -675,7 +730,7 @@ pub fn NotificationPanel() -> impl IntoView {
                             item.channel, item.recipient, item.severity, item.status, item.message,
                             format_date_time(item.created_at.as_deref()),
                         ]).collect(),
-                    )
+                    data.settled.get())
                 }}
             </ZoneBody>
         </Zone>
@@ -701,7 +756,7 @@ pub fn PolicyRulesPanel() -> impl IntoView {
                             item.block_blacklisted.to_string(), item.block_suspended.to_string(),
                             item.priority.to_string(), item.is_active.to_string(),
                         ]).collect(),
-                    )
+                    data.settled.get())
                 }}
             </ZoneBody>
         </Zone>
@@ -736,14 +791,13 @@ pub fn AuditPanel() -> impl IntoView {
             <div class="flex flex-wrap gap-2">
                 <a class="btn-ghost btn-sm" href="/api/ops/compliance/reporting/export?format=evidence&days=30">"Export evidence JSON"</a>
                 <a class="btn-ghost btn-sm" href="/api/ops/compliance/reporting/export?format=metrics&days=30">"Export metrics"</a>
-                <span class="font-mono text-[0.58rem] uppercase tracking-[0.06em] text-ghost">"Synthetic evidence; verify with scripts/verify_export.py"</span>
             </div>
             <Zone label="DECISION EVIDENCE">
                 <ZoneBody>
                     {move || {
                         let rows = data.evidence.get();
                         if rows.is_empty() {
-                            return view! { <Empty message="No decision evidence returned by the API.".to_string() /> }.into_any();
+                            return empty_state("No decision evidence returned by the API.", data.settled.get());
                         }
                         view! {
                             <Table>
@@ -764,13 +818,13 @@ pub fn AuditPanel() -> impl IntoView {
                                         let policy_short = policy.split('@').next().unwrap_or(&policy).to_string();
                                         view! {
                                             <TableRow>
-                                                <TableCell><span class="font-mono text-[0.56rem] text-dim" title=event_id.clone()>{event_id.chars().take(10).collect::<String>()}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.68rem] text-dim" title=event_id.clone()>{event_id.chars().take(10).collect::<String>()}</span></TableCell>
                                                 <TableCell>
-                                                    <a class="font-mono text-[0.58rem] text-hazard-text underline" href=format!("/insights/wallet/{wallet}")>{format_address_dash(Some(&wallet))}</a>
+                                                    <a class="font-mono text-[0.68rem] text-hazard-text underline" href=format!("/insights/wallet/{wallet}")>{format_address_dash(Some(&wallet))}</a>
                                                 </TableCell>
-                                                <TableCell><span class="font-mono text-[0.56rem] text-dim">{decision}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.68rem] text-dim">{decision}</span></TableCell>
                                                 <TableCell><Badge variant=variant>{format!("{risk:.0}")}</Badge></TableCell>
-                                                <TableCell><span class="font-mono text-[0.55rem] text-ghost">{policy_short}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.65rem] text-ghost">{policy_short}</span></TableCell>
                                                 <TableCell><Badge variant=if valid { "low" } else { "critical" }>{if valid { "valid" } else { "broken" }}</Badge></TableCell>
                                             </TableRow>
                                         }
@@ -788,7 +842,7 @@ pub fn AuditPanel() -> impl IntoView {
                         simple_table(
                             vec!["Action", "Count", "Present"],
                             checks.into_iter().map(|check| vec![check.action_type, check.count.to_string(), check.present.to_string()]).collect(),
-                        )
+                        data.settled.get())
                     }}
                 </ZoneBody>
             </Zone>
@@ -800,7 +854,7 @@ pub fn AuditPanel() -> impl IntoView {
                         simple_table(
                             vec!["Action", "Owner", "Reason", "Next step"],
                             rows.into_iter().map(|gap| vec![gap.action_type, gap.owner_role, gap.reason, gap.recommended_next_step]).collect(),
-                        )
+                        data.settled.get())
                     }}
                 </ZoneBody>
             </Zone>
@@ -971,7 +1025,7 @@ pub fn FeatureStorePanel() -> impl IntoView {
                             item.expression.unwrap_or_else(|| "—".to_string()),
                             format_date_time(item.updated_at.as_deref()),
                         ]).collect(),
-                    )
+                    data.settled.get())
                 }}
             </ZoneBody>
         </Zone>
@@ -996,7 +1050,7 @@ pub fn ModelRegistryPanel() -> impl IntoView {
                             item.model_name, item.version, item.framework,
                             item.is_active.to_string(), format_date_time(item.promoted_at.as_deref()),
                         ]).collect(),
-                    )
+                    data.settled.get())
                 }}
             </ZoneBody>
         </Zone>
@@ -1011,6 +1065,7 @@ pub fn ModelRegistryPanel() -> impl IntoView {
 pub fn OrganizationPanel() -> impl IntoView {
     let items = RwSignal::new(Vec::<Value>::new());
     let error = RwSignal::new(None::<String>);
+    let settled = RwSignal::new(false);
     Effect::new(move |_| {
         spawn_local(async move {
             let value =
@@ -1024,6 +1079,7 @@ pub fn OrganizationPanel() -> impl IntoView {
                 error.set(Some("No organizations returned by the API.".to_string()));
             }
             items.set(rows);
+            settled.set(true);
         });
     });
     view! {
@@ -1035,7 +1091,7 @@ pub fn OrganizationPanel() -> impl IntoView {
                 {move || {
                     let rows = items.get();
                     if rows.is_empty() {
-                        view! { <Empty message="No partner organizations returned by the API.".to_string() /> }.into_any()
+                        empty_state("No partner organizations returned by the API.", settled.get())
                     } else {
                         view! {
                             <Table>
@@ -1128,7 +1184,7 @@ pub fn PipelinePanel() -> impl IntoView {
                                 item.decode_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()),
                                 format_date_time(item.inserted_at.as_deref()),
                             ]).collect(),
-                        )
+                        data.settled.get())
                     }}
                 </ZoneBody>
             </Zone>
@@ -1155,7 +1211,7 @@ pub fn DiagnosticsLogsPanel() -> impl IntoView {
                             item.status_code.map(|value| value.to_string()).unwrap_or_else(|| "—".to_string()),
                             item.endpoint.unwrap_or_else(|| "—".to_string()),
                         ]).collect(),
-                    )
+                    data.settled.get())
                 }}
             </ZoneBody>
         </Zone>
@@ -1185,7 +1241,7 @@ pub fn SloPanel() -> impl IntoView {
                         let variant = if endpoint.health_status == "healthy" { "low" } else { "high" };
                         view! {
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hair py-2 last:border-b-0">
-                                <span class="font-mono text-[0.65rem] text-dim">{endpoint.provider_name.clone()}</span>
+                                <span class="font-mono text-[0.74rem] text-dim">{endpoint.provider_name.clone()}</span>
                                 <span class="text-[11px] text-ghost">{endpoint.endpoint_url.clone()}</span>
                                 <Badge variant=variant>{endpoint.health_status.clone()}</Badge>
                             </div>
@@ -1227,7 +1283,7 @@ pub fn DataIntegrityPanel() -> impl IntoView {
                                 check.key, check.required_min.to_string(), check.actual.to_string(),
                                 check.ok.to_string(), check.owner_role,
                             ]).collect(),
-                        )
+                        data.settled.get())
                     }}
                 </ZoneBody>
             </Zone>
@@ -1251,7 +1307,7 @@ pub fn WalletIntelligencePanel() -> impl IntoView {
                 {move || {
                     let rows = data.clusters.get();
                     if rows.is_empty() {
-                        view! { <Empty message="No graph clusters returned by the API.".to_string() /> }.into_any()
+                        empty_state("No graph clusters returned by the API.", data.settled.get())
                     } else {
                         view! {
                             <Table>
@@ -1269,21 +1325,21 @@ pub fn WalletIntelligencePanel() -> impl IntoView {
                                             let address = address.clone();
                                             let href = format!("/insights/wallet/{address}");
                                             view! {
-                                                <a class="font-mono text-[0.56rem] text-hazard-text underline" href=href>
+                                                <a class="-mx-1 inline-block px-1 py-1 font-mono text-[0.68rem] text-hazard-text underline" href=href>
                                                     {format_address_dash(Some(&address))}
                                                 </a>
                                             }
                                         }).collect_view();
                                         view! {
                                             <TableRow>
-                                                <TableCell><span class="font-mono text-[0.58rem] text-dim">{cluster.id.chars().take(10).collect::<String>()}</span></TableCell>
-                                                <TableCell><span class="font-mono text-[0.62rem] text-phosphor">{cluster.size}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.68rem] text-dim">{cluster.id.chars().take(10).collect::<String>()}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.72rem] text-phosphor">{cluster.size}</span></TableCell>
                                                 <TableCell><Badge variant=variant>{format!("{:.0}", cluster.max_risk)}</Badge></TableCell>
-                                                <TableCell><span class="font-mono text-[0.6rem] text-dim">{cluster.blacklisted_count}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.7rem] text-dim">{cluster.blacklisted_count}</span></TableCell>
                                                 <TableCell><div class="flex flex-wrap gap-1.5">{member_links}</div></TableCell>
-                                                <TableCell><span class="font-mono text-[0.58rem] text-dim">{format_eth_units(cluster.total_value_eth)}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.68rem] text-dim">{format_eth_units(cluster.total_value_eth)}</span></TableCell>
                                                 <TableCell>
-                                                    <a class="font-mono text-[0.58rem] text-hazard-text underline" href=format!("/insights/wallet/{first}")>"Graph"</a>
+                                                    <a class="-mx-1 inline-block px-1 py-1 font-mono text-[0.68rem] text-hazard-text underline" href=format!("/insights/wallet/{first}")>"Graph"</a>
                                                 </TableCell>
                                             </TableRow>
                                         }

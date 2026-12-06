@@ -6,11 +6,13 @@ use gloo_timers::callback::Interval;
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
 
-use crate::components::assistant::GlobalAssistantWidget;
+use crate::components::assistant::{AssistantOpen, GlobalAssistantWidget};
 use crate::components::navigation::Sidebar;
-use crate::components::panels::{panel_info, render_panel, ExternalRoutePanel, SettingsEmptyPanel};
+use crate::components::panels::{
+    panel_info, render_panel, ExternalRoutePanel, PanelSkeleton, SettingsEmptyPanel,
+};
 use crate::dashboard_data::{DashboardData, LoadMode};
-use crate::features::{get_feature_by_id, is_core_feature};
+use crate::features::get_feature_by_id;
 
 fn parse_feature(raw: Option<String>) -> i64 {
     raw.and_then(|value| value.parse::<i64>().ok())
@@ -26,6 +28,8 @@ pub fn DashboardPage() -> impl IntoView {
     let feature = move || parse_feature(query.with(|params| params.get("feature")));
     let sidebar_collapsed = RwSignal::new(false);
     let mobile_nav = RwSignal::new(false);
+    let assistant_open = RwSignal::new(false);
+    provide_context(AssistantOpen(assistant_open));
 
     let data_poll = data.clone();
     Effect::new(move |_| {
@@ -75,14 +79,14 @@ pub fn DashboardPage() -> impl IntoView {
                                 <div class="flex min-w-0 items-start gap-3">
                                     <button
                                         type="button"
-                                        class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim lg:hidden"
+                                        class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim transition-colors hover:border-hazard-hair hover:bg-elev hover:text-phosphor lg:hidden"
                                         aria-label="Open navigation"
                                         on:click=move |_| mobile_nav.set(true)
                                     >
                                         "☰"
                                     </button>
                                     <div class="min-w-0">
-                                    <p class="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-hazard-text">
+                                    <p class="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-hazard-text">
                                         "Sentinel // live console"
                                     </p>
                                     <h1 class="console-title mt-1">{title}</h1>
@@ -94,12 +98,20 @@ pub fn DashboardPage() -> impl IntoView {
                                         <span class="console-dot"></span>
                                         "Live"
                                     </span>
-                                    <span class="rounded-full border border-frame bg-white px-3 py-1.5 font-mono text-[0.58rem] uppercase tracking-[0.08em] text-dim">
+                                    <span class="rounded-full border border-frame bg-white px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-dim">
                                         "ethereum"
                                     </span>
                                     <button
                                         type="button"
-                                        class="rounded-full border border-frame bg-white px-3 py-1.5 font-mono text-[0.58rem] uppercase tracking-[0.08em] text-dim transition-all hover:-translate-y-0.5 hover:text-phosphor disabled:opacity-40"
+                                        class="flex h-9 w-9 items-center justify-center rounded-full bg-hazard text-[15px] font-black text-phosphor shadow-[0_10px_24px_-12px_rgba(255,74,28,0.85)] transition-all hover:-translate-y-0.5 hover:bg-hazard-dim lg:hidden"
+                                        aria-label="Toggle assistant"
+                                        on:click=move |_| assistant_open.update(|value| *value = !*value)
+                                    >
+                                        {move || if assistant_open.get() { "×" } else { "✦" }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="rounded-full border border-frame bg-white px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-dim transition-all hover:-translate-y-0.5 hover:text-phosphor disabled:opacity-40"
                                         disabled=move || data_click.is_loading.get()
                                         on:click=move |_| data_click.load(LoadMode::Manual)
                                     >
@@ -114,12 +126,6 @@ pub fn DashboardPage() -> impl IntoView {
                 {move || data_error.error.get().map(|message| view! {
                     <div class="mx-4 mt-4 border-l-2 border-hazard bg-hazard-glass px-4 py-3 text-[12.5px] text-hazard-text md:mx-8">
                         {format!("Live data error: {message}")}
-                    </div>
-                })}
-
-                {move || (!is_core_feature(feature())).then(|| view! {
-                    <div class="mx-4 mt-4 border border-frame bg-deck px-4 py-3 font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost md:mx-8">
-                        "Deferred demo surface — kept for walkthroughs, hidden from the engine navigation."
                     </div>
                 })}
 
@@ -142,9 +148,17 @@ pub fn DashboardPage() -> impl IntoView {
                                     />
                                 }.into_any(),
                                 19 => view! { <SettingsEmptyPanel /> }.into_any(),
-                                _ => render_panel(id).unwrap_or_else(|| view! {
-                                    <SettingsEmptyPanel />
-                                }.into_any()),
+                                _ => {
+                                    // Signals start empty, so "no rows" before the
+                                    // first poll settles would be a lie. Skeleton instead.
+                                    if !data_panel.core_settled.get() {
+                                        view! { <PanelSkeleton /> }.into_any()
+                                    } else {
+                                        render_panel(id).unwrap_or_else(|| {
+                                            view! { <SettingsEmptyPanel /> }.into_any()
+                                        })
+                                    }
+                                },
                             }
                         }}
                     </div>

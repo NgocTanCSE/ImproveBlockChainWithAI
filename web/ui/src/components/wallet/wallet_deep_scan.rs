@@ -72,10 +72,10 @@ pub fn WalletDeepScan(details: Option<WalletDeepScan>) -> impl IntoView {
                         } else {
                             cycles.clone().into_iter().map(|cycle| view! {
                                 <div class="flex items-center justify-between gap-2 border-b border-hair py-1.5 last:border-b-0">
-                                    <span class="font-mono text-[0.62rem] text-dim">
+                                    <span class="font-mono text-[0.72rem] text-dim">
                                         {cycle.counterparty.clone().unwrap_or_else(|| "unknown".to_string())}
                                     </span>
-                                    <span class="font-mono text-[0.6rem] text-ghost">
+                                    <span class="font-mono text-[0.7rem] text-ghost">
                                         {format!("{:.0}s", cycle.time_diff_seconds.unwrap_or(0.0))}
                                     </span>
                                 </div>
@@ -92,7 +92,7 @@ pub fn WalletDeepScan(details: Option<WalletDeepScan>) -> impl IntoView {
                                 let if_on = if on { "critical" } else { "outline" };
                                 view! {
                                 <div class="flex items-center justify-between gap-2 border-b border-hair py-1.5 last:border-b-0">
-                                    <span class="font-mono text-[0.62rem] text-dim">{key.replace('_', " ")}</span>
+                                    <span class="font-mono text-[0.72rem] text-dim">{key.replace('_', " ")}</span>
                                     <Badge variant=if_on>
                                         {if on { "on" } else { "off" }}
                                     </Badge>
@@ -111,8 +111,8 @@ pub fn WalletDeepScan(details: Option<WalletDeepScan>) -> impl IntoView {
                     } else {
                         sources.clone().into_iter().map(|(address, value)| view! {
                             <div class="flex items-center justify-between gap-2 border-b border-hair py-1.5 last:border-b-0">
-                                <span class="break-all font-mono text-[0.6rem] text-dim">{address}</span>
-                                <span class="font-mono text-[0.6rem] text-phosphor">{format!("{value:.4} ETH")}</span>
+                                <span class="break-all font-mono text-[0.7rem] text-dim">{address}</span>
+                                <span class="font-mono text-[0.7rem] text-phosphor">{format!("{value:.4} ETH")}</span>
                             </div>
                         }).collect_view().into_any()
                     }}

@@ -59,7 +59,7 @@ fn Spinner(
             </svg>
             {match label {
                 Some(label) => {
-                    view! { <span class="font-mono text-[0.65rem] uppercase tracking-[0.06em]">{label}</span> }
+                    view! { <span class="font-mono text-[0.74rem] uppercase tracking-[0.06em]">{label}</span> }
                         .into_any()
                 }
                 None => ().into_any(),
@@ -97,7 +97,7 @@ fn IconRefresh(#[prop(optional, into)] class: Option<String>) -> impl IntoView {
 
 fn error_box(message: String) -> impl IntoView {
     view! {
-        <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.62rem] uppercase tracking-[0.06em] text-hazard-text">
+        <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.72rem] uppercase tracking-[0.06em] text-hazard-text">
             {message}
         </p>
     }
@@ -360,7 +360,7 @@ pub fn StressPage() -> impl IntoView {
         let running = status.get().running;
         let disabled = busy || running;
         view! {
-            <button type="button" class="inline-flex items-center justify-center gap-2 rounded-full bg-hazard px-3 py-1.5 text-[12px] font-semibold text-phosphor disabled:opacity-50" disabled=disabled on:click=move |_| {
+            <button type="button" class="inline-flex items-center justify-center gap-2 rounded-full bg-hazard px-3 py-1.5 text-[12px] font-semibold text-phosphor transition-all hover:-translate-y-0.5 hover:bg-hazard-dim disabled:opacity-50" disabled=disabled on:click=move |_| {
                 let rate = rate_text
                     .get()
                     .trim()
@@ -405,7 +405,7 @@ pub fn StressPage() -> impl IntoView {
         let running = status.get().running;
         let disabled = busy || !running;
         view! {
-            <button type="button" class="inline-flex items-center justify-center gap-2 rounded-full border border-frame bg-white px-3 py-1.5 text-[12px] font-semibold text-dim disabled:opacity-50" disabled=disabled on:click=move |_| {
+            <button type="button" class="inline-flex items-center justify-center gap-2 rounded-full border border-frame bg-white px-3 py-1.5 text-[12px] font-semibold text-dim transition-all hover:-translate-y-0.5 hover:border-hazard-hair hover:text-hazard-text disabled:opacity-50" disabled=disabled on:click=move |_| {
                 run_stress_command(
                     false,
                     0.0,
@@ -533,12 +533,12 @@ pub fn StressPage() -> impl IntoView {
                                     view! { <Badge variant=variant>{label}</Badge> }.into_any()
                                 }}
                             </div>
-                            <p class="mt-2 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">
-                                {"Synthetic adversarial load // detector accuracy telemetry"}
+                            <p class="mt-2 font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">
+                                {"Adversarial load // detector accuracy telemetry"}
                             </p>
                             <div class="mt-3 flex flex-wrap items-end gap-2">
                                 <div class="flex flex-col gap-1">
-                                    <label class="block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Tx rate"</label>
+                                    <label class="block font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Tx rate"</label>
                                     <Input
                                         r#type="number"
                                         value=rate_text.get()
@@ -547,7 +547,7 @@ pub fn StressPage() -> impl IntoView {
                                     />
                                 </div>
                                 <div class="flex flex-col gap-1">
-                                    <label class="block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Duration (s)"</label>
+                                    <label class="block font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Duration (s)"</label>
                                     <Input
                                         r#type="number"
                                         value=duration_text.get()
@@ -556,7 +556,7 @@ pub fn StressPage() -> impl IntoView {
                                     />
                                 </div>
                                 <div class="flex flex-col gap-1">
-                                    <label class="block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Case mix"</label>
+                                    <label class="block font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Case mix"</label>
                                     <select
                                         class="terminal-input"
                                         on:change=move |ev| {
@@ -571,7 +571,7 @@ pub fn StressPage() -> impl IntoView {
                                     </select>
                                 </div>
                                 <div class="flex flex-col gap-1">
-                                    <label class="block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost" aria-hidden=true></label>
+                                    <label class="block font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost" aria-hidden=true></label>
                                     <div class="flex gap-2">
                                         {start_button()}
                                         {stop_button()}
@@ -602,27 +602,27 @@ pub fn StressPage() -> impl IntoView {
                     view! {
                         <ZoneGrid cols=6>
                             <ZoneCell>
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Injected"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Injected"</span>
                                 <Readout value=injected class="mt-2" />
                             </ZoneCell>
                             <ZoneCell>
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Detected"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Detected"</span>
                                 <Readout value=detected class="mt-2" />
                             </ZoneCell>
                             <ZoneCell>
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Blocked"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Blocked"</span>
                                 <Readout value=blocked tone="hazard" class="mt-2" />
                             </ZoneCell>
                             <ZoneCell>
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"True +"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"True +"</span>
                                 <Readout value=true_positives tone="dim" class="mt-2" />
                             </ZoneCell>
                             <ZoneCell>
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Accuracy"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Accuracy"</span>
                                 <Readout value=accuracy unit="%" class="mt-2" />
                             </ZoneCell>
                             <ZoneCell>
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Uptime"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Uptime"</span>
                                 <Readout value=uptime tone="dim" class="mt-2" />
                             </ZoneCell>
                         </ZoneGrid>
@@ -630,7 +630,7 @@ pub fn StressPage() -> impl IntoView {
                     .into_any()
                 }}
 
-                <div class="flex flex-wrap items-center justify-between gap-2 border border-frame bg-panel px-3 py-2 font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">
+                <div class="flex flex-wrap items-center justify-between gap-2 border border-frame bg-panel px-3 py-2 font-mono text-[0.68rem] uppercase tracking-[0.08em] text-ghost">
                     <span>{move || format!("{} tracked wallets", accounts.get().len())}</span>
                     <span>{move || format!("{} TPS", status.get().rate)}</span>
                     <span>{move || format!("Mix: {}", status.get().case_mix)}</span>
@@ -638,7 +638,7 @@ pub fn StressPage() -> impl IntoView {
                 </div>
 
                 <Zone label="SEED ACCOUNTS">
-                    <ZoneBody class="max-h-[60vh] overflow-auto p-0">
+                    <ZoneBody class="p-0">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -677,21 +677,21 @@ pub fn StressPage() -> impl IntoView {
                                                 view! {
                                                     <TableRow>
                                                         <TableCell>
-                                                            <span class="font-mono text-[0.65rem] text-dim">{address_text}</span>
+                                                            <span class="font-mono text-[0.74rem] text-dim">{address_text}</span>
                                                         </TableCell>
                                                         <TableCell>
                                                             <span class="text-[11px] text-ghost">{entity_type}</span>
                                                         </TableCell>
                                                         <TableCell class="txt-right">
-                                                            <span class=format!("font-mono text-[0.65rem] {risk_tone}")>
+                                                            <span class=format!("font-mono text-[0.74rem] {risk_tone}")>
                                                                 {format!("{risk_score:.1}")}
                                                             </span>
                                                         </TableCell>
                                                         <TableCell class="txt-right">
-                                                            <span class="font-mono text-[0.65rem] text-phosphor">{balance}</span>
+                                                            <span class="font-mono text-[0.74rem] text-phosphor">{balance}</span>
                                                         </TableCell>
                                                         <TableCell class="txt-right">
-                                                            <span class="font-mono text-[0.65rem] text-dim">{total_txs}</span>
+                                                            <span class="font-mono text-[0.74rem] text-dim">{total_txs}</span>
                                                         </TableCell>
                                                     </TableRow>
                                                 }
@@ -706,7 +706,7 @@ pub fn StressPage() -> impl IntoView {
                 </Zone>
 
                 <Zone label="INJECTED EVENTS">
-                    <ZoneBody class="max-h-[60vh] overflow-auto p-0">
+                    <ZoneBody class="p-0">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -740,23 +740,23 @@ pub fn StressPage() -> impl IntoView {
                                                 view! {
                                                     <TableRow>
                                                         <TableCell>
-                                                            <span class="font-mono text-[0.65rem] text-dim">
+                                                            <span class="font-mono text-[0.74rem] text-dim">
                                                                 {format_address_dash(Some(&event.tx_hash))}
                                                             </span>
                                                         </TableCell>
                                                         <TableCell>
-                                                            <span class="font-mono text-[0.65rem] text-phosphor">{event.case_label.clone()}</span>
+                                                            <span class="font-mono text-[0.74rem] text-phosphor">{event.case_label.clone()}</span>
                                                         </TableCell>
                                                         <TableCell class="txt-right">
-                                                            <span class=format!("font-mono text-[0.65rem] {risk_tone}")>
+                                                            <span class=format!("font-mono text-[0.74rem] {risk_tone}")>
                                                                 {format!("{:.1}", event.risk_score)}
                                                             </span>
                                                         </TableCell>
                                                         <TableCell>
-                                                            <span class=format!("font-mono text-[0.65rem] {hit_tone}")>{hit_text}</span>
+                                                            <span class=format!("font-mono text-[0.74rem] {hit_tone}")>{hit_text}</span>
                                                         </TableCell>
                                                         <TableCell>
-                                                            <span class=format!("font-mono text-[0.65rem] {blocked_tone}")>{blocked_text}</span>
+                                                            <span class=format!("font-mono text-[0.74rem] {blocked_tone}")>{blocked_text}</span>
                                                         </TableCell>
                                                     </TableRow>
                                                 }
@@ -780,7 +780,7 @@ pub fn StressPage() -> impl IntoView {
                         </div>
                         <div class="flex flex-wrap items-end gap-2">
                             <div class="flex flex-col gap-1">
-                                <label class="block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"From"</label>
+                                <label class="block font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"From"</label>
                                 <Input
                                     value=trace_sender.get()
                                     on_change=Callback::new(move |value| trace_sender.set(value))
@@ -788,7 +788,7 @@ pub fn StressPage() -> impl IntoView {
                                 />
                             </div>
                             <div class="flex flex-col gap-1">
-                                <label class="block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"To"</label>
+                                <label class="block font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"To"</label>
                                 <Input
                                     value=trace_receiver.get()
                                     on_change=Callback::new(move |value| trace_receiver.set(value))
@@ -796,7 +796,7 @@ pub fn StressPage() -> impl IntoView {
                                 />
                             </div>
                             <div class="flex flex-col gap-1">
-                                <label class="block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Amount (ETH)"</label>
+                                <label class="block font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Amount (ETH)"</label>
                                 <Input
                                     r#type="number"
                                     value=trace_amount_text.get()
@@ -806,14 +806,14 @@ pub fn StressPage() -> impl IntoView {
                         </div>
                         {move || match trace_error.get() {
                             Some(message) => view! {
-                                <p class="font-mono text-[0.62rem] text-hazard-text">{message}</p>
+                                <p class="font-mono text-[0.72rem] text-hazard-text">{message}</p>
                             }
                             .into_any(),
                             None => ().into_any(),
                         }}
                         {move || match trace_result.get() {
                             Some(value) => view! {
-                                <pre class="max-h-[60vh] overflow-auto border border-frame bg-deck p-2 font-mono text-[0.58rem] text-dim">
+                                <pre class="max-h-[60vh] overflow-auto border border-frame bg-deck p-2 font-mono text-[0.68rem] text-dim">
                                     {serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string())}
                                 </pre>
                             }
@@ -827,7 +827,7 @@ pub fn StressPage() -> impl IntoView {
                     <ZoneBody class="flex flex-col gap-3">
                         <div class="flex flex-wrap items-center gap-2">
                             <div class="flex flex-col gap-1 min-w-0">
-                                <label class="block font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Address"</label>
+                                <label class="block font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Address"</label>
                                 <Input
                                     value=scan_addr.get()
                                     on_change=Callback::new(move |value| scan_addr.set(value))
@@ -839,7 +839,7 @@ pub fn StressPage() -> impl IntoView {
                         </div>
                         {move || match scan_error.get() {
                             Some(message) => view! {
-                                <p class="font-mono text-[0.62rem] text-hazard-text">{message}</p>
+                                <p class="font-mono text-[0.72rem] text-hazard-text">{message}</p>
                             }
                             .into_any(),
                             None => ().into_any(),
@@ -849,7 +849,7 @@ pub fn StressPage() -> impl IntoView {
                                 let tone = if result.risk_score > 50.0 { "hazard" } else { "default" };
                                 view! {
                                 <div class="flex flex-col gap-2 border-t border-hair pt-2">
-                                    <p class="break-all font-mono text-[0.6rem] text-dim">{result.address.clone()}</p>
+                                    <p class="break-all font-mono text-[0.7rem] text-dim">{result.address.clone()}</p>
                                     <div class="flex flex-wrap gap-2">
                                         <Badge variant=risk_badge_variant(&result.risk_level)>
                                             {result.risk_level.clone()}
@@ -866,7 +866,7 @@ pub fn StressPage() -> impl IntoView {
                                     {move || {
                                         let details = result.details.clone();
                                         view! {
-                                            <pre class="max-h-[60vh] overflow-auto border border-frame bg-deck p-2 font-mono text-[0.58rem] text-dim">
+                                            <pre class="max-h-[60vh] overflow-auto border border-frame bg-deck p-2 font-mono text-[0.68rem] text-dim">
                                                 {serde_json::to_string_pretty(&details).unwrap_or_default()}
                                             </pre>
                                         }

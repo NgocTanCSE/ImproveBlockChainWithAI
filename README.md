@@ -97,6 +97,24 @@ Sau đó đăng nhập tại `/login`. Đăng ký công khai (`POST /auth/regist
 
 `/lab` là fixture manager cho test/demo (không phải ví production): chọn scenario,
 seed/reset, CRUD ví, xem report gần nhất. Scenario JSON nằm trong `scenarios/`.
+Mọi ghi chú demo/synthetic được giữ ở README, không hiển thị trên giao diện.
+
+Tài khoản dùng bởi các script demo/E2E (không tự seed): mặc định
+`E2E_USERNAME=e2e_admin`, `E2E_PASSWORD=StrongPass@123`. Trên volume sạch,
+`scripts/demo.sh` tự gọi `/auth/bootstrap-admin` một lần khi login thất bại
+(chỉ hoạt động khi `ENABLE_BOOTSTRAP_ADMIN=1` và bảng `users` còn rỗng). Tạo tay
+nếu cần:
+
+```bash
+curl -X POST http://localhost:8000/auth/bootstrap-admin \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"e2e_admin","email":"e2e@example.com","password":"StrongPass@123"}'
+```
+
+Các surface cũ vẫn còn route nhưng đã ẩn khỏi nav: `/user/*`, Organizations,
+API Keys, Feature Store, Model Registry, SLO, Data Integrity, Stress console, và
+các panel `?feature=<id>` không thuộc 6 mục lõi. Chúng dùng fixture local, không
+phải dữ liệu production; UI không còn banner demo.
 
 Một lệnh demo synthetic (reset → seed → scan → evidence):
 
@@ -112,6 +130,12 @@ Eval và load test ghi report vào `docs/reports/`:
 ```bash
 PYTHONPATH=backend:. python scripts/eval_engine.py --scenario structuring-ring
 PYTHONPATH=backend:. python scripts/load_engine.py --wallets 10000 --tx-per-wallet 10 --cleanup
+```
+
+Export evidence trên UI tải JSON; kiểm tra độc lập bằng:
+
+```bash
+python scripts/verify_export.py evidence.json
 ```
 
 Các biến quan trọng:

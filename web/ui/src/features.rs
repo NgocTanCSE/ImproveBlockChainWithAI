@@ -203,7 +203,7 @@ pub const FEATURES: &[FeatureDefinition] = &[
 ];
 
 /// The only features exposed in the main navigation. Legacy admin surfaces
-/// remain routable via `?feature=<id>` for demos, but are marked deferred.
+/// remain routable via `?feature=<id>` for local inspection, but are hidden.
 pub const CORE_FEATURE_IDS: &[i64] = &[0, 22, 3, 21, 8, 16];
 
 pub fn is_core_feature(id: i64) -> bool {

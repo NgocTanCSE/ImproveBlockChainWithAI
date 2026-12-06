@@ -13,21 +13,23 @@ from fastapi import HTTPException
 from .conftest import auth_headers, make_user
 
 ADDRESS_RE = re.compile(r"^0x[a-f0-9]{40}$")
-DEMO_WALLET_RS = (
+FIXTURE_WALLET_RS = (
     Path(__file__).resolve().parents[2]
     / "web"
     / "ui"
     / "src"
     / "components"
     / "wallet"
-    / "demo.rs"
+    / "fixture.rs"
 )
 
 
-def test_demo_wallet_address_is_40_hex():
-    text = DEMO_WALLET_RS.read_text(encoding="utf-8")
-    match = re.search(r'DEMO_WALLET_ADDRESS: &str = "(0x[0-9a-fA-F]+)"', text)
-    assert match, "DEMO_WALLET_ADDRESS constant not found"
+def test_fixture_wallet_address_is_40_hex():
+    if not FIXTURE_WALLET_RS.exists():
+        pytest.skip("web source is not part of the runtime image")
+    text = FIXTURE_WALLET_RS.read_text(encoding="utf-8")
+    match = re.search(r'FIXTURE_WALLET_ADDRESS: &str = "(0x[0-9a-fA-F]+)"', text)
+    assert match, "FIXTURE_WALLET_ADDRESS constant not found"
     assert ADDRESS_RE.match(match.group(1).lower()), match.group(1)
 
 

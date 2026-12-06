@@ -1,7 +1,7 @@
 //! Wallet intelligence components and pure helper modules. R4 owns this
 //! directory.
 
-pub mod demo;
+pub mod fixture;
 pub mod wallet_analytics;
 pub mod wallet_counterparty_mix;
 pub mod wallet_deep_scan;

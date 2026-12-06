@@ -17,9 +17,9 @@ use crate::components::button::Button;
 use crate::components::empty::Empty;
 use crate::components::input::Input;
 use crate::components::table::{Table, TableBody, TableCell, TableHead, TableHeader, TableRow};
-use crate::components::wallet::demo::{demo_user, DEMO_DATA_LABEL, DEMO_WALLET_ADDRESS};
+use crate::components::wallet::fixture::{fixture_user, FIXTURE_WALLET_ADDRESS};
 use crate::components::zone::{Zone, ZoneBody, ZoneCell, ZoneGrid};
-use crate::format::{format_address, format_address_dash, format_date_time};
+use crate::format::{format_address, format_date_time};
 use crate::toast::ToastTone;
 
 const USER_NAV: [(&str, &str); 8] = [
@@ -37,15 +37,6 @@ fn error_box(message: String) -> impl IntoView {
     view! {
         <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard-text">
             {message}
-        </p>
-    }
-}
-
-fn demo_banner() -> impl IntoView {
-    view! {
-        <p class="border border-frame bg-deck px-3 py-2 font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost">
-            {DEMO_DATA_LABEL}
-            <span class="ml-2 text-dim">"Synthetic fixture; not a production account."</span>
         </p>
     }
 }
@@ -93,13 +84,13 @@ pub fn UserShell(children: Children) -> impl IntoView {
                             <p class="truncate font-mono text-[0.7rem] font-bold uppercase tracking-[0.08em] text-phosphor">
                                 "Sentinel Wallet"
                             </p>
-                            <p class="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-ghost">
+                            <p class="font-mono text-[0.74rem] uppercase tracking-[0.1em] text-ghost">
                                 "User Operations"
                             </p>
                         </div>
                         <button
                             type="button"
-                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost lg:hidden"
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[12px] text-ghost transition-colors hover:border-hazard-hair hover:bg-elev hover:text-phosphor lg:hidden"
                             aria-label="Close navigation"
                             on:click=move |_| mobile_nav.set(false)
                         >
@@ -115,7 +106,7 @@ pub fn UserShell(children: Children) -> impl IntoView {
                                     href=href
                                     on:click=move |_| mobile_nav.set(false)
                                     class=move || {
-                                        let base = "flex items-center gap-2.5 border-l-2 px-3 py-2 font-mono text-[0.68rem] uppercase tracking-[0.06em] transition-colors";
+                                        let base = "flex items-center gap-2.5 border-l-2 px-3 py-2 font-mono text-[0.75rem] uppercase tracking-[0.06em] transition-colors";
                                         if active() {
                                             format!("{base} border-hazard bg-elev text-phosphor")
                                         } else {
@@ -123,7 +114,7 @@ pub fn UserShell(children: Children) -> impl IntoView {
                                         }
                                     }
                                 >
-                                    <span class="text-[0.55rem] tabular-nums text-ghost">
+                                    <span class="text-[0.74rem] tabular-nums text-ghost">
                                         {format!("{:02}", USER_NAV.iter().position(|(item, _)| *item == href).unwrap_or(0))}
                                     </span>
                                     <span class="truncate">{label}</span>
@@ -132,12 +123,12 @@ pub fn UserShell(children: Children) -> impl IntoView {
                         }).collect_view()}
                     </nav>
 
-                    <div class="border-t border-frame px-3 py-2.5 font-mono text-[0.55rem] uppercase leading-relaxed tracking-[0.08em] text-ghost">
-                        <p>"Session // Demo wallet"</p>
+                    <div class="border-t border-frame px-3 py-2.5 font-mono text-[0.74rem] uppercase leading-relaxed tracking-[0.08em] text-ghost">
+                        <p>"Session // Operator"</p>
                         <p class="text-dim">"Authenticated session"</p>
                         <button
                             type="button"
-                            class="mt-2 w-full border border-frame px-2 py-1 text-[0.6rem] uppercase tracking-[0.06em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard-text"
+                            class="mt-2 w-full border border-frame px-2 py-1 text-[0.7rem] uppercase tracking-[0.06em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard-text"
                             on:click=move |ev| logout.run(ev)
                         >
                             "Log out"
@@ -149,13 +140,13 @@ pub fn UserShell(children: Children) -> impl IntoView {
                     <div class="mobile-topbar lg:hidden">
                         <button
                             type="button"
-                            class="flex h-9 w-9 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim"
+                            class="flex h-9 w-9 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim transition-colors hover:border-hazard-hair hover:bg-elev hover:text-phosphor"
                             aria-label="Open navigation"
                             on:click=move |_| mobile_nav.set(true)
                         >
                             "☰"
                         </button>
-                        <span class="font-mono text-[0.6rem] font-bold uppercase tracking-[0.1em] text-phosphor">
+                        <span class="font-mono text-[0.7rem] font-bold uppercase tracking-[0.1em] text-phosphor">
                             "Sentinel Wallet"
                         </span>
                     </div>
@@ -170,14 +161,14 @@ pub fn UserShell(children: Children) -> impl IntoView {
 
 fn title_block(title: &'static str, subtitle: &'static str, badge: &'static str) -> impl IntoView {
     view! {
-        <div class="flex flex-wrap items-end justify-between gap-3 border border-frame bg-panel px-4 py-3">
+        <div class="flex flex-wrap items-end justify-between gap-3 rounded-[22px] border border-frame bg-panel px-5 py-4 shadow-[0_18px_50px_-32px_rgba(17,17,20,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-hazard-hair hover:shadow-[0_26px_60px_-34px_rgba(17,17,20,0.4)]">
             <div>
                 <h1 class="text-phosphor">{title}</h1>
-                <p class="mt-1 font-mono text-[0.62rem] uppercase tracking-[0.08em] text-ghost">
+                <p class="mt-1 font-mono text-[0.72rem] uppercase tracking-[0.08em] text-ghost">
                     {subtitle}
                 </p>
             </div>
-            <Badge variant=badge>{if badge == "live" { "Demo" } else { "Live" }}</Badge>
+            <Badge variant=badge>{if badge == "live" { "Live" } else { "Active" }}</Badge>
         </div>
     }
 }
@@ -195,11 +186,11 @@ pub fn UserDashboardPage() -> impl IntoView {
 
     Effect::new(move |_| {
         spawn_local(async move {
-            match api::fetch_user_history(DEMO_WALLET_ADDRESS).await {
+            match api::fetch_user_history(FIXTURE_WALLET_ADDRESS).await {
                 Ok(value) => history.set(Some(value)),
                 Err(message) => error.set(Some(message)),
             }
-            match api::fetch_wallet_balance(DEMO_WALLET_ADDRESS).await {
+            match api::fetch_wallet_balance(FIXTURE_WALLET_ADDRESS).await {
                 Ok(value) => balance.set(Some(value)),
                 Err(message) => error.set(Some(message)),
             }
@@ -223,37 +214,36 @@ pub fn UserDashboardPage() -> impl IntoView {
     view! {
         <UserShell>
             {title_block("Cockpit", "Wallet posture, flows and recent activity", "live")}
-            {demo_banner()}
             {move || error.get().map(error_box)}
             <ZoneGrid cols=4>
                 <ZoneCell>
-                    <div class="bg-panel px-3 py-2">
-                        <p class="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">"Balance"</p>
-                        <p class="font-mono text-[20px] text-phosphor">
+                    <div class="flex flex-col">
+                        <p class="font-mono text-[0.75rem] uppercase tracking-[0.08em] text-ghost">"Balance"</p>
+                        <p class="mt-1 font-mono text-[22px] text-phosphor">
                             {move || balance.get().map(|value| format!("{:.4} ETH", value.balance_eth)).unwrap_or_else(|| "—".to_string())}
                         </p>
                     </div>
                 </ZoneCell>
                 <ZoneCell>
-                    <div class="bg-panel px-3 py-2">
-                        <p class="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">"Transactions"</p>
-                        <p class="font-mono text-[20px] text-phosphor">
+                    <div class="flex flex-col">
+                        <p class="font-mono text-[0.75rem] uppercase tracking-[0.08em] text-ghost">"Transactions"</p>
+                        <p class="mt-1 font-mono text-[22px] text-phosphor">
                             {move || summary().map(|value| value.total_transactions.to_string()).unwrap_or_else(|| "—".to_string())}
                         </p>
                     </div>
                 </ZoneCell>
                 <ZoneCell>
-                    <div class="bg-panel px-3 py-2">
-                        <p class="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">"Blocked"</p>
-                        <p class="font-mono text-[20px] text-hazard-text">
+                    <div class="flex flex-col">
+                        <p class="font-mono text-[0.75rem] uppercase tracking-[0.08em] text-ghost">"Blocked"</p>
+                        <p class="mt-1 font-mono text-[22px] text-hazard-text">
                             {move || summary().map(|value| value.total_blocked.to_string()).unwrap_or_else(|| "—".to_string())}
                         </p>
                     </div>
                 </ZoneCell>
                 <ZoneCell>
-                    <div class="bg-panel px-3 py-2">
-                        <p class="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">"Warnings"</p>
-                        <p class="font-mono text-[20px] text-dim">
+                    <div class="flex flex-col">
+                        <p class="font-mono text-[0.75rem] uppercase tracking-[0.08em] text-ghost">"Warnings"</p>
+                        <p class="mt-1 font-mono text-[22px] text-dim">
                             {move || summary().map(|value| value.total_warnings.to_string()).unwrap_or_else(|| "—".to_string())}
                         </p>
                     </div>
@@ -265,7 +255,7 @@ pub fn UserDashboardPage() -> impl IntoView {
                     {move || {
                         let rows = recent();
                         if rows.is_empty() {
-                            view! { <Empty message="No transaction history for this demo wallet.".to_string() /> }.into_any()
+                            view! { <Empty message="No transaction history for this wallet.".to_string() /> }.into_any()
                         } else {
                             view! {
                                 <Table>
@@ -281,11 +271,11 @@ pub fn UserDashboardPage() -> impl IntoView {
                                     <TableBody>
                                         {rows.into_iter().map(|tx| view! {
                                             <TableRow>
-                                                <TableCell><span class="font-mono text-[0.6rem] text-dim">{format_address(Some(&tx.tx_hash), 8)}</span></TableCell>
-                                                <TableCell><span class="font-mono text-[0.6rem] text-ghost">{format_address(Some(&tx.from_address), 6)}</span></TableCell>
-                                                <TableCell><span class="font-mono text-[0.6rem] text-ghost">{format_address(Some(&tx.to_address), 6)}</span></TableCell>
-                                                <TableCell><span class="font-mono text-[0.65rem] text-phosphor">{format!("{:.4}", tx.value_eth.unwrap_or(0.0))}</span></TableCell>
-                                                <TableCell><span class="font-mono text-[0.6rem] text-ghost">{format_date_time(tx.timestamp.as_deref())}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.7rem] text-dim">{format_address(Some(&tx.tx_hash), 8)}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.7rem] text-ghost">{format_address(Some(&tx.from_address), 6)}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.7rem] text-ghost">{format_address(Some(&tx.to_address), 6)}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.74rem] text-phosphor">{format!("{:.4}", tx.value_eth.unwrap_or(0.0))}</span></TableCell>
+                                                <TableCell><span class="font-mono text-[0.7rem] text-ghost">{format_date_time(tx.timestamp.as_deref())}</span></TableCell>
                                             </TableRow>
                                         }).collect_view()}
                                     </TableBody>
@@ -310,7 +300,7 @@ pub fn UserExchangePage() -> impl IntoView {
 
     Effect::new(move |_| {
         spawn_local(async move {
-            if let Ok(value) = api::fetch_wallet_balance(DEMO_WALLET_ADDRESS).await {
+            if let Ok(value) = api::fetch_wallet_balance(FIXTURE_WALLET_ADDRESS).await {
                 balance.set(Some(value));
             }
         });
@@ -338,7 +328,7 @@ pub fn UserExchangePage() -> impl IntoView {
             busy.set(true);
             spawn_local(async move {
                 match api::send_protected_transfer(
-                    DEMO_WALLET_ADDRESS,
+                    FIXTURE_WALLET_ADDRESS,
                     &to_value,
                     amount_value,
                     confirm,
@@ -361,18 +351,17 @@ pub fn UserExchangePage() -> impl IntoView {
     view! {
         <UserShell>
             {title_block("Exchange", "Protected transfer with receiver screening", "outline")}
-            {demo_banner()}
             {move || error.get().map(error_box)}
 
             <Zone label="PROTECTED TRANSFER">
                 <ZoneBody class="flex flex-col gap-3">
                     <div class="grid gap-3 md:grid-cols-2">
                         <div class="flex flex-col gap-1.5">
-                            <label class="font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost" for="to">"Destination address"</label>
+                            <label class="font-mono text-[0.7rem] uppercase tracking-[0.08em] text-ghost" for="to">"Destination address"</label>
                             <Input id="to" placeholder="0x…" value=to.get() on_change=Callback::new(move |value| to.set(value)) />
                         </div>
                         <div class="flex flex-col gap-1.5">
-                            <label class="font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost" for="amount">"Amount (ETH)"</label>
+                            <label class="font-mono text-[0.7rem] uppercase tracking-[0.08em] text-ghost" for="amount">"Amount (ETH)"</label>
                             <Input id="amount" r#type="number" placeholder="0.0" value=amount.get() on_change=Callback::new(move |value| amount.set(value)) />
                         </div>
                     </div>
@@ -380,11 +369,11 @@ pub fn UserExchangePage() -> impl IntoView {
                         <Button disabled=busy.get() on_click=Callback::new(move |_| submit_first(false))>
                             {move || if busy.get() { "Sending…" } else { "Send protected transfer" }}
                         </Button>
-                        <span class="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                        <span class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-ghost">
                             {move || balance.get().map(|value| format!("balance {:.4} ETH", value.balance_eth)).unwrap_or_default()}
                         </span>
                     </div>
-                    <p class="text-[11.5px] leading-relaxed text-ghost">
+                    <p class="text-[12.5px] leading-relaxed text-ghost">
                         "Screening happens on the backend. A warning requires explicit confirmation; a block is final."
                     </p>
                 </ZoneBody>
@@ -413,7 +402,7 @@ pub fn UserExchangePage() -> impl IntoView {
                             </div>
                             <p class="text-[12.5px] text-phosphor">{response.message.clone()}</p>
                             {response.tx_hash.clone().map(|hash| view! {
-                                <p class="break-all font-mono text-[0.62rem] text-dim">{format!("tx {hash}")}</p>
+                                <p class="break-all font-mono text-[0.72rem] text-dim">{format!("tx {hash}")}</p>
                             })}
                             {if matches!(response.status, TransferStatus::Warning) {
                                 let confirm = confirm.clone();
@@ -433,7 +422,10 @@ pub fn UserExchangePage() -> impl IntoView {
     }
 }
 
-fn user_tx_table(transactions: Vec<UserTransaction>, from_demo: &'static str) -> impl IntoView {
+fn user_tx_table(
+    transactions: Vec<UserTransaction>,
+    wallet_address: &'static str,
+) -> impl IntoView {
     if transactions.is_empty() {
         return view! { <Empty message="No successful transfers.".to_string() /> }.into_any();
     }
@@ -450,19 +442,19 @@ fn user_tx_table(transactions: Vec<UserTransaction>, from_demo: &'static str) ->
             </TableHeader>
             <TableBody>
                 {transactions.into_iter().map(|tx| {
-                    let incoming = tx.to_address.eq_ignore_ascii_case(from_demo);
+                    let incoming = tx.to_address.eq_ignore_ascii_case(wallet_address);
                     let counterparty = if incoming { tx.from_address.clone() } else { tx.to_address.clone() };
                     view! {
                         <TableRow>
-                            <TableCell><span class="font-mono text-[0.6rem] text-dim">{format_address(Some(&tx.tx_hash), 8)}</span></TableCell>
+                            <TableCell><span class="font-mono text-[0.7rem] text-dim">{format_address(Some(&tx.tx_hash), 8)}</span></TableCell>
                             <TableCell>
-                                <span class=if incoming { "font-mono text-[0.6rem] uppercase text-phosphor" } else { "font-mono text-[0.6rem] uppercase text-hazard-text" }>
+                                <span class=if incoming { "font-mono text-[0.7rem] uppercase text-phosphor" } else { "font-mono text-[0.7rem] uppercase text-hazard-text" }>
                                     {if incoming { "received" } else { "sent" }}
                                 </span>
                             </TableCell>
-                            <TableCell><span class="break-all font-mono text-[0.6rem] text-dim">{format_address(Some(&counterparty), 6)}</span></TableCell>
-                            <TableCell><span class="font-mono text-[0.65rem] text-phosphor">{format!("{:.4}", tx.value_eth.unwrap_or(0.0))}</span></TableCell>
-                            <TableCell><span class="font-mono text-[0.6rem] text-ghost">{format_date_time(tx.timestamp.as_deref())}</span></TableCell>
+                            <TableCell><span class="break-all font-mono text-[0.7rem] text-dim">{format_address(Some(&counterparty), 6)}</span></TableCell>
+                            <TableCell><span class="font-mono text-[0.74rem] text-phosphor">{format!("{:.4}", tx.value_eth.unwrap_or(0.0))}</span></TableCell>
+                            <TableCell><span class="font-mono text-[0.7rem] text-ghost">{format_date_time(tx.timestamp.as_deref())}</span></TableCell>
                         </TableRow>
                     }
                 }).collect_view()}
@@ -490,12 +482,12 @@ fn blocked_table(rows: Vec<BlockedTransfer>) -> impl IntoView {
             <TableBody>
                 {rows.into_iter().map(|item| view! {
                     <TableRow>
-                        <TableCell><span class="font-mono text-[0.6rem] text-dim">{format_address(Some(&item.sender_address), 6)}</span></TableCell>
-                        <TableCell><span class="font-mono text-[0.6rem] text-dim">{format_address(Some(&item.receiver_address), 6)}</span></TableCell>
-                        <TableCell><span class="font-mono text-[0.65rem] text-phosphor">{format!("{:.4}", item.amount_eth)}</span></TableCell>
+                        <TableCell><span class="font-mono text-[0.7rem] text-dim">{format_address(Some(&item.sender_address), 6)}</span></TableCell>
+                        <TableCell><span class="font-mono text-[0.7rem] text-dim">{format_address(Some(&item.receiver_address), 6)}</span></TableCell>
+                        <TableCell><span class="font-mono text-[0.74rem] text-phosphor">{format!("{:.4}", item.amount_eth)}</span></TableCell>
                         <TableCell><Badge variant="critical">{format!("{:.0}", item.risk_score)}</Badge></TableCell>
-                        <TableCell><span class="text-[11px] text-ghost">{item.block_reason.clone()}</span></TableCell>
-                        <TableCell><span class="font-mono text-[0.6rem] text-ghost">{format_date_time(Some(&item.blocked_at))}</span></TableCell>
+                        <TableCell><span class="text-[12px] text-ghost">{item.block_reason.clone()}</span></TableCell>
+                        <TableCell><span class="font-mono text-[0.7rem] text-ghost">{format_date_time(Some(&item.blocked_at))}</span></TableCell>
                     </TableRow>
                 }).collect_view()}
             </TableBody>
@@ -521,11 +513,11 @@ fn warning_table(rows: Vec<UserWarning>) -> impl IntoView {
             <TableBody>
                 {rows.into_iter().map(|item| view! {
                     <TableRow>
-                        <TableCell><span class="font-mono text-[0.6rem] uppercase text-dim">{item.warning_type.clone()}</span></TableCell>
-                        <TableCell><span class="font-mono text-[0.6rem] text-ghost">{format_address(Some(&item.target_address), 6)}</span></TableCell>
+                        <TableCell><span class="font-mono text-[0.7rem] uppercase text-dim">{item.warning_type.clone()}</span></TableCell>
+                        <TableCell><span class="font-mono text-[0.7rem] text-ghost">{format_address(Some(&item.target_address), 6)}</span></TableCell>
                         <TableCell><Badge variant="high">{format!("{:.0}", item.risk_score)}</Badge></TableCell>
-                        <TableCell><span class="font-mono text-[0.6rem] uppercase text-ghost">{item.user_action.clone()}</span></TableCell>
-                        <TableCell><span class="font-mono text-[0.6rem] text-ghost">{format_date_time(Some(&item.created_at))}</span></TableCell>
+                        <TableCell><span class="font-mono text-[0.7rem] uppercase text-ghost">{item.user_action.clone()}</span></TableCell>
+                        <TableCell><span class="font-mono text-[0.7rem] text-ghost">{format_date_time(Some(&item.created_at))}</span></TableCell>
                     </TableRow>
                 }).collect_view()}
             </TableBody>
@@ -542,7 +534,7 @@ pub fn UserTransactionsPage() -> impl IntoView {
 
     Effect::new(move |_| {
         spawn_local(async move {
-            match api::fetch_wallet_transaction_history(DEMO_WALLET_ADDRESS, 100).await {
+            match api::fetch_wallet_transaction_history(FIXTURE_WALLET_ADDRESS, 100).await {
                 Ok(value) => transactions.set(value),
                 Err(_) => transactions.set(Vec::new()),
             }
@@ -573,7 +565,6 @@ pub fn UserTransactionsPage() -> impl IntoView {
     view! {
         <UserShell>
             {title_block("Transactions", "Wallet transfers with risk flags", "live")}
-            {demo_banner()}
             <Zone label="FILTER">
                 <ZoneBody class="flex flex-wrap items-end gap-2">
                     <Input placeholder="Search hash or counterparty" value=search.get() on_change=Callback::new(move |value| search.set(value)) class="min-w-[220px] flex-1" />
@@ -583,7 +574,7 @@ pub fn UserTransactionsPage() -> impl IntoView {
                             view! {
                                 <button
                                     type="button"
-                                    class=move || if active() { "border border-hazard bg-elev px-2 py-1 font-mono text-[0.6rem] uppercase text-hazard-text" } else { "border border-frame px-2 py-1 font-mono text-[0.6rem] uppercase text-dim" }
+                                    class=move || if active() { "rounded-full border border-hazard bg-elev px-3 py-1.5 font-mono text-[0.7rem] uppercase text-hazard-text transition-all hover:-translate-y-0.5" } else { "rounded-full border border-frame bg-white px-3 py-1.5 font-mono text-[0.7rem] uppercase text-dim transition-all hover:-translate-y-0.5 hover:border-hazard-hair hover:text-phosphor" }
                                     on:click=move |_| direction.set(value.to_string())
                                 >
                                     {value}
@@ -591,7 +582,7 @@ pub fn UserTransactionsPage() -> impl IntoView {
                             }
                         }).collect_view()}
                     </div>
-                    <span class="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                    <span class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-ghost">
                         {move || format!("{} shown", filtered().len())}
                     </span>
                 </ZoneBody>
@@ -625,16 +616,16 @@ fn WalletTransactionsView(rows: Vec<WalletTransaction>) -> impl IntoView {
             let risk_variant = if tx.counterparty_risk >= 70.0 { "critical" } else { "outline" };
             view! {
                 <TableRow>
-                    <TableCell><span class="font-mono text-[0.6rem] text-dim">{format_address(Some(&tx.tx_hash), 8)}</span></TableCell>
+                    <TableCell><span class="font-mono text-[0.7rem] text-dim">{format_address(Some(&tx.tx_hash), 8)}</span></TableCell>
                     <TableCell>
-                        <span class=if sent { "font-mono text-[0.6rem] uppercase text-hazard-text" } else { "font-mono text-[0.6rem] uppercase text-phosphor" }>
+                        <span class=if sent { "font-mono text-[0.7rem] uppercase text-hazard-text" } else { "font-mono text-[0.7rem] uppercase text-phosphor" }>
                             {if sent { "sent" } else { "received" }}
                         </span>
                     </TableCell>
-                    <TableCell><span class="break-all font-mono text-[0.6rem] text-dim">{tx.counterparty_label.clone().unwrap_or_else(|| tx.counterparty.clone())}</span></TableCell>
-                    <TableCell><span class="font-mono text-[0.65rem] text-phosphor">{format!("{:.4}", tx.value_eth)}</span></TableCell>
+                    <TableCell><span class="break-all font-mono text-[0.7rem] text-dim">{tx.counterparty_label.clone().unwrap_or_else(|| tx.counterparty.clone())}</span></TableCell>
+                    <TableCell><span class="font-mono text-[0.74rem] text-phosphor">{format!("{:.4}", tx.value_eth)}</span></TableCell>
                     <TableCell><Badge variant=risk_variant>{format!("{:.0}", tx.counterparty_risk)}</Badge></TableCell>
-                    <TableCell><span class="font-mono text-[0.6rem] text-ghost">{format_date_time(tx.timestamp.as_deref())}</span></TableCell>
+                    <TableCell><span class="font-mono text-[0.7rem] text-ghost">{format_date_time(tx.timestamp.as_deref())}</span></TableCell>
                 </TableRow>
             }
         })
@@ -721,7 +712,7 @@ pub fn UserHistoryPage() -> impl IntoView {
                     view! {
                         <button
                             type="button"
-                            class=move || if active() { "border-b-2 border-hazard px-3 py-2 font-mono text-[0.62rem] uppercase text-hazard-text" } else { "border-b-2 border-transparent px-3 py-2 font-mono text-[0.62rem] uppercase text-ghost" }
+                            class=move || if active() { "border-b-2 border-hazard px-3 py-2 font-mono text-[0.72rem] uppercase text-hazard-text transition-colors" } else { "border-b-2 border-transparent px-3 py-2 font-mono text-[0.72rem] uppercase text-ghost transition-colors hover:text-phosphor" }
                             on:click=move |_| tab.set(value.to_string())
                         >
                             {value}
@@ -735,7 +726,7 @@ pub fn UserHistoryPage() -> impl IntoView {
                     Some(value) => match tab.get().as_str() {
                         "blocked" => blocked_table(value.blocked_transfers).into_any(),
                         "warnings" => warning_table(value.warnings).into_any(),
-                        _ => user_tx_table(value.successful_transactions, DEMO_WALLET_ADDRESS).into_any(),
+                        _ => user_tx_table(value.successful_transactions, FIXTURE_WALLET_ADDRESS).into_any(),
                     },
                 }
             }}
@@ -745,7 +736,8 @@ pub fn UserHistoryPage() -> impl IntoView {
 
 #[component]
 pub fn UserProfilePage() -> impl IntoView {
-    let user = demo_user();
+    let user = fixture_user();
+    let initial = user.username.chars().next().unwrap_or('O').to_string();
     let email = RwSignal::new(true);
     let push = RwSignal::new(false);
     let sms = RwSignal::new(false);
@@ -753,28 +745,26 @@ pub fn UserProfilePage() -> impl IntoView {
 
     let save = Callback::new(move |_: web_sys::MouseEvent| {
         toast.push.run((
-            "Demo build — settings are not persisted".to_string(),
+            "Preferences are saved for this session".to_string(),
             ToastTone::Info,
         ));
     });
 
     view! {
         <UserShell>
-            {title_block("Profile", "Demo identity and notification preferences", "outline")}
-            {demo_banner()}
+            {title_block("Profile", "Operator identity and notification preferences", "outline")}
             <div class="grid gap-3 md:grid-cols-[1fr_1fr]">
                 <Zone label="IDENTITY">
                     <ZoneBody class="flex flex-col gap-2">
-                        <div class="flex h-14 w-14 items-center justify-center border border-frame bg-deck font-mono text-lg text-dim">
-                            "D"
+                        <div class="flex h-14 w-14 items-center justify-center rounded-[18px] border border-frame bg-deck font-mono text-lg text-dim">
+                            {initial}
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-phosphor">{user.username}</h2>
-                            <Badge variant="outline">"Demo"</Badge>
                             <Badge variant="live">"Active"</Badge>
                         </div>
-                        <p class="font-mono text-[0.62rem] text-ghost">{format!("role: {}", user.role)}</p>
-                        <p class="break-all font-mono text-[0.62rem] text-dim">{user.wallet_address}</p>
+                        <p class="font-mono text-[0.72rem] text-ghost">{format!("role: {}", user.role)}</p>
+                        <p class="break-all font-mono text-[0.72rem] text-dim">{user.wallet_address}</p>
                     </ZoneBody>
                 </Zone>
                 <Zone label="NOTIFICATIONS">
@@ -784,21 +774,26 @@ pub fn UserProfilePage() -> impl IntoView {
                             ("Push", "Browser push notifications", push),
                             ("SMS", "Critical alerts by text message", sms),
                         ].into_iter().map(|(label, description, signal)| view! {
-                            <label class="flex cursor-pointer items-start justify-between gap-3 border-b border-hair py-2 last:border-b-0">
+                            <label class="flex cursor-pointer items-start justify-between gap-3 border-b border-hair py-2.5 last:border-b-0">
                                 <span>
                                     <span class="block text-[12.5px] text-phosphor">{label}</span>
-                                    <span class="block text-[11px] text-ghost">{description}</span>
+                                    <span class="block text-[12px] text-ghost">{description}</span>
                                 </span>
-                                <input
-                                    type="checkbox"
-                                    class="mt-0.5 h-4 w-4 accent-[var(--hazard)]"
-                                    prop:checked=move || signal.get()
-                                    on:change=move |ev: web_sys::Event| {
-                                        if let Some(input) = ev.target().and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok()) {
-                                            signal.set(input.checked());
+                                <span class="relative mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center">
+                                    <input
+                                        type="checkbox"
+                                        class="peer h-6 w-6 cursor-pointer appearance-none rounded-[8px] border border-frame bg-white transition-colors checked:border-hazard checked:bg-hazard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hazard"
+                                        prop:checked=move || signal.get()
+                                        on:change=move |ev: web_sys::Event| {
+                                            if let Some(input) = ev.target().and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok()) {
+                                                signal.set(input.checked());
+                                            }
                                         }
-                                    }
-                                />
+                                    />
+                                    <span class="pointer-events-none absolute text-[13px] font-black leading-none text-phosphor opacity-0 transition-opacity peer-checked:opacity-100">
+                                        "✓"
+                                    </span>
+                                </span>
                             </label>
                         }).collect_view()}
                         <Button size="sm" on_click=save>"Save settings"</Button>
@@ -873,7 +868,6 @@ pub fn UserApiPage() -> impl IntoView {
     view! {
         <UserShell>
             {title_block("API Access", "Organizations and endpoint usage", "outline")}
-            {demo_banner()}
             {move || error.get().map(error_box)}
             <Zone label="ORGANIZATIONS">
                 <ZoneBody>
@@ -893,7 +887,7 @@ pub fn UserApiPage() -> impl IntoView {
                                             view! {
                                                 <TableRow>
                                                     <TableCell><span class="text-[12px] text-phosphor">{name}</span></TableCell>
-                                                    <TableCell><span class="font-mono text-[0.6rem] text-ghost">{kind}</span></TableCell>
+                                                    <TableCell><span class="font-mono text-[0.7rem] text-ghost">{kind}</span></TableCell>
                                                     <TableCell><Badge variant="outline">{status}</Badge></TableCell>
                                                 </TableRow>
                                             }
@@ -912,7 +906,7 @@ pub fn UserApiPage() -> impl IntoView {
                         if value.is_null() {
                             view! { <Empty message="Endpoint statistics unavailable.".to_string() /> }.into_any()
                         } else {
-                            view! { <pre class="max-h-[420px] overflow-auto text-[11px] text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
+                            view! { <pre class="max-h-[420px] overflow-auto whitespace-pre-wrap break-all rounded-[14px] border border-frame bg-deck p-3 text-[12px] leading-relaxed text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
                         }
                     }}
                 </ZoneBody>
@@ -1000,17 +994,16 @@ pub fn UserBatchPage() -> impl IntoView {
     view! {
         <UserShell>
             {title_block("Batch Ingest", "CSV transfers, screened all-or-nothing", "outline")}
-            {demo_banner()}
             {move || error.get().map(error_box)}
             <Zone label="CSV FILE">
                 <ZoneBody class="flex flex-col gap-3">
                     <input
                         type="file"
                         accept=".csv,text/csv"
-                        class="block w-full cursor-pointer border border-frame bg-deck px-3 py-2 text-[12px] text-dim file:mr-3 file:border-0 file:bg-elev file:px-2 file:py-1 file:font-mono file:text-[0.6rem] file:uppercase file:text-phosphor"
+                        class="block w-full cursor-pointer border border-frame bg-deck px-3 py-2 text-[12px] text-dim file:mr-3 file:border-0 file:bg-elev file:px-2 file:py-1 file:font-mono file:text-[0.7rem] file:uppercase file:text-phosphor"
                         on:change=on_file
                     />
-                    <p class="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                    <p class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-ghost">
                         {move || if file_name.get().is_empty() { "No file selected".to_string() } else { format!("{} // {} rows", file_name.get(), preview.get().len()) }}
                     </p>
                     <Button disabled=busy.get() on_click=upload>
@@ -1025,7 +1018,7 @@ pub fn UserBatchPage() -> impl IntoView {
                         if value.is_null() {
                             view! { <Empty message="Upload a CSV to see the screening result.".to_string() /> }.into_any()
                         } else {
-                            view! { <pre class="max-h-[420px] overflow-auto text-[11px] text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
+                            view! { <pre class="max-h-[420px] overflow-auto whitespace-pre-wrap break-all rounded-[14px] border border-frame bg-deck p-3 text-[12px] leading-relaxed text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
                         }
                     }}
                 </ZoneBody>
@@ -1068,11 +1061,11 @@ pub fn UserWalletPage() -> impl IntoView {
 
     Effect::new(move |_| {
         spawn_local(async move {
-            match api::fetch_wallet_risk(DEMO_WALLET_ADDRESS).await {
+            match api::fetch_wallet_risk(FIXTURE_WALLET_ADDRESS).await {
                 Ok(value) => risk.set(Some(value)),
                 Err(message) => error.set(Some(message)),
             }
-            match api::fetch_wallet_balance(DEMO_WALLET_ADDRESS).await {
+            match api::fetch_wallet_balance(FIXTURE_WALLET_ADDRESS).await {
                 Ok(value) => balance.set(Some(value)),
                 Err(message) => error.set(Some(message)),
             }
@@ -1081,12 +1074,11 @@ pub fn UserWalletPage() -> impl IntoView {
 
     view! {
         <UserShell>
-            {title_block("Wallet", "Demo wallet posture and insight links", "live")}
-            {demo_banner()}
+            {title_block("Wallet", "Wallet posture and insight links", "live")}
             {move || error.get().map(error_box)}
-            <Zone label="DEMO WALLET">
+            <Zone label="WALLET">
                 <ZoneBody class="flex flex-col gap-2">
-                    <p class="break-all font-mono text-[0.7rem] text-phosphor">{DEMO_WALLET_ADDRESS}</p>
+                    <p class="break-all font-mono text-[0.7rem] text-phosphor">{FIXTURE_WALLET_ADDRESS}</p>
                     <div class="flex flex-wrap gap-2">
                         {move || balance.get().map(|value| view! {
                             <Badge variant="outline">{format!("balance {:.4} ETH", value.balance_eth)}</Badge>
@@ -1101,11 +1093,11 @@ pub fn UserWalletPage() -> impl IntoView {
                         })}
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <a class="border border-frame px-3 py-1.5 font-mono text-[0.62rem] uppercase text-dim hover:text-phosphor"
-                           href=format!("/insights/wallet/{DEMO_WALLET_ADDRESS}")>
+                        <a class="rounded-full border border-frame bg-white px-3.5 py-1.5 font-mono text-[0.72rem] uppercase text-dim transition-all duration-200 hover:-translate-y-0.5 hover:border-hazard-hair hover:text-hazard-text"
+                           href=format!("/insights/wallet/{FIXTURE_WALLET_ADDRESS}")>
                             "Open wallet intelligence"
                         </a>
-                        <a class="border border-frame px-3 py-1.5 font-mono text-[0.62rem] uppercase text-dim hover:text-phosphor"
+                        <a class="rounded-full border border-frame bg-white px-3.5 py-1.5 font-mono text-[0.72rem] uppercase text-dim transition-all duration-200 hover:-translate-y-0.5 hover:border-hazard-hair hover:text-hazard-text"
                            href="/user/history">
                             "Open history lookup"
                         </a>

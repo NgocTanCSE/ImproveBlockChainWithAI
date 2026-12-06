@@ -20,10 +20,10 @@ pub fn WalletVerdict(result: WalletScanResult) -> impl IntoView {
     };
 
     view! {
-        <div class="flex flex-col gap-3 border border-frame bg-panel p-4">
+        <div class="flex flex-col gap-3 rounded-[22px] border border-frame bg-panel p-5 shadow-[0_18px_50px_-32px_rgba(17,17,20,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-hazard-hair hover:shadow-[0_26px_60px_-34px_rgba(17,17,20,0.4)]">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <p class="font-mono text-[0.62rem] uppercase tracking-[0.08em] text-ghost">"Neural verdict"</p>
+                    <p class="font-mono text-[0.72rem] uppercase tracking-[0.08em] text-ghost">"Neural verdict"</p>
                     <h2 class="mt-0.5 font-mono text-lg uppercase tracking-[0.04em] text-phosphor">
                         {result.headline_level.clone()}
                     </h2>
@@ -34,22 +34,22 @@ pub fn WalletVerdict(result: WalletScanResult) -> impl IntoView {
             </div>
 
             {insight.map(|text| view! {
-                <p class="border-l-2 border-hair pl-3 text-[12.5px] leading-relaxed text-dim">{text}</p>
+                <p class="border-l-2 border-hair pl-3 text-[13px] leading-relaxed text-dim">{text}</p>
             })}
 
             <div class="flex flex-col">
                 {factors.into_iter().map(|factor| {
                     let tone = if factor.impact >= 80 { "critical" } else if factor.impact >= 50 { "high" } else { "outline" };
                     view! {
-                        <div class="flex items-start justify-between gap-3 border-b border-hair py-2 last:border-b-0">
+                        <div class="flex items-start justify-between gap-3 border-b border-hair py-2.5 last:border-b-0">
                             <div class="min-w-0">
-                                <p class="text-[12.5px] text-phosphor">{factor.label.clone()}</p>
+                                <p class="text-[13px] text-phosphor">{factor.label.clone()}</p>
                                 {factor.detail.map(|detail| view! {
-                                    <p class="mt-0.5 break-words text-[11px] leading-relaxed text-ghost">{detail}</p>
+                                    <p class="mt-0.5 break-words text-[12px] leading-relaxed text-ghost">{detail}</p>
                                 })}
                             </div>
                             <div class="flex shrink-0 items-center gap-2">
-                                <span class="font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                                <span class="font-mono text-[0.68rem] uppercase tracking-[0.06em] text-ghost">
                                     {factor.source.as_str()}
                                 </span>
                                 <Badge variant=tone>{format!("{}", factor.impact)}</Badge>

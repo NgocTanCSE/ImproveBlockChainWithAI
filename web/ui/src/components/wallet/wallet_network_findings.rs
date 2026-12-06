@@ -6,11 +6,12 @@ use crate::api::WalletNetwork;
 use crate::components::badge::Badge;
 use crate::components::empty::Empty;
 use crate::components::zone::{Zone, ZoneBody};
+use crate::format::format_address;
 
 fn metric(label: &str, value: impl std::fmt::Display) -> impl IntoView {
     view! {
         <div class="border border-frame bg-deck px-3 py-2">
-            <p class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">{label.to_string()}</p>
+            <p class="font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">{label.to_string()}</p>
             <p class="font-mono text-[15px] text-phosphor">{value.to_string()}</p>
         </div>
     }
@@ -28,7 +29,7 @@ pub fn WalletNetworkFindings(network: WalletNetwork) -> impl IntoView {
 
     view! {
         <div class="flex flex-col gap-3">
-            <div class="grid grid-cols-2 gap-px border border-frame bg-frame md:grid-cols-4">
+            <div class="grid grid-cols-2 gap-px overflow-hidden rounded-[18px] border border-frame bg-frame md:grid-cols-4">
                 {metric("Nodes", stats.nodes)}
                 {metric("Edges", stats.edges)}
                 {metric("Risky nodes", stats.risky_nodes)}
@@ -48,10 +49,10 @@ pub fn WalletNetworkFindings(network: WalletNetwork) -> impl IntoView {
                                     let variant = if cluster.blacklisted_count > 0 { "critical" } else { "outline" };
                                     view! {
                                     <div class="flex items-center justify-between gap-2 border-b border-hair py-1.5 last:border-b-0">
-                                        <span class="font-mono text-[0.65rem] text-dim">
+                                        <span class="font-mono text-[0.74rem] text-dim">
                                             {format!("Cluster #{}", cluster.id)}
                                         </span>
-                                        <span class="font-mono text-[0.6rem] text-ghost">
+                                        <span class="font-mono text-[0.7rem] text-ghost">
                                             {format!("{} members · max {:.0}", cluster.size, cluster.max_risk)}
                                         </span>
                                         <Badge variant=variant>
@@ -66,10 +67,10 @@ pub fn WalletNetworkFindings(network: WalletNetwork) -> impl IntoView {
                             <ZoneBody class="flex flex-col gap-1">
                                 {analysis.cycles.into_iter().map(|cycle| view! {
                                     <div class="flex items-center justify-between gap-2 border-b border-hair py-1.5 last:border-b-0">
-                                        <span class="font-mono text-[0.6rem] text-dim">
+                                        <span class="font-mono text-[0.7rem] text-dim">
                                             {format!("{} hops", cycle.hop_count)}
                                         </span>
-                                        <span class="font-mono text-[0.6rem] text-phosphor">
+                                        <span class="font-mono text-[0.7rem] text-phosphor">
                                             {format!("{:.2} ETH", cycle.total_value_eth)}
                                         </span>
                                     </div>
@@ -80,10 +81,10 @@ pub fn WalletNetworkFindings(network: WalletNetwork) -> impl IntoView {
                             <ZoneBody class="flex flex-col gap-1">
                                 {analysis.hubs.into_iter().map(|hub| view! {
                                     <div class="flex items-center justify-between gap-2 border-b border-hair py-1.5 last:border-b-0">
-                                        <span class="font-mono text-[0.6rem] text-dim">
+                                        <span class="font-mono text-[0.7rem] text-dim">
                                             {format!("{} in / {} out", hub.inbound_from, hub.outbound_to)}
                                         </span>
-                                        <span class="font-mono text-[0.6rem] text-phosphor">{format!("{:.2} ETH", hub.total_value_eth)}</span>
+                                        <span class="font-mono text-[0.7rem] text-phosphor">{format!("{:.2} ETH", hub.total_value_eth)}</span>
                                     </div>
                                 }).collect_view()}
                             </ZoneBody>
@@ -92,14 +93,22 @@ pub fn WalletNetworkFindings(network: WalletNetwork) -> impl IntoView {
                             <ZoneBody class="flex flex-col gap-1">
                                 {analysis.bridges.into_iter().map(|bridge| view! {
                                     <div class="flex items-center justify-between gap-2 border-b border-hair py-1.5 last:border-b-0">
-                                        <span class="font-mono text-[0.6rem] text-dim">{bridge.address.clone()}</span>
-                                        <span class="font-mono text-[0.6rem] text-ghost">{format!("{} disconnects", bridge.disconnects)}</span>
+                                        <a class="-my-1.5 min-w-0 truncate py-1.5 font-mono text-[0.72rem] text-dim transition-colors hover:text-hazard-text"
+                                           href=format!("/insights/wallet/{}", bridge.address)
+                                           title=bridge.address.clone()>
+                                            {format_address(Some(&bridge.address), 6)}
+                                        </a>
+                                        <span class="shrink-0 whitespace-nowrap font-mono text-[0.7rem] text-ghost">{format!("{} disconnects", bridge.disconnects)}</span>
                                     </div>
                                 }).collect_view()}
                                 {analysis.pass_through.into_iter().map(|pass| view! {
                                     <div class="flex items-center justify-between gap-2 border-b border-hair py-1.5 last:border-b-0">
-                                        <span class="font-mono text-[0.6rem] text-dim">{pass.address.clone()}</span>
-                                        <span class="font-mono text-[0.6rem] text-ghost">{format!("ratio {:.2}", pass.ratio)}</span>
+                                        <a class="-my-1.5 min-w-0 truncate py-1.5 font-mono text-[0.72rem] text-dim transition-colors hover:text-hazard-text"
+                                           href=format!("/insights/wallet/{}", pass.address)
+                                           title=pass.address.clone()>
+                                            {format_address(Some(&pass.address), 6)}
+                                        </a>
+                                        <span class="shrink-0 whitespace-nowrap font-mono text-[0.7rem] text-ghost">{format!("ratio {:.2}", pass.ratio)}</span>
                                     </div>
                                 }).collect_view()}
                             </ZoneBody>

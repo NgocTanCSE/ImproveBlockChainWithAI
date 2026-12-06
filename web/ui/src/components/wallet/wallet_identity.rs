@@ -21,10 +21,10 @@ pub fn WalletIdentity(
         _ => "low",
     };
     view! {
-        <div class="flex flex-wrap items-start justify-between gap-4 border border-frame bg-panel px-4 py-3">
+        <div class="flex flex-wrap items-start justify-between gap-4 rounded-[22px] border border-frame bg-panel px-5 py-4 shadow-[0_18px_50px_-32px_rgba(17,17,20,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-hazard-hair hover:shadow-[0_26px_60px_-34px_rgba(17,17,20,0.4)]">
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="font-mono text-[15px] font-semibold tracking-[0.02em] text-phosphor">
+                    <h1 class="font-mono text-[17px] font-semibold tracking-[0.01em] text-phosphor">
                         {label.unwrap_or_else(|| format_address(Some(&result.address), 6))}
                     </h1>
                     <Badge variant=variant>{level.clone()}</Badge>
@@ -35,8 +35,8 @@ pub fn WalletIdentity(
                         ().into_any()
                     }}
                 </div>
-                <p class="mt-1 break-all font-mono text-[0.62rem] text-ghost">{result.address.clone()}</p>
-                <p class="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-dim">
+                <p class="mt-1.5 break-all font-mono text-[0.72rem] leading-relaxed text-ghost">{result.address.clone()}</p>
+                <p class="mt-1.5 font-mono text-[0.7rem] uppercase tracking-[0.06em] text-dim">
                     {format!(
                         "{} tx · {} features · {} signals",
                         result.transaction_count,
@@ -46,12 +46,12 @@ pub fn WalletIdentity(
                 </p>
             </div>
             <div class="text-right">
-                <p class="font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost">"Headline risk"</p>
-                <p class="font-mono text-[32px] leading-none text-hazard-text">
+                <p class="font-mono text-[0.7rem] uppercase tracking-[0.08em] text-ghost">"Headline risk"</p>
+                <p class="mt-1 font-mono text-[36px] leading-none text-hazard-text">
                     {format!("{:.1}", result.headline_score)}
-                    <span class="text-[0.8rem] text-ghost">"%"</span>
+                    <span class="text-[0.85rem] text-ghost">"%"</span>
                 </p>
-                <p class="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.06em] text-ghost">
+                <p class="mt-1.5 font-mono text-[0.68rem] uppercase tracking-[0.06em] text-ghost">
                     {format!(
                         "stored {:.1} · confidence {:.0}%",
                         result.stored_risk_score,

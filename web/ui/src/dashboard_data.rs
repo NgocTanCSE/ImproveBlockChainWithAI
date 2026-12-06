@@ -16,7 +16,7 @@ use serde::Deserialize;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::api;
-use crate::components::wallet::demo::DEMO_WALLET_ADDRESS;
+use crate::components::wallet::fixture::FIXTURE_WALLET_ADDRESS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoadMode {
@@ -53,6 +53,12 @@ pub struct CasesEnvelope {
 #[derive(Clone)]
 pub struct DashboardData {
     pub is_loading: RwSignal<bool>,
+    /// True once the four core endpoints have landed: enough to paint the
+    /// overview without waiting on the slow secondary endpoints.
+    pub core_settled: RwSignal<bool>,
+    /// True once a full poll cycle (including the slow secondary endpoints) has
+    /// landed at least once. Panels use it to tell "still loading" from "empty".
+    pub settled: RwSignal<bool>,
     pub error: RwSignal<Option<String>>,
     pub refresh: RwSignal<u32>,
 
@@ -110,6 +116,8 @@ impl DashboardData {
     pub fn new(chain: &str) -> Self {
         Self {
             is_loading: RwSignal::new(true),
+            core_settled: RwSignal::new(false),
+            settled: RwSignal::new(false),
             error: RwSignal::new(None),
             refresh: RwSignal::new(0),
             dashboard_stats: RwSignal::new(None),
@@ -144,7 +152,7 @@ impl DashboardData {
             batch_result: RwSignal::new(serde_json::Value::Null),
             batch_error: RwSignal::new(None),
             batch_busy: RwSignal::new(false),
-            scan_address: RwSignal::new(DEMO_WALLET_ADDRESS.to_string()),
+            scan_address: RwSignal::new(FIXTURE_WALLET_ADDRESS.to_string()),
             scan_result: RwSignal::new(None),
             scan_error: RwSignal::new(None),
             scan_busy: RwSignal::new(false),
@@ -186,6 +194,9 @@ impl DashboardData {
             if let Err(message) = result {
                 data.error.set(Some(message));
             }
+            // Also settle on failure: otherwise every panel stays on its
+            // skeleton forever and hides the real error banner.
+            data.settled.set(true);
             data.is_loading.set(false);
             data.bump_refresh();
             data.fetching.set(false);
@@ -210,6 +221,9 @@ impl DashboardData {
         let total_blocked = stat_total_matching(&blocked.1).unwrap_or(blocked.0.len() as i64);
         self.blocked_transfers.set(blocked.0);
         self.total_blocked_count.set(total_blocked);
+        // Paint the overview now; the 18 secondary endpoints keep settling.
+        // Panels already subscribe to their own signals, so no extra bump here.
+        self.core_settled.set(true);
 
         // The remaining endpoints settle independently — a failure keeps the
         // previous value (or the empty fallback), never fake numbers.
@@ -315,6 +329,7 @@ impl DashboardData {
         self.clusters.set(clusters.clusters);
         self.evidence.set(evidence);
         self.audit_verify.set(audit_verify);
+        self.settled.set(true);
         Ok(())
     }
 }

@@ -19,9 +19,28 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 
-curl -sS -c "$COOKIE" -X POST "$BASE_URL/api/auth/login" \
-  -H 'Content-Type: application/json' \
-  -d "{\"username\":\"$USERNAME\",\"password\":\"$PASSWORD\"}" >/dev/null
+login() {
+  curl -sS -c "$COOKIE" -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/api/auth/login" \
+    -H 'Content-Type: application/json' \
+    -d "{\"username\":\"$USERNAME\",\"password\":\"$PASSWORD\"}"
+}
+
+status=$(login)
+if [ "$status" != "200" ]; then
+  # Fresh volume: no users yet, so bootstrap the demo admin once. The endpoint
+  # only exists when ENABLE_BOOTSTRAP_ADMIN=1 and refuses on a populated table.
+  boot=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/api/auth/bootstrap-admin" \
+    -H 'Content-Type: application/json' \
+    -d "{\"username\":\"$USERNAME\",\"email\":\"$USERNAME@example.com\",\"password\":\"$PASSWORD\"}")
+  if [ "$boot" = "201" ]; then
+    echo "bootstrapped admin: $USERNAME"
+  fi
+  status=$(login)
+fi
+if [ "$status" != "200" ]; then
+  echo "login failed for $USERNAME (HTTP $status); set E2E_USERNAME/E2E_PASSWORD or seed an admin" >&2
+  exit 1
+fi
 
 curl -sS -b "$COOKIE" -X POST \
   "$BASE_URL/api/ops/lab/scenarios/$SCENARIO/reset" >/dev/null 2>&1 || true

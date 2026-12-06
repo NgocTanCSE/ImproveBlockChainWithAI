@@ -242,8 +242,11 @@
   }
   .kpi-strip > * {
     min-width: 0;
+    padding: 18px;
     background: var(--panel);
+    transition: background 180ms ease;
   }
+  .kpi-strip > *:hover { background: var(--elev); }
   .zone .kpi-strip { border: 0; }
   .kpi-cell {
     display: flex;
@@ -1116,7 +1119,7 @@ h2 { font-weight: 800; letter-spacing: -0.035em; }
   color: #ffffff;
   padding: 5px 10px;
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.65rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1244,6 +1247,13 @@ aside {
 aside a { border-radius: 0 999px 999px 0; }
 aside a:hover { background: rgba(255, 74, 28, 0.055) !important; }
 
+a:not(.btn):not(.badge) {
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+button {
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
 /* --- Motion -------------------------------------------------------- */
 @keyframes surface-rise {
   from { opacity: 0; transform: translateY(10px); }
@@ -1267,8 +1277,8 @@ aside a:hover { background: rgba(255, 74, 28, 0.055) !important; }
 
 main { animation: page-enter 520ms var(--ease-out-expo) both; }
 @keyframes page-enter {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; translate: 0 18px; }
+  to { opacity: 1; translate: 0 0; }
 }
 
 .panel-host > * {
@@ -1278,8 +1288,8 @@ main { animation: page-enter 520ms var(--ease-out-expo) both; }
 .panel-host > *:nth-child(3) { animation-delay: 140ms; }
 .panel-host > *:nth-child(4) { animation-delay: 210ms; }
 @keyframes surface-rise {
-  from { opacity: 0; transform: translateY(30px) scale(0.975); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; translate: 0 30px; scale: 0.975; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
 }
 
 .zone {
@@ -1336,10 +1346,32 @@ aside a:hover { transform: translateX(4px); }
 .data-table tbody tr { transition: background 180ms ease, transform 180ms ease; }
 .data-table tbody tr:hover { transform: translateX(2px); }
 
+/* KPI tiles and stat cards share the card lift used by zones. */
+.kpi-cell,
+.dash-stat,
+.dash-card,
+.wallet-kpi {
+  transition:
+    transform 260ms var(--ease-out-expo),
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 260ms ease;
+}
+.kpi-cell:hover,
+.dash-stat:hover,
+.dash-card:hover {
+  background: var(--elev);
+}
+.wallet-kpi:hover {
+  transform: translateY(-2px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   main, .panel-host > *, .zone, .btn-primary, .btn-hazard, .btn-ghost, aside a, .data-table tbody tr {
     animation: none !important;
     transition: none !important;
+    translate: none !important;
+    scale: none !important;
   }
 }
 
@@ -1388,6 +1420,26 @@ body {
   overflow-x: auto;
   overscroll-behavior-inline: contain;
 }
+/* Right-edge fade signals more columns when the table scrolls on mobile. */
+.data-table-frame {
+  position: relative;
+}
+/* Right-edge fade hints that the table scrolls sideways on narrow screens. */
+.data-table-frame::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 32px;
+  pointer-events: none;
+  display: none;
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.86) 62%,
+    rgba(255, 255, 255, 1) 100%
+  );
+}
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -1400,6 +1452,13 @@ body {
   overflow: hidden;
 }
 .data-table tbody tr:hover { z-index: 1; }
+/* Table links are short (addresses); pad the hit area without moving rows. */
+.data-table tbody a,
+.data-table tbody button {
+  display: inline-block;
+  padding-block: 5px;
+  margin-block: -5px;
+}
 .data-table-wrap { scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
 
 .console-title,
@@ -1476,9 +1535,17 @@ th {
   .app-main { padding-bottom: 7rem; }
   .zone { border-radius: 22px; }
   .console-title { font-size: clamp(1.7rem, 8vw, 2.5rem); }
-  .data-table { min-width: 560px; width: 100%; table-layout: auto; }
-  .data-table thead th { white-space: nowrap; font-size: 0.55rem; padding: 0.35rem 0.5rem; }
-  .data-table tbody td { font-size: 0.6rem; padding: 0.4rem 0.5rem; line-height: 1.4; }
+  .data-table { width: max-content; min-width: 100%; table-layout: auto; }
+  .data-table thead th { white-space: nowrap; font-size: 0.62rem; padding: 0.5rem 0.55rem; }
+  .data-table tbody td { white-space: nowrap; font-size: 0.7rem; padding: 0.5rem 0.55rem; line-height: 1.45; }
+  .data-table tbody td .font-mono { font-size: 0.72rem !important; }
+  .data-table-frame::after { display: block; }
+}
+
+@media (max-width: 640px) {
+  .zone-head { padding: 14px 18px; }
+  .zone-body { padding: 18px; }
+  .kpi-cell, .kpi-strip > * { padding: 14px; }
 }
 
 @media (hover: none) {
@@ -1490,6 +1557,14 @@ th {
   }
   .zone:hover .zone-head::after { transform: translateX(-120%); }
   .data-table tbody tr:hover { transform: none; }
+}
+
+/* The graph shows labels only where there is room; small screens get a
+   readable legend instead of 4px SVG text. */
+.flow-label { display: none; }
+@media (min-width: 1280px) {
+  .flow-label { display: block; }
+  .flow-legend { display: none; }
 }
 
 /* Assistants sit below app chrome (header 30 / sidebar 50) so they never

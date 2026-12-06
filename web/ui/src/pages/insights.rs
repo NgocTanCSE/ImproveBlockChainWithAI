@@ -76,7 +76,7 @@ fn Spinner(
             </svg>
             {match label {
                 Some(label) => {
-                    view! { <span class="font-mono text-[0.65rem] uppercase tracking-[0.06em]">{label}</span> }
+                    view! { <span class="font-mono text-[0.74rem] uppercase tracking-[0.06em]">{label}</span> }
                         .into_any()
                 }
                 None => ().into_any(),
@@ -323,13 +323,13 @@ fn KpiCard(
         "text-phosphor"
     };
     view! {
-        <div class="flex flex-col gap-1">
-            <span class="font-mono text-[0.58rem] uppercase tracking-[0.08em] text-ghost">{label}</span>
-            <span class=format!("font-mono text-[18px] font-semibold {color} flex items-baseline gap-1")>
+        <div class="flex flex-col gap-1 rounded-[18px] border border-frame bg-panel px-4 py-3 shadow-[0_10px_30px_-24px_rgba(17,17,20,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-hazard-hair hover:shadow-[0_18px_40px_-26px_rgba(17,17,20,0.4)]">
+            <span class="font-mono text-[0.75rem] uppercase tracking-[0.08em] text-ghost">{label}</span>
+            <span class=format!("font-mono text-[20px] font-semibold {color} flex items-baseline gap-1")>
                 {move || value.run(())}
                 {match unit {
                     Some(unit) => {
-                        view! { <span class="font-sans text-[11px] font-normal text-ghost">{unit}</span> }
+                        view! { <span class="font-sans text-[12.5px] font-normal text-ghost">{unit}</span> }
                             .into_any()
                     }
                     None => ().into_any(),
@@ -360,7 +360,7 @@ pub fn WalletInsightPage() -> impl IntoView {
             <main class="wallet-page app-main min-h-0 min-w-0 bg-canvas px-4 py-10 text-phosphor md:px-6">
                 <div class="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
                     <nav class="flex items-center gap-2 text-[12.5px] text-dim" aria-label="Breadcrumb">
-                        <a href=back_href class="transition-colors hover:text-phosphor">"Sentinel"</a>
+                        <a href=back_href class="-mx-1 px-1 py-1 transition-colors hover:text-phosphor">"Sentinel"</a>
                         <IconChevronRight class="h-3.5 w-3.5 text-ghost" />
                         <span class="text-phosphor">"Wallet intelligence"</span>
                     </nav>
@@ -462,7 +462,7 @@ pub fn WalletInsightPage() -> impl IntoView {
                     <div class="flex flex-col gap-1">
                         {move || match balance.get() {
                             Some(value) => view! {
-                                <p class="font-mono text-[0.62rem] text-dim">
+                                <p class="font-mono text-[0.72rem] text-dim">
                                     {format!("{:.4} ETH · {} tx", value.balance_eth, value.total_transactions)}
                                 </p>
                             }
@@ -483,7 +483,7 @@ pub fn WalletInsightPage() -> impl IntoView {
                     <h1 class="font-mono text-[15px] font-semibold tracking-[0.02em] text-phosphor">
                         {format_address(Some(&address_identity), 6)}
                     </h1>
-                    <p class="break-all font-mono text-[0.62rem] text-ghost">
+                    <p class="break-all font-mono text-[0.72rem] text-ghost">
                         {address_identity.clone()}
                     </p>
                     <div class="mt-2 flex items-center gap-2">
@@ -771,13 +771,13 @@ pub fn WalletInsightPage() -> impl IntoView {
             <div class="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <nav class="flex items-center gap-2 text-[12.5px] text-dim" aria-label="Breadcrumb">
-                        <a href=back_href class="transition-colors hover:text-phosphor">"Sentinel"</a>
+                        <a href=back_href class="-mx-1 px-1 py-1 transition-colors hover:text-phosphor">"Sentinel"</a>
                         <IconChevronRight class="h-3.5 w-3.5 text-ghost" />
                         <span class="text-phosphor">"Wallet intelligence"</span>
                     </nav>
                     <a
                         href=back_href
-                        class="inline-flex items-center gap-1.5 text-[12.5px] text-dim transition-colors hover:text-phosphor"
+                        class="-my-1 inline-flex items-center gap-1.5 px-1 py-1.5 text-[12.5px] text-dim transition-colors hover:text-phosphor"
                     >
                         <IconArrowLeft class="h-3.5 w-3.5" />
                         {"Back to dashboard"}
@@ -792,7 +792,7 @@ pub fn WalletInsightPage() -> impl IntoView {
                     {escalate_button()}
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
                     <KpiCard label="Net flow".to_string() value=move || kpi_net_flow() unit="ETH" tone="dim" />
                     <KpiCard label="Total in".to_string() value=move || kpi_total_in() unit="ETH" />
                     <KpiCard label="Total out".to_string() value=move || kpi_total_out() unit="ETH" />
@@ -1081,15 +1081,15 @@ pub fn CaseInsightPage() -> impl IntoView {
     view! {
         <main class="console-page min-h-0 bg-canvas p-3 text-phosphor md:p-5">
             <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.58rem] uppercase tracking-[0.08em]">
+                <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.75rem] uppercase tracking-[0.08em]">
                     <div class="flex items-center gap-1.5 text-ghost">
-                        <a href=back_href class="transition-colors hover:text-hazard-text">"Dashboard"</a>
+                        <a href=back_href class="-mx-1 px-1 py-1 transition-colors hover:text-hazard-text">"Dashboard"</a>
                         <span>{"/"}</span>
                         <span class="text-dim">"Case insight"</span>
                     </div>
                     <a
                         href=back_href
-                        class="inline-flex items-center gap-1.5 border border-frame px-2 py-1 text-ghost transition-colors hover:text-hazard-text"
+                        class="inline-flex items-center gap-1.5 border border-frame px-2.5 py-1.5 text-ghost transition-colors hover:border-hazard-hair hover:text-hazard-text"
                     >
                         <IconArrowLeft class="h-3 w-3" />
                         {"Back to context"}
@@ -1222,62 +1222,62 @@ pub fn CaseInsightPage() -> impl IntoView {
                                         <ZoneBody>
                                             <div class="grid gap-px bg-frame sm:grid-cols-2">
                                                 <div class="bg-panel p-2.5">
-                                                    <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"From address"</span>
-                                                    <p class="mt-1 break-all font-mono text-[0.62rem] text-phosphor">
+                                                    <span class="font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">"From address"</span>
+                                                    <p class="mt-1 break-all font-mono text-[0.72rem] text-phosphor">
                                                         {from_text}
                                                     </p>
                                                 </div>
                                                 <div class="bg-panel p-2.5">
-                                                    <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"To address"</span>
-                                                    <p class="mt-1 break-all font-mono text-[0.62rem] text-phosphor">
+                                                    <span class="font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">"To address"</span>
+                                                    <p class="mt-1 break-all font-mono text-[0.72rem] text-phosphor">
                                                         {to_text}
                                                     </p>
                                                 </div>
                                                 <div class="bg-panel p-2.5">
-                                                    <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Value"</span>
+                                                    <span class="font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">"Value"</span>
                                                     <div class="mt-1 flex flex-wrap items-baseline justify-between gap-2">
                                                         <span class="font-mono text-[0.72rem] font-bold text-phosphor">
                                                             {value_text}
                                                         </span>
                                                         {match &wei_text {
-                                                            Some(wei) => view! { <span class="truncate font-mono text-[0.55rem] text-ghost">{wei.clone()}</span> }
+                                                            Some(wei) => view! { <span class="truncate font-mono text-[0.74rem] text-ghost">{wei.clone()}</span> }
                                                                 .into_any(),
                                                             None => ().into_any(),
                                                         }}
                                                     </div>
                                                 </div>
                                                 <div class="bg-panel p-2.5">
-                                                    <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Block & time"</span>
+                                                    <span class="font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">"Block & time"</span>
                                                     <div class="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-                                                        <span class="font-mono text-[0.62rem] text-phosphor">
+                                                        <span class="font-mono text-[0.72rem] text-phosphor">
                                                             {block_text}
                                                         </span>
-                                                        <span class="font-mono text-[0.55rem] text-dim">
+                                                        <span class="font-mono text-[0.74rem] text-dim">
                                                             {time_text}
                                                         </span>
                                                     </div>
                                                 </div>
                                                 <div class="bg-panel p-2.5">
-                                                    <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Risk status"</span>
+                                                    <span class="font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">"Risk status"</span>
                                                     <div class="mt-1 flex flex-wrap items-center justify-between gap-2">
-                                                        <span class=format!("inline-flex items-center gap-1.5 font-mono text-[0.62rem] {flag_tone}")>
+                                                        <span class=format!("inline-flex items-center gap-1.5 font-mono text-[0.72rem] {flag_tone}")>
                                                             {flag_label}
                                                         </span>
                                                         {match &reason_text {
-                                                            Some(reason) => view! { <span class="font-mono text-[0.55rem] text-ghost">{reason.clone()}</span> }
+                                                            Some(reason) => view! { <span class="font-mono text-[0.74rem] text-ghost">{reason.clone()}</span> }
                                                                 .into_any(),
                                                             None => ().into_any(),
                                                         }}
                                                     </div>
                                                 </div>
                                                 <div class="bg-panel p-2.5">
-                                                    <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"On-chain status"</span>
-                                                    <div class="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.62rem]">
+                                                    <span class="font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">"On-chain status"</span>
+                                                    <div class="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.72rem]">
                                                         <span class=onchain_tone>
                                                             {onchain_text}
                                                         </span>
                                                         {match &gas_text {
-                                                            Some(gas) => view! { <span class="text-[0.55rem] text-ghost">{gas.clone()}</span> }
+                                                            Some(gas) => view! { <span class="text-[0.74rem] text-ghost">{gas.clone()}</span> }
                                                                 .into_any(),
                                                             None => ().into_any(),
                                                         }}
@@ -1308,7 +1308,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                         <div class="min-w-0">
                                             <h1 class="text-phosphor">"Case Drill-down"</h1>
                                             <div class="mt-2 flex items-center gap-2">
-                                                <span class="truncate font-mono text-[0.62rem] text-ghost">
+                                                <span class="truncate font-mono text-[0.72rem] text-ghost">
                                                     {tx_hash_text}
                                                 </span>
                                             </div>
@@ -1319,26 +1319,26 @@ pub fn CaseInsightPage() -> impl IntoView {
 
                                 <ZoneGrid cols=4>
                                     <ZoneCell>
-                                        <span class="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">"Status"</span>
+                                        <span class="font-mono text-[0.68rem] uppercase tracking-[0.08em] text-ghost">"Status"</span>
                                         <div class="mt-2">
                                             <Badge variant=status_variant>{status_badge}</Badge>
                                         </div>
                                     </ZoneCell>
                                     <ZoneCell>
-                                        <span class="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">"Assigned to"</span>
-                                        <p class="mt-2 truncate font-mono text-[0.68rem] text-phosphor">
+                                        <span class="font-mono text-[0.68rem] uppercase tracking-[0.08em] text-ghost">"Assigned to"</span>
+                                        <p class="mt-2 break-all font-mono text-[0.72rem] leading-relaxed text-phosphor">
                                             {assigned_text}
                                         </p>
                                     </ZoneCell>
                                     <ZoneCell>
-                                        <span class="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">"Risk score"</span>
+                                        <span class="font-mono text-[0.68rem] uppercase tracking-[0.08em] text-ghost">"Risk score"</span>
                                         <div class="mt-2 flex items-baseline justify-between gap-2">
                                             <Readout value=score_text.clone() unit="%" tone=score_tone />
                                             <Badge variant=tier_variant>{tier_label}</Badge>
                                         </div>
                                     </ZoneCell>
                                     <ZoneCell>
-                                        <span class="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">"History items"</span>
+                                        <span class="font-mono text-[0.68rem] uppercase tracking-[0.08em] text-ghost">"History items"</span>
                                         <Readout value=history_count.clone() class="mt-2" />
                                     </ZoneCell>
                                 </ZoneGrid>
@@ -1361,7 +1361,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                             <Input
                                                 value=notes.get()
                                                 on_change=Callback::new(move |value| notes.set(value))
-                                                placeholder="Investigation note (optional) — e.g. destination interacts with a mixer"
+                                                placeholder="Investigation note (optional)"
                                                 class="min-w-0"
                                             />
                                             {move || {
@@ -1411,7 +1411,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                         </div>
                                         {move || match action_error.get() {
                                             Some(message) => view! {
-                                                <p class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.62rem] text-hazard-text">
+                                                <p class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 font-mono text-[0.72rem] text-hazard-text">
                                                     {message}
                                                 </p>
                                             }
@@ -1420,7 +1420,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                         }}
                                         {move || match action_result.get() {
                                             Some(value) => view! {
-                                                <pre class="max-h-[60vh] overflow-auto border border-frame bg-deck p-2 font-mono text-[0.58rem] text-dim">
+                                                <pre class="max-h-[60vh] overflow-auto border border-frame bg-deck p-2 font-mono text-[0.75rem] text-dim">
                                                     {serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string())}
                                                 </pre>
                                             }
@@ -1437,10 +1437,10 @@ pub fn CaseInsightPage() -> impl IntoView {
                                         {if history_empty {
                                             view! {
                                                 <div class="px-4 py-8 text-center">
-                                                    <p class="mt-2 font-mono text-[0.65rem] uppercase tracking-[0.06em] text-phosphor">
+                                                    <p class="mt-2 font-mono text-[0.74rem] uppercase tracking-[0.06em] text-phosphor">
                                                         {"No action history"}
                                                     </p>
-                                                    <p class="mx-auto mt-1 max-w-md font-mono text-[0.6rem] leading-relaxed text-ghost">
+                                                    <p class="mx-auto mt-1 max-w-md font-mono text-[0.7rem] leading-relaxed text-ghost">
                                                         {format!(
                                                             "Case is {} — no analyst has classified it yet. Use the actions above to record a decision.", status_action
                                                         )}
@@ -1461,12 +1461,12 @@ pub fn CaseInsightPage() -> impl IntoView {
                                                         view! {
                                                             <div class="border-b border-hair px-3 py-2.5 last:border-b-0">
                                                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                                                    <span class="inline-flex items-center gap-1.5 font-mono text-[0.62rem] uppercase tracking-[0.05em] text-phosphor">
+                                                                    <span class="inline-flex items-center gap-1.5 font-mono text-[0.72rem] uppercase tracking-[0.05em] text-phosphor">
                                                                         {action_text}
                                                                     </span>
                                                                     <Badge variant=tone>{state}</Badge>
                                                                 </div>
-                                                                <div class="mt-1.5 flex flex-wrap items-center gap-4 font-mono text-[0.55rem] uppercase tracking-[0.06em] text-ghost">
+                                                                <div class="mt-1.5 flex flex-wrap items-center gap-4 font-mono text-[0.74rem] uppercase tracking-[0.06em] text-ghost">
                                                                     <span>
                                                                         {"Analyst: "}<span class="text-dim">{analyst}</span>
                                                                     </span>
@@ -1474,7 +1474,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                                                 </div>
                                                                 {match note_text {
                                                                     Some(note) if !note.is_empty() => view! {
-                                                                        <div class="mt-1.5 border-l-2 border-frame bg-deck px-2 py-1.5 font-mono text-[0.6rem] text-dim">
+                                                                        <div class="mt-1.5 border-l-2 border-frame bg-deck px-2 py-1.5 font-mono text-[0.7rem] text-dim">
                                                                             {note}
                                                                         </div>
                                                                     }
@@ -1491,7 +1491,7 @@ pub fn CaseInsightPage() -> impl IntoView {
                                     </ZoneBody>
                                 </Zone>
 
-                                <div class="flex items-center gap-1.5 border border-frame bg-panel px-3 py-2 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                                <div class="flex items-center gap-1.5 border border-frame bg-panel px-3 py-2 font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">
                                     {"Evidence chain // append-only"}
                                 </div>
                             </div>
@@ -1553,7 +1553,7 @@ fn switch_row(label: &str, on: bool) -> impl IntoView + use<'_> {
     let state = if on { "On" } else { "Off" };
     view! {
         <div class="flex items-center justify-between gap-2 border-b border-hair px-3 py-2 last:border-b-0">
-            <span class="font-mono text-[0.62rem] uppercase tracking-[0.05em] text-dim">{label}</span>
+            <span class="font-mono text-[0.72rem] uppercase tracking-[0.05em] text-dim">{label}</span>
             <Badge variant=variant>{state}</Badge>
         </div>
     }
@@ -1575,15 +1575,15 @@ pub fn PolicyInsightPage() -> impl IntoView {
     view! {
         <main class="console-page min-h-0 bg-canvas p-3 text-phosphor md:p-5">
             <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.58rem] uppercase tracking-[0.08em]">
+                <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.75rem] uppercase tracking-[0.08em]">
                     <div class="flex items-center gap-1.5 text-ghost">
-                        <a href=back_href class="transition-colors hover:text-hazard-text">"Dashboard"</a>
+                        <a href=back_href class="-mx-1 px-1 py-1 transition-colors hover:text-hazard-text">"Dashboard"</a>
                         <span>{"/"}</span>
                         <span class="text-dim">"Policy insight"</span>
                     </div>
                     <a
                         href=back_href
-                        class="inline-flex items-center gap-1.5 border border-frame px-2 py-1 text-ghost transition-colors hover:text-hazard-text"
+                        class="inline-flex items-center gap-1.5 border border-frame px-2.5 py-1.5 text-ghost transition-colors hover:border-hazard-hair hover:text-hazard-text"
                     >
                         <IconArrowLeft class="h-3 w-3" />
                         {"Back to context"}
@@ -1637,7 +1637,7 @@ pub fn PolicyInsightPage() -> impl IntoView {
                                             <ZoneBody class="flex flex-wrap items-end justify-between gap-3">
                                                 <div class="min-w-0">
                                                     <h1 class="truncate text-phosphor">{rule_name}</h1>
-                                                    <p class="mt-1 truncate font-mono text-[0.6rem] text-ghost">
+                                                    <p class="mt-1 truncate font-mono text-[0.7rem] text-ghost">
                                                         {policy_id_text}
                                                     </p>
                                                 </div>
@@ -1647,7 +1647,7 @@ pub fn PolicyInsightPage() -> impl IntoView {
 
                                         <Zone label="SUMMARY">
                                             <ZoneBody class="flex flex-col gap-3">
-                                                <p class="font-mono text-[0.65rem] leading-relaxed text-dim">
+                                                <p class="font-mono text-[0.74rem] leading-relaxed text-dim">
                                                     {description}
                                                 </p>
                                                 <Hazbar value=min_risk label="Risk threshold" />
@@ -1656,15 +1656,15 @@ pub fn PolicyInsightPage() -> impl IntoView {
 
                                         <ZoneGrid cols=3>
                                             <ZoneCell>
-                                                <span class="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">"Risk threshold"</span>
+                                                <span class="font-mono text-[0.68rem] uppercase tracking-[0.08em] text-ghost">"Risk threshold"</span>
                                                 <Readout value=min_risk.to_string() unit="SCORE" tone="hazard" class="mt-2" />
                                             </ZoneCell>
                                             <ZoneCell>
-                                                <span class="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">"Priority"</span>
+                                                <span class="font-mono text-[0.68rem] uppercase tracking-[0.08em] text-ghost">"Priority"</span>
                                                 <Readout value=priority_text.clone() tone="dim" class="mt-2" />
                                             </ZoneCell>
                                             <ZoneCell>
-                                                <span class="font-mono text-[0.575rem] uppercase tracking-[0.08em] text-ghost">"Active"</span>
+                                                <span class="font-mono text-[0.68rem] uppercase tracking-[0.08em] text-ghost">"Active"</span>
                                                 <div class="mt-2">
                                                     <Badge variant=active_variant>{yes_label}</Badge>
                                                 </div>
@@ -1679,7 +1679,7 @@ pub fn PolicyInsightPage() -> impl IntoView {
                                             </ZoneBody>
                                         </Zone>
 
-                                        <div class="flex flex-wrap items-center justify-between gap-2 border border-frame bg-panel px-3 py-2 font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">
+                                        <div class="flex flex-wrap items-center justify-between gap-2 border border-frame bg-panel px-3 py-2 font-mono text-[0.74rem] uppercase tracking-[0.08em] text-ghost">
                                             <span>{created_text}</span>
                                             <span>{updated_text}</span>
                                         </div>

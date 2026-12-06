@@ -65,8 +65,8 @@ struct LoadResult {
 
 fn metric(label: &str, value: impl Into<String>) -> impl IntoView {
     view! {
-        <div class="flex flex-col gap-1 rounded-[18px] border border-frame bg-panel px-4 py-3">
-            <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">{label.to_string()}</span>
+        <div class="flex flex-col gap-1 rounded-[18px] border border-frame bg-panel px-4 py-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-hazard-hair hover:shadow-[0_18px_40px_-28px_rgba(17,17,20,0.4)]">
+            <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">{label.to_string()}</span>
             <span class="font-mono text-[20px] font-semibold text-phosphor">{value.into()}</span>
         </div>
     }
@@ -234,30 +234,25 @@ pub fn LabPage() -> impl IntoView {
             <div class="mx-auto flex w-full max-w-[1280px] min-w-0 flex-col gap-4">
                 <header class="flex flex-wrap items-end justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-hazard-text">
+                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-hazard-text">
                             "Sentinel // lab"
                         </p>
-                        <h1 class="console-title mt-1">"Lab / Fixtures"</h1>
+                        <h1 class="console-title mt-1">"Lab"</h1>
                         <p class="console-subtitle text-[12.5px]">
                             "Seed deterministic scenarios, reset them, and inspect what the engine sees."
                         </p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <a class="btn-ghost btn-sm" href="/reporting/dashboard?feature=22">"Scan console"</a>
-                        <a class="btn-ghost btn-sm" href="/user/exchange">"Wallet demo"</a>
                         <a class="btn-ghost btn-sm" href="/reporting/dashboard">"Back to overview"</a>
                     </div>
                 </header>
 
-                <p class="border border-frame bg-deck px-3 py-2 font-mono text-[0.6rem] uppercase tracking-[0.08em] text-ghost">
-                    "Synthetic / test data — fixtures are not production evidence."
-                </p>
-
-                <Zone label="SCENARIO FIXTURES">
+                <Zone label="TEST SCENARIOS">
                     <ZoneBody class="flex flex-col gap-4">
                         <div class="flex flex-wrap items-end gap-2">
                             <label class="flex min-w-[240px] flex-1 flex-col gap-1">
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Scenario"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Scenario"</span>
                                 <select
                                     class="terminal-input min-w-0"
                                     prop:value=move || selected.get()
@@ -310,20 +305,20 @@ pub fn LabPage() -> impl IntoView {
                         })}
 
                         <div class="flex flex-col gap-2">
-                            <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Last operation"</span>
-                            <pre class="max-h-[320px] overflow-auto whitespace-pre-wrap rounded-[18px] border border-frame bg-white px-4 py-3 font-mono text-[0.62rem] leading-relaxed text-dim">{move || if report.get().is_empty() { "No operation yet.".to_string() } else { report.get() }}</pre>
+                            <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Last operation"</span>
+                            <pre class="max-h-[320px] overflow-auto whitespace-pre-wrap rounded-[18px] border border-frame bg-white px-4 py-3 font-mono text-[0.7rem] leading-relaxed text-dim">{move || if report.get().is_empty() { "No operation yet.".to_string() } else { report.get() }}</pre>
                         </div>
                     </ZoneBody>
                 </Zone>
 
-                <Zone label="WALLET FIXTURE">
+                <Zone label="WALLET">
                     <ZoneBody class="flex flex-col gap-3">
                         <p class="text-[12.5px] leading-relaxed text-dim">
-                            "Create or update a single fixture wallet. Delete is blocked while the wallet has transactions; reset its scenario instead."
+                            "Create or update a wallet used by the scan engine. Delete is blocked while the wallet has transactions; reset its scenario instead."
                         </p>
                         <div class="grid gap-2 md:grid-cols-4">
                             <label class="flex flex-col gap-1 md:col-span-2">
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Address"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Address"</span>
                                 <input
                                     class="terminal-input min-w-0"
                                     placeholder="0x…"
@@ -336,10 +331,10 @@ pub fn LabPage() -> impl IntoView {
                                 />
                             </label>
                             <label class="flex flex-col gap-1">
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Label"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Label"</span>
                                 <input
                                     class="terminal-input min-w-0"
-                                    placeholder="Fixture wallet"
+                                    placeholder="Wallet address"
                                     prop:value=move || wallet_label.get()
                                     on:input=move |ev| {
                                         if let Some(input) = ev.target().and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok()) {
@@ -349,7 +344,7 @@ pub fn LabPage() -> impl IntoView {
                                 />
                             </label>
                             <label class="flex flex-col gap-1">
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Risk score"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Risk score"</span>
                                 <input
                                     class="terminal-input min-w-0"
                                     type="number"
@@ -365,7 +360,7 @@ pub fn LabPage() -> impl IntoView {
                                 />
                             </label>
                             <label class="flex flex-col gap-1">
-                                <span class="font-mono text-[0.55rem] uppercase tracking-[0.08em] text-ghost">"Status"</span>
+                                <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Status"</span>
                                 <select
                                     class="terminal-input min-w-0"
                                     prop:value=move || wallet_status.get()
@@ -392,12 +387,12 @@ pub fn LabPage() -> impl IntoView {
                                 {message}
                             </p>
                         })}
-                        <pre class="max-h-[240px] overflow-auto whitespace-pre-wrap rounded-[18px] border border-frame bg-white px-4 py-3 font-mono text-[0.62rem] leading-relaxed text-dim">{move || if wallet_report.get().is_empty() { "No wallet operation yet.".to_string() } else { wallet_report.get() }}</pre>
+                        <pre class="max-h-[240px] overflow-auto whitespace-pre-wrap rounded-[18px] border border-frame bg-white px-4 py-3 font-mono text-[0.7rem] leading-relaxed text-dim">{move || if wallet_report.get().is_empty() { "No wallet operation yet.".to_string() } else { wallet_report.get() }}</pre>
                     </ZoneBody>
                 </Zone>
 
-                <p class="font-mono text-[0.58rem] text-ghost">
-                    "Evaluation runner and 100k load report arrive in Phase 3; this page only seeds and resets fixtures."
+                <p class="font-mono text-[0.65rem] text-ghost">
+                    "Scenario seeds and wallet writes are recorded by the API and visible in Diagnostics."
                 </p>
             </div>
         </main>

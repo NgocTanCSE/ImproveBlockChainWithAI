@@ -22,10 +22,10 @@ fn signal_row(
     view! {
         <div class="flex items-start justify-between gap-4 border-b border-hair py-2 last:border-b-0">
             <div class="min-w-0">
-                <p class="font-mono text-[0.68rem] uppercase tracking-[0.04em] text-phosphor">
+                <p class="font-mono text-[0.72rem] uppercase tracking-[0.04em] text-phosphor">
                     {label}
                 </p>
-                <p class="mt-0.5 break-words text-[11.5px] leading-relaxed text-ghost">{detail}</p>
+                <p class="mt-0.5 break-words text-[12.5px] leading-relaxed text-ghost">{detail}</p>
             </div>
             <Badge variant=if detected { "critical" } else { "outline" }>
                 {if detected { format!("{:.0}%", confidence * 100.0) } else { "clear".to_string() }}
@@ -81,10 +81,10 @@ pub fn WalletPanel(result: WalletScanResult) -> impl IntoView {
                     Some(ml) => view! {
                         <div class="flex items-start justify-between gap-4 border-b border-hair py-2 last:border-b-0">
                             <div class="min-w-0">
-                                <p class="font-mono text-[0.68rem] uppercase tracking-[0.04em] text-phosphor">
+                                <p class="font-mono text-[0.72rem] uppercase tracking-[0.04em] text-phosphor">
                                     "ML prediction"
                                 </p>
-                                <p class="mt-0.5 break-words text-[11.5px] leading-relaxed text-ghost">
+                                <p class="mt-0.5 break-words text-[12.5px] leading-relaxed text-ghost">
                                     {ml.ml_reason.clone().unwrap_or_else(|| "No model reason".to_string())}
                                 </p>
                             </div>

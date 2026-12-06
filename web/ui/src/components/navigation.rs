@@ -52,7 +52,7 @@ pub fn Sidebar(
                     {move || (!collapsed.get()).then(|| view! {
                         <span class="min-w-0">
                             <span class="block truncate text-[16px] font-black tracking-[-0.03em] text-phosphor">"Sentinel"</span>
-                            <span class="block truncate font-mono text-[0.55rem] uppercase tracking-[0.12em] text-ghost">"Risk operations"</span>
+                            <span class="block truncate font-mono text-[0.65rem] uppercase tracking-[0.12em] text-ghost">"Risk operations"</span>
                         </span>
                     })}
                 </a>
@@ -89,7 +89,7 @@ pub fn Sidebar(
                     view! {
                         <div class="mb-6 last:mb-0">
                             {move || (!collapsed.get()).then(|| view! {
-                                <p class="mb-2 px-3 font-mono text-[0.55rem] uppercase tracking-[0.12em] text-ghost">
+                                <p class="mb-2 px-3 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-ghost">
                                     {feature_group_label(group)}
                                 </p>
                             })}
@@ -116,9 +116,9 @@ pub fn Sidebar(
                                             <span class=if active { "h-1.5 w-1.5 rounded-full bg-white" } else { "h-1.5 w-1.5 rounded-full bg-[rgba(17,17,20,0.18)]" }></span>
                                             {move || (!collapsed.get()).then(|| view! {
                                                 <span class="truncate">{feature.label}</span>
-                                                {external.then(|| view! { <span class="ml-auto text-[0.6rem]">"↗"</span> })}
+                                                {external.then(|| view! { <span class="ml-auto text-[0.7rem]">"↗"</span> })}
                                                 {badge.clone().map(|count| view! {
-                                                    <span class="ml-auto rounded-full bg-[rgba(17,17,20,0.08)] px-1.5 py-0.5 font-mono text-[0.55rem] text-phosphor">
+                                                    <span class="ml-auto rounded-full bg-[rgba(17,17,20,0.08)] px-1.5 py-0.5 font-mono text-[0.65rem] text-phosphor">
                                                         {count}
                                                     </span>
                                                 })}
@@ -135,13 +135,13 @@ pub fn Sidebar(
             <div class="border-t border-hair px-4 py-3">
                 {move || (!collapsed.get()).then(|| view! {
                     <div class="mb-2">
-                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-ghost">"Session // Admin"</p>
-                        <p class="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-dim">"Authenticated"</p>
+                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ghost">"Session // Admin"</p>
+                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-dim">"Authenticated"</p>
                     </div>
                 })}
                 <button
                     type="button"
-                    class="w-full rounded-full border border-frame bg-white px-3 py-2 font-mono text-[0.58rem] uppercase tracking-[0.08em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard-text"
+                    class="w-full rounded-full border border-frame bg-white px-3 py-2 font-mono text-[0.68rem] uppercase tracking-[0.08em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard-text"
                     on:click=move |ev| logout.run(ev)
                 >
                     {move || if collapsed.get() { "↩" } else { "Log out" }}

@@ -6,9 +6,16 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api;
 
+/// Shared open state so a page header can trigger the floating panel.
+#[derive(Clone, Copy)]
+pub struct AssistantOpen(pub RwSignal<bool>);
+
 #[component]
 pub fn GlobalAssistantWidget() -> impl IntoView {
-    let open = RwSignal::new(false);
+    let fallback = RwSignal::new(false);
+    let open = use_context::<AssistantOpen>()
+        .map(|context| context.0)
+        .unwrap_or(fallback);
     let input = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let messages = RwSignal::new(Vec::<(String, String)>::new());
@@ -47,7 +54,7 @@ pub fn GlobalAssistantWidget() -> impl IntoView {
         <>
             <button
                 type="button"
-                class="assistant-layer fixed bottom-5 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-hazard text-[18px] font-black text-phosphor shadow-[0_18px_40px_-16px_rgba(255,74,28,0.95)] transition-transform hover:scale-105"
+                class="assistant-layer fixed bottom-5 right-5 hidden h-12 w-12 lg:flex items-center justify-center rounded-full bg-hazard text-[18px] font-black text-phosphor shadow-[0_18px_40px_-16px_rgba(255,74,28,0.95)] transition-transform hover:scale-105"
                 aria-label="Open assistant"
                 on:click=move |_| open.update(|value| *value = !*value)
             >
@@ -62,7 +69,7 @@ pub fn GlobalAssistantWidget() -> impl IntoView {
                     <div class="flex items-center justify-between border-b border-hair px-4 py-3">
                         <div>
                             <p class="text-[13px] font-bold text-phosphor">"Sentinel assistant"</p>
-                            <p class="font-mono text-[0.55rem] uppercase tracking-[0.1em] text-ghost">
+                            <p class="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ghost">
                                 "Live API context"
                             </p>
                         </div>
