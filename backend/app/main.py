@@ -3140,6 +3140,83 @@ def reset_lab_scenario(
     return api_success(data=result, message="Scenario reset")
 
 
+@app.post("/ops/lab/eval", tags=["Lab"])
+def run_lab_eval(
+    payload: Dict[str, Any] = Body(default={}),
+    database_session: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    """Run the scenario evaluation from the UI and persist a report.
+
+    Thresholds default to the CLI values so a UI run and `scripts/eval_engine.py`
+    agree. Synthetic fixtures only; the report says so in its own header.
+    """
+    from app import lab_runs
+
+    scenarios = payload.get("scenarios")
+    if scenarios is not None and not isinstance(scenarios, list):
+        raise HTTPException(status_code=400, detail="scenarios must be a list of ids")
+    try:
+        result = lab_runs.run_eval(
+            database_session,
+            scenarios=[str(item) for item in scenarios] if scenarios else None,
+            threshold=float(payload.get("threshold", 80.0)),
+            min_wallet_f1=float(payload.get("min_wallet_f1", 0.5)),
+            min_cluster_f1=float(payload.get("min_cluster_f1", 0.5)),
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return api_success(data=result, message="Engine evaluation complete")
+
+
+@app.post("/ops/lab/load", tags=["Lab"])
+def run_lab_load(
+    payload: Dict[str, Any] = Body(default={}),
+    database_session: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    """Run a bounded synthetic load test from the UI and persist a report.
+
+    The wallet/sample counts are capped in `lab_runs` so UI calls cannot be
+    turned into an unbounded load generator. Cleanup defaults to on: the seeded
+    universe is removed before the response is returned.
+    """
+    from app import lab_runs
+
+    try:
+        result = lab_runs.run_load(
+            database_session,
+            wallets=int(payload.get("wallets", 10_000)),
+            tx_per_wallet=int(payload.get("tx_per_wallet", 10)),
+            scan_sample=int(payload.get("scan_sample", 50)),
+            scenario_id=payload.get("scenario_id") or None,
+            cleanup=bool(payload.get("cleanup", True)),
+            max_error_rate=float(payload.get("max_error_rate", 0.05)),
+            max_p95_ms=float(payload.get("max_p95_ms", 5000.0)),
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return api_success(data=result, message="Load test complete")
+
+
+@app.get("/ops/lab/reports", tags=["Lab"])
+def list_lab_reports(_: User = Depends(require_admin)) -> Dict[str, Any]:
+    from app import lab_runs
+
+    items = lab_runs.list_reports()
+    return api_success(data={"count": len(items), "items": items}, message="Reports listed")
+
+
+@app.get("/ops/lab/reports/{name}", tags=["Lab"])
+def get_lab_report(name: str, _: User = Depends(require_admin)) -> Dict[str, Any]:
+    from app import lab_runs
+
+    payload = lab_runs.read_report(name)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+    return api_success(data=payload, message="Report fetched")
+
+
 @app.get("/ops/system/organizations", tags=["System Admin"])
 def get_organizations(admin: User = Depends(require_admin), database_session: Session = Depends(get_db)) -> Dict[str, Any]:
     """Get all organizations from database without hardcoded fallbacks."""

@@ -108,7 +108,10 @@ nâng quyền qua payload.
 ### Demo fixture + evidence
 
 `/lab` là fixture manager cho test/demo (không phải ví production): chọn scenario,
-seed/reset, CRUD ví, xem report gần nhất. Scenario JSON nằm trong `scenarios/`.
+seed/reset, CRUD ví, chạy **accuracy evaluation** và **load test** ngay trên UI rồi
+xem report Markdown, và liệt kê các report cũ. Scenario JSON nằm trong `scenarios/`.
+Report ghi vào `REPORT_DIR` (mặc định `/data/reports` trong container, cùng chỗ với
+CLI), nên chạy UI hay CLI đều ra cùng một loại file.
 Mọi ghi chú demo/synthetic được giữ ở README, không hiển thị trên giao diện.
 
 `scripts/demo.sh` và `scripts/e2e_web.sh` không đăng nhập: chúng gọi qua gateway
@@ -129,11 +132,20 @@ SCENARIO=mixer-gateway WALLET=0x5200000000000000000000000000000000000001 \
   SKIP_UP=1 ./scripts/demo.sh
 ```
 
-Eval và load test ghi report vào `docs/reports/`:
+Eval và load test chạy được từ Lab UI, hoặc CLI như cũ (`--output-dir docs/reports`):
 
 ```bash
 PYTHONPATH=backend:. python scripts/eval_engine.py --scenario structuring-ring
 PYTHONPATH=backend:. python scripts/load_engine.py --wallets 10000 --tx-per-wallet 10 --cleanup
+```
+
+Gọi API trực tiếp (giới hạn cứng để không biến API thành máy sinh tải):
+
+```bash
+curl -X POST http://localhost:3000/api/ops/lab/eval -H 'Content-Type: application/json' -d '{}'
+curl -X POST http://localhost:3000/api/ops/lab/load -H 'Content-Type: application/json' \
+  -d '{"wallets":2000,"tx_per_wallet":5,"scan_sample":20,"cleanup":true}'
+curl http://localhost:3000/api/ops/lab/reports
 ```
 
 Export evidence trên UI tải JSON; kiểm tra độc lập bằng:

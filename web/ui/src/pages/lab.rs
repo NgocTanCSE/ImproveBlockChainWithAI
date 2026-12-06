@@ -35,6 +35,38 @@ struct ScenarioList {
     items: Vec<ScenarioSummary>,
 }
 
+#[derive(Debug, Clone, Deserialize, Default)]
+struct ReportItem {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    size_bytes: i64,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+struct ReportList {
+    #[serde(default)]
+    items: Vec<ReportItem>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+struct ReportData {
+    #[serde(default)]
+    content: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+struct RunResult {
+    #[serde(default)]
+    report: serde_json::Value,
+    #[serde(default)]
+    markdown: String,
+    #[serde(default)]
+    markdown_name: String,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
 struct ResetCounts {
     #[serde(default)]
@@ -61,6 +93,16 @@ struct LoadResult {
     created_transactions: i64,
     #[serde(default)]
     skipped_transactions: i64,
+}
+
+fn fmt_size(bytes: i64) -> String {
+    if bytes >= 1024 * 1024 {
+        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+    } else if bytes >= 1024 {
+        format!("{:.1} kB", bytes as f64 / 1024.0)
+    } else {
+        format!("{bytes} B")
+    }
 }
 
 fn metric(label: &str, value: impl Into<String>) -> impl IntoView {
@@ -125,6 +167,92 @@ pub fn LabPage() -> impl IntoView {
     let wallet_busy = RwSignal::new(false);
     let wallet_report = RwSignal::new(String::new());
     let wallet_error = RwSignal::new(None::<String>);
+
+    // Engine eval / load reports. The API writes them to the report dir; the UI
+    // lists and renders the Markdown it just produced.
+    let run_busy = RwSignal::new(false);
+    let run_error = RwSignal::new(None::<String>);
+    let run_status = RwSignal::new(String::new());
+    let reports = RwSignal::new(Vec::<ReportItem>::new());
+    let report_body = RwSignal::new(String::new());
+    let report_name = RwSignal::new(String::new());
+
+    let load_reports = Callback::new(move |_: ()| {
+        spawn_local(async move {
+            let list =
+                api::fetch_json::<ReportList>("/api/ops/lab/reports", ReportList::default()).await;
+            // Newest first, capped: the directory grows with every run.
+            let mut items = list.items;
+            items.truncate(12);
+            reports.set(items);
+        });
+    });
+    Effect::new(move |_| load_reports.run(()));
+
+    let run = Callback::new(move |kind: &'static str| {
+        if run_busy.get_untracked() {
+            return;
+        }
+        run_busy.set(true);
+        run_error.set(None);
+        run_status.set(match kind {
+            "load" => "Running load test…".to_string(),
+            _ => "Running evaluation…".to_string(),
+        });
+        spawn_local(async move {
+            let path = if kind == "load" {
+                "/api/ops/lab/load"
+            } else {
+                "/api/ops/lab/eval"
+            };
+            // Load runs are capped server-side; these are the demo defaults.
+            let payload = if kind == "load" {
+                json!({"wallets": 2000, "tx_per_wallet": 5, "scan_sample": 20, "cleanup": true})
+            } else {
+                json!({})
+            };
+            // `post_json` already unwraps `{data: ...}`.
+            match api::post_json::<RunResult>(path, payload).await {
+                Ok(result) => {
+                    let verdict = result
+                        .report
+                        .get("verdict")
+                        .and_then(|verdict| verdict.as_str())
+                        .unwrap_or("unknown");
+                    run_status.set(format!(
+                        "{} complete: {verdict}",
+                        if kind == "load" {
+                            "Load test"
+                        } else {
+                            "Evaluation"
+                        }
+                    ));
+                    if !result.markdown.trim().is_empty() {
+                        report_name.set(result.markdown_name.clone());
+                        report_body.set(result.markdown);
+                    }
+                    load_reports.run(());
+                }
+                Err(message) => {
+                    run_error.set(Some(message));
+                    run_status.set(String::new());
+                }
+            }
+            run_busy.set(false);
+        });
+    });
+
+    let open_report = Callback::new(move |name: String| {
+        spawn_local(async move {
+            report_name.set(name.clone());
+            let path = format!("/api/ops/lab/reports/{name}");
+            // `fetch_json` unwraps `{data: ...}`, so this is the report itself.
+            let data = api::fetch_json::<ReportData>(&path, ReportData::default()).await;
+            if !data.content.trim().is_empty() {
+                report_body.set(data.content);
+            }
+        });
+    });
 
     let create_wallet = Callback::new(move |_: web_sys::MouseEvent| {
         let address = wallet_address.get_untracked().trim().to_lowercase();
@@ -311,13 +439,99 @@ pub fn LabPage() -> impl IntoView {
                     </ZoneBody>
                 </Zone>
 
+                <Zone label="ENGINE REPORTS">
+                    <ZoneBody class="flex flex-col gap-4">
+                        <p class="text-[12.5px] leading-relaxed text-dim">
+                            "Run the accuracy evaluation or a bounded load test here. Both use the same engine code as the CLI scripts and write a report to the server."
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                variant="default"
+                                size="md"
+                                disabled=run_busy.get()
+                                on_click=Callback::new(move |_| run.run("eval"))
+                            >
+                                {move || if run_busy.get() { "Working…" } else { "Run evaluation" }}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="md"
+                                disabled=run_busy.get()
+                                on_click=Callback::new(move |_| run.run("load"))
+                            >
+                                "Run load test (2k wallets)"
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="md"
+                                on_click=Callback::new(move |_| load_reports.run(()))
+                            >
+                                "Refresh reports"
+                            </Button>
+                        </div>
+
+                        {move || (!run_status.get().is_empty()).then(|| view! {
+                            <p class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-dim">{move || run_status.get()}</p>
+                        })}
+
+                        {move || run_error.get().map(|message| view! {
+                            <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] text-hazard-text">
+                                {message}
+                            </p>
+                        })}
+
+                        <div class="grid gap-3 lg:grid-cols-[280px_1fr]">
+                            <div class="flex max-h-[320px] flex-col gap-1.5 overflow-auto rounded-[18px] border border-frame bg-white p-2">
+                                {move || {
+                                    let items = reports.get();
+                                    if items.is_empty() {
+                                        view! { <p class="px-2 py-3 text-[12px] text-ghost">"No reports on the server yet."</p> }.into_any()
+                                    } else {
+                                        items.into_iter().map(|item| {
+                                            let name = item.name.clone();
+                                            let active = {
+                                                let name = name.clone();
+                                                move || report_name.get() == name
+                                            };
+                                            view! {
+                                                <button
+                                                    type="button"
+                                                    class=move || {
+                                                        let base = "flex w-full flex-col gap-0.5 rounded-[12px] px-2.5 py-2 text-left transition-colors";
+                                                        if active() {
+                                                            format!("{base} bg-elev text-phosphor")
+                                                        } else {
+                                                            format!("{base} text-dim hover:bg-elev/60 hover:text-phosphor")
+                                                        }
+                                                    }
+                                                    on:click={
+                                                        let name = item.name.clone();
+                                                        move |_| {
+                                                            report_name.set(name.clone());
+                                                            open_report.run(name.clone());
+                                                        }
+                                                    }
+                                                >
+                                                    <span class="truncate font-mono text-[0.7rem]">{item.name.clone()}</span>
+                                                    <span class="font-mono text-[0.62rem] uppercase tracking-[0.06em] text-ghost">{format!("{} · {}", item.kind, fmt_size(item.size_bytes))}</span>
+                                                </button>
+                                            }
+                                        }).collect_view().into_any()
+                                    }
+                                }}
+                            </div>
+                            <pre class="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-[18px] border border-frame bg-white px-4 py-3 font-mono text-[0.7rem] leading-relaxed text-dim">{move || if report_body.get().is_empty() { "Run a test or pick a report.".to_string() } else { report_body.get() }}</pre>
+                        </div>
+                    </ZoneBody>
+                </Zone>
+
                 <Zone label="WALLET">
                     <ZoneBody class="flex flex-col gap-3">
                         <p class="text-[12.5px] leading-relaxed text-dim">
                             "Create or update a wallet used by the scan engine. Delete is blocked while the wallet has transactions; reset its scenario instead."
                         </p>
-                        <div class="grid gap-2 md:grid-cols-4">
-                            <label class="flex flex-col gap-1 md:col-span-2">
+                        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                            <label class="flex flex-col gap-1 sm:col-span-2">
                                 <span class="font-mono text-[0.65rem] uppercase tracking-[0.08em] text-ghost">"Address"</span>
                                 <input
                                     class="terminal-input min-w-0"
