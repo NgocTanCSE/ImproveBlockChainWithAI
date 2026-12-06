@@ -1385,7 +1385,7 @@ aside a:hover { transform: translateX(4px); }
   --z-overlay: 40;
   --z-sidebar: 50;
   --z-modal: 60;
-  --z-assistant: 25;
+  --z-assistant: 60;
   --z-topbar: 25;
   --z-toast: 90;
 }
@@ -1507,6 +1507,26 @@ th {
   padding-bottom: 6.5rem;
 }
 
+/* Nav scrolls under a soft fade so the last item never looks cut by the footer. */
+.sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 17, 20, 0.22) transparent;
+  overscroll-behavior: contain;
+}
+.sidebar-nav::-webkit-scrollbar { width: 6px; }
+.sidebar-nav::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(17, 17, 20, 0.2);
+}
+.sidebar-nav-fade {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 22px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.82));
+}
+
 @media (max-width: 1023px) {
   .app-sidebar {
     position: fixed;
@@ -1569,7 +1589,28 @@ th {
 
 /* Assistants sit below app chrome (header 30 / sidebar 50) so they never
    cover navigation, especially while the mobile drawer is open. */
-.assistant-layer { z-index: var(--z-assistant); }
+.assistant-layer {
+  z-index: var(--z-assistant);
+  animation: assistant-in 320ms var(--ease-out-expo) both;
+}
+@keyframes assistant-in {
+  from { opacity: 0; translate: -16px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+/* Keep the navigation usable while the assistant is open on desktop. */
+/* Desktop: docked beside the sidebar (its width is set inline, 78/264px).
+   Tablet/mobile: covers the drawer edge to edge. */
+.assistant-layer { left: 264px; }
+@media (max-width: 1023px) {
+  .assistant-layer { left: 0; }
+}
+@media (max-width: 639px) {
+  .assistant-layer { animation-name: assistant-in-up; }
+  @keyframes assistant-in-up {
+    from { opacity: 0; translate: 0 16px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
 
 /* Keyboard focus must stay visible everywhere, including inside cards whose
    overflow is clipped (inset ring there). */

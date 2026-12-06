@@ -362,9 +362,12 @@ pub fn LabPage() -> impl IntoView {
             <div class="mx-auto flex w-full max-w-[1280px] min-w-0 flex-col gap-4">
                 <header class="flex flex-wrap items-end justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-hazard-text">
-                            "Sentinel // lab"
-                        </p>
+                        <a
+                            href="/reporting/dashboard"
+                            class="-mx-1 inline-flex items-center gap-1.5 px-1 py-1 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-hazard-text transition-colors hover:text-hazard-muted"
+                        >
+                            "← Console"
+                        </a>
                         <h1 class="console-title mt-1">"Lab"</h1>
                         <p class="console-subtitle text-[12.5px]">
                             "Seed deterministic scenarios, reset them, and inspect what the engine sees."
@@ -372,7 +375,6 @@ pub fn LabPage() -> impl IntoView {
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <a class="btn-ghost btn-sm" href="/reporting/dashboard?feature=22">"Scan console"</a>
-                        <a class="btn-ghost btn-sm" href="/reporting/dashboard">"Back to overview"</a>
                     </div>
                 </header>
 

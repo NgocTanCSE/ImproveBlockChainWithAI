@@ -213,34 +213,27 @@ fn severity_pill_variant_maps_severities() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn features_registry_has_21_entries() {
-    assert_eq!(TOTAL_FEATURES, 21);
-    assert_eq!(ui::features::FEATURES.len(), 21);
+fn features_registry_has_22_entries() {
+    assert_eq!(TOTAL_FEATURES, 22);
+    assert_eq!(ui::features::FEATURES.len(), 22);
 }
 
 #[test]
-fn core_navigation_has_exactly_six_entries() {
-    use ui::features::{is_core_feature, CORE_FEATURE_IDS};
+fn navigation_lists_every_feature_and_pins_only_the_lab() {
+    use ui::features::{is_pinned_route, PINNED_ROUTE_FEATURE_IDS};
 
-    assert_eq!(CORE_FEATURE_IDS, [0, 22, 3, 21, 8, 16].as_slice());
-    let labels: Vec<_> = CORE_FEATURE_IDS
-        .iter()
-        .map(|id| get_feature_by_id(*id).map(|feature| feature.label))
-        .collect();
+    assert_eq!(PINNED_ROUTE_FEATURE_IDS, [3].as_slice());
+    // The sidebar groups everything except the pinned route, so no feature may
+    // be dropped without deliberately adding it to PINNED_ROUTE_FEATURE_IDS.
+    let grouped = TOTAL_FEATURES - PINNED_ROUTE_FEATURE_IDS.len();
+    assert_eq!(grouped, 21);
+    assert_eq!(get_feature_by_id(4).map(|f| f.label), Some("Alert Queue"));
     assert_eq!(
-        labels,
-        vec![
-            Some("Overview"),
-            Some("Scan"),
-            Some("Wallet / Lab"),
-            Some("Clusters / Network"),
-            Some("Evidence / Audit"),
-            Some("Diagnostics"),
-        ]
+        get_feature_by_id(23).map(|f| f.label),
+        Some("Entity & Sanctions")
     );
-    assert!(CORE_FEATURE_IDS.iter().all(|id| is_core_feature(*id)));
-    assert!(!is_core_feature(4));
-    assert!(!is_core_feature(20));
+    assert!(is_pinned_route(3));
+    assert!(!is_pinned_route(20));
 }
 
 #[test]

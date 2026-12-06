@@ -76,6 +76,8 @@ pub struct DashboardData {
     pub slo_metrics: RwSignal<Option<api::SloMetrics>>,
     pub diagnostics_logs: RwSignal<Vec<api::DiagnosticLog>>,
     pub data_integrity: RwSignal<Option<api::DataIntegrityReport>>,
+    pub coverage: RwSignal<Option<api::CapabilityCoverage>>,
+    pub ingestion_lag: RwSignal<Option<api::IngestionLagReport>>,
 
     pub feature_configs: RwSignal<Vec<api::FeatureConfig>>,
     pub model_registry: RwSignal<Vec<api::ModelRegistryItem>>,
@@ -133,6 +135,8 @@ impl DashboardData {
             slo_metrics: RwSignal::new(None),
             diagnostics_logs: RwSignal::new(Vec::new()),
             data_integrity: RwSignal::new(None),
+            coverage: RwSignal::new(None),
+            ingestion_lag: RwSignal::new(None),
             feature_configs: RwSignal::new(Vec::new()),
             model_registry: RwSignal::new(Vec::new()),
             active_models: RwSignal::new(Vec::new()),
@@ -249,6 +253,8 @@ impl DashboardData {
             clusters,
             evidence,
             audit_verify,
+            coverage,
+            ingestion_lag,
         ) = futures::join!(
             fetch_items::<api::NodeEndpointItem>("/api/ops/system/node-endpoints?only_active=true"),
             fetch_items::<api::PipelineMetric>("/api/ops/system/pipeline-metrics?limit=12"),
@@ -292,6 +298,8 @@ impl DashboardData {
             fetch_json::<api::ClustersEnvelope>("/api/clusters?limit=20&tx_limit=2000"),
             fetch_items::<serde_json::Value>("/api/evidence?limit=20"),
             fetch_json_opt("/api/ops/system/audit/verify", None::<serde_json::Value>,),
+            fetch_json_opt("/api/ops/system/coverage", None::<serde_json::Value>),
+            fetch_json_opt("/api/ops/system/ingestion-lag", None::<serde_json::Value>),
         );
 
         self.node_endpoints.set(node);
@@ -329,6 +337,10 @@ impl DashboardData {
         self.clusters.set(clusters.clusters);
         self.evidence.set(evidence);
         self.audit_verify.set(audit_verify);
+        self.coverage
+            .set(coverage.and_then(|v| serde_json::from_value(v).ok()));
+        self.ingestion_lag
+            .set(ingestion_lag.and_then(|v| serde_json::from_value(v).ok()));
         self.settled.set(true);
         Ok(())
     }

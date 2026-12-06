@@ -1,6 +1,9 @@
 //! `/reporting/dashboard` — live console shell. Panels rebuild after each poll
 //! (`data.refresh`), so panel props can read the current signal values without
 //! extra reactive plumbing.
+//!
+//! The page has no header bar: Live / chain / Refresh / assistant live in the
+//! left sidebar, and the page title moves into the mobile top bar only.
 
 use gloo_timers::callback::Interval;
 use leptos::prelude::*;
@@ -39,9 +42,11 @@ pub fn DashboardPage() -> impl IntoView {
     });
 
     let data_sidebar = data.clone();
-    let data_header = data.clone();
     let data_error = data.clone();
     let data_panel = data.clone();
+    let data_refresh = data.clone();
+    let refreshing = data.is_loading;
+    let on_refresh = Callback::new(move |_: ()| data_refresh.load(LoadMode::Manual));
 
     view! {
         <div class="console-page flex min-h-[100dvh] w-full bg-canvas font-sans text-phosphor">
@@ -63,65 +68,38 @@ pub fn DashboardPage() -> impl IntoView {
                         notification_count=data_sidebar.notification_events.get().len() as i64
                         collapsed=sidebar_collapsed
                         mobile_open=mobile_nav
+                        refreshing=refreshing
+                        on_refresh=on_refresh
+                        assistant_open=assistant_open
+                        lab_active=false
                     />
                 }
             }}
 
             <div class="flex min-w-0 flex-1 flex-col">
-                {move || {
-                    data_header.refresh.get();
-                    let id = feature();
-                    let (title, subtitle) = panel_info(id);
-                    let data_click = data_header.clone();
-                    view! {
-                        <header class="sticky top-0 z-30 border-b border-hair bg-canvas/80 px-4 py-4 backdrop-blur-xl md:px-8">
-                            <div class="mx-auto flex w-full max-w-[1440px] flex-wrap items-start justify-between gap-4">
-                                <div class="flex min-w-0 items-start gap-3">
-                                    <button
-                                        type="button"
-                                        class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim transition-colors hover:border-hazard-hair hover:bg-elev hover:text-phosphor lg:hidden"
-                                        aria-label="Open navigation"
-                                        on:click=move |_| mobile_nav.set(true)
-                                    >
-                                        "☰"
-                                    </button>
-                                    <div class="min-w-0">
-                                    <p class="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-hazard-text">
-                                        "Sentinel // live console"
-                                    </p>
-                                    <h1 class="console-title mt-1">{title}</h1>
-                                    <p class="console-subtitle text-[12.5px]">{subtitle}</p>
-                                    </div>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="console-chip">
-                                        <span class="console-dot"></span>
-                                        "Live"
-                                    </span>
-                                    <span class="rounded-full border border-frame bg-white px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-dim">
-                                        "ethereum"
-                                    </span>
-                                    <button
-                                        type="button"
-                                        class="flex h-9 w-9 items-center justify-center rounded-full bg-hazard text-[15px] font-black text-phosphor shadow-[0_10px_24px_-12px_rgba(255,74,28,0.85)] transition-all hover:-translate-y-0.5 hover:bg-hazard-dim lg:hidden"
-                                        aria-label="Toggle assistant"
-                                        on:click=move |_| assistant_open.update(|value| *value = !*value)
-                                    >
-                                        {move || if assistant_open.get() { "×" } else { "✦" }}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="rounded-full border border-frame bg-white px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-[0.08em] text-dim transition-all hover:-translate-y-0.5 hover:text-phosphor disabled:opacity-40"
-                                        disabled=move || data_click.is_loading.get()
-                                        on:click=move |_| data_click.load(LoadMode::Manual)
-                                    >
-                                        {move || if data_click.is_loading.get() { "Refreshing…" } else { "Refresh" }}
-                                    </button>
-                                </div>
+                // Mobile-only top bar: navigation toggle and the page title. The
+                // desktop header is gone; its controls now live in the sidebar.
+                <div class="mobile-topbar lg:hidden">
+                    <button
+                        type="button"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim transition-colors hover:border-hazard-hair hover:bg-elev hover:text-phosphor"
+                        aria-label="Open navigation"
+                        on:click=move |_| mobile_nav.set(true)
+                    >
+                        "☰"
+                    </button>
+                    {move || {
+                        let (title, _) = panel_info(feature());
+                        view! {
+                            <div class="min-w-0">
+                                <p class="truncate font-mono text-[0.65rem] uppercase tracking-[0.12em] text-hazard-text">
+                                    "Sentinel // console"
+                                </p>
+                                <p class="truncate text-[14px] font-bold text-phosphor">{title}</p>
                             </div>
-                        </header>
-                    }
-                }}
+                        }
+                    }}
+                </div>
 
                 {move || data_error.error.get().map(|message| view! {
                     <div class="mx-4 mt-4 border-l-2 border-hazard bg-hazard-glass px-4 py-3 text-[12.5px] text-hazard-text md:mx-8">
@@ -131,6 +109,17 @@ pub fn DashboardPage() -> impl IntoView {
 
                 <main class="app-main min-w-0 flex-1 px-4 py-5 pb-24 md:px-8 md:py-6 md:pb-24">
                     <div class="panel-host mx-auto w-full max-w-[1440px]">
+                        // Desktop page intro, replacing the removed sticky header.
+                        <div class="mb-5 hidden min-w-0 flex-wrap items-end justify-between gap-3 lg:flex">
+                            <div class="min-w-0">
+                                <p class="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-hazard-text">
+                                    "Sentinel // live console"
+                                </p>
+                                <h1 class="console-title mt-1">{move || panel_info(feature()).0}</h1>
+                                <p class="console-subtitle text-[12.5px]">{move || panel_info(feature()).1}</p>
+                            </div>
+                        </div>
+
                         {move || {
                             data_panel.refresh.get();
                             let id = feature();

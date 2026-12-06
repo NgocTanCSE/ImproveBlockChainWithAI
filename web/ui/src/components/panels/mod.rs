@@ -42,6 +42,10 @@ pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
         ),
         8 => ("Audit", "Audit completeness and assurance gap analysis"),
         9 => ("Batch Upload", "Bulk CSV ingestion for ML scoring"),
+        23 => (
+            "Entity & Sanctions",
+            "Attribution coverage and sanctions-list ingestion, reported as gaps",
+        ),
         10 => ("Reporting", "30-day executive compliance and risk report"),
         11 => (
             "Feature Store",
@@ -88,6 +92,7 @@ pub fn render_panel(feature_id: i64) -> Option<AnyView> {
         7 => Some(PolicyRulesPanel().into_any()),
         8 => Some(AuditPanel().into_any()),
         9 => Some(BatchUploadPanel().into_any()),
+        23 => Some(CoveragePanel().into_any()),
         10 => Some(ReportingSummaryPanel().into_any()),
         11 => Some(FeatureStorePanel().into_any()),
         12 => Some(ModelRegistryPanel().into_any()),
@@ -1164,21 +1169,86 @@ pub fn PipelinePanel() -> impl IntoView {
         <div class="flex flex-col gap-4">
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {move || data.pipeline_summary.get().map(|summary| view! {
-                    <Kpi label="Points" value=summary.total_points.to_string() hint="Samples" />
-                    <Kpi label="Throughput" value=summary.avg_throughput_tps.map(|value| format!("{value:.1}")).unwrap_or_else(|| "—".to_string()) hint="TPS" />
-                    <Kpi label="Ingest p95" value=summary.avg_ingestion_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()) hint="ms" />
-                    <Kpi label="Decode p95" value=summary.avg_decode_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()) hint="ms" />
+                    <Kpi label="Points" value=summary.total_points.to_string() hint="Block samples" />
+                    <Kpi label="Avg throughput" value=summary.avg_throughput_tps.map(|value| format!("{value:.1}")).unwrap_or_else(|| "—".to_string()) hint="TPS" />
+                    <Kpi label="Avg ingest" value=summary.avg_ingestion_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()) hint="ms per block" />
+                    <Kpi label="Avg decode" value=summary.avg_decode_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()) hint="ms per block" />
                 })}
             </div>
+
+            // Chain-follow lag is a separate measurement from processing latency:
+            // one says how far behind the head the index is, the other how long a
+            // block takes to become rows.
+            <Zone label="INGESTION LAG">
+                <ZoneBody class="flex flex-col gap-3">
+                    <p class="text-[12.5px] leading-relaxed text-dim">
+                        "Distance between the chain head and the newest indexed block. Processing latency below is a different number."
+                    </p>
+                    {move || {
+                        let report = data.ingestion_lag.get();
+                        let lag_variant = match report.as_ref() {
+                            None => "outline",
+                            Some(r) if !r.chain_reachable => "high",
+                            Some(r) if r.verdict == "CAUGHT_UP" => "low",
+                            Some(r) if r.verdict == "NOT_COMPARABLE" => "outline",
+                            Some(_) => "medium",
+                        };
+                        let lag_label = match report.as_ref() {
+                            None => "—".to_string(),
+                            Some(r) if !r.chain_reachable => "RPC down".to_string(),
+                            Some(r) if r.verdict == "NOT_COMPARABLE" => "not comparable".to_string(),
+                            Some(r) => match r.lag_blocks {
+                                Some(0) => "caught up".to_string(),
+                                Some(blocks) => format!("{blocks} blocks behind"),
+                                None => "not measured".to_string(),
+                            },
+                        };
+                        view! {
+                            <div class="flex flex-wrap items-center gap-2">
+                                <Badge variant=lag_variant>{lag_label}</Badge>
+                                {report.as_ref().and_then(|r| r.chain_error.clone()).map(|error| view! {
+                                    <span class="font-mono text-[0.7rem] text-hazard-text">{error}</span>
+                                })}
+                            </div>
+                            {report.as_ref().and_then(|r| r.note.clone()).map(|note| view! {
+                                <p class="text-[12px] leading-relaxed text-ghost">{note}</p>
+                            })}
+                            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                <Kpi
+                                    label="Chain head"
+                                    value=report.as_ref().and_then(|r| r.chain_head_block).map(|value| value.to_string()).unwrap_or_else(|| "—".to_string())
+                                    hint="Blocks"
+                                />
+                                <Kpi
+                                    label="Indexed head"
+                                    value=report.as_ref().and_then(|r| r.indexed_head_block).map(|value| value.to_string()).unwrap_or_else(|| "—".to_string())
+                                    hint="Blocks"
+                                />
+                                <Kpi
+                                    label="Lag"
+                                    value=report.as_ref().and_then(|r| r.lag_blocks).map(|value| value.to_string()).unwrap_or_else(|| "—".to_string())
+                                    hint="Blocks"
+                                />
+                                <Kpi
+                                    label="Lag time"
+                                    value=report.as_ref().and_then(|r| r.lag_seconds).map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string())
+                                    hint="Seconds"
+                                />
+                            </div>
+                        }
+                    }}
+                </ZoneBody>
+            </Zone>
             <Zone label="PIPELINE METRICS">
                 <ZoneBody>
                     {move || {
                         let rows: Vec<PipelineMetric> = data.pipeline_metrics.get();
                         simple_table(
-                            vec!["Chain", "Block", "Throughput", "Ingest ms", "Decode ms", "Inserted"],
+                            vec!["Chain", "Block", "Kind", "Throughput", "Ingest ms", "Decode ms", "Inserted"],
                             rows.into_iter().map(|item| vec![
                                 item.chain,
                                 item.block_number.map(|value| value.to_string()).unwrap_or_else(|| "—".to_string()),
+                                item.kind.unwrap_or_else(|| "ingestion".to_string()),
                                 item.throughput_tps.map(|value| format!("{value:.1}")).unwrap_or_else(|| "—".to_string()),
                                 item.ingestion_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()),
                                 item.decode_latency_ms.map(|value| format!("{value:.0}")).unwrap_or_else(|| "—".to_string()),
@@ -1284,6 +1354,113 @@ pub fn DataIntegrityPanel() -> impl IntoView {
                                 check.ok.to_string(), check.owner_role,
                             ]).collect(),
                         data.settled.get())
+                    }}
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 23 — Entity attribution & sanctions ingestion
+// ---------------------------------------------------------------------------
+
+/// Two capabilities the engine does **not** have. They are rendered as measured
+/// gaps, not as features, so an operator can see coverage without mistaking a
+/// fixture blacklist for sanctions screening.
+#[component]
+pub fn CoveragePanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <Zone label="ENTITY ATTRIBUTION">
+                <ZoneBody class="flex flex-col gap-3">
+                    {move || match data.coverage.get() {
+                        None => {
+                            if data.settled.get() {
+                                empty_state("Attribution report unavailable.", true)
+                            } else {
+                                table_skeleton()
+                            }
+                        }
+                        Some(coverage) => {
+                            let report = coverage.entity_attribution;
+                            let variant = if report.production_ready { "low" } else { "medium" };
+                            view! {
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <Badge variant=variant>
+                                        {if report.production_ready { "licensed source" } else { "fixture labels only" }}
+                                    </Badge>
+                                    <span class="font-mono text-[0.7rem] text-ghost">{report.source.kind.clone()}</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                    <Kpi label="Wallets" value=format_compact(report.total_wallets as f64) hint="Indexed" />
+                                    <Kpi label="Labeled" value=format_compact(report.labeled_wallets as f64) hint="Has an entity" />
+                                    <Kpi label="Unknown" value=format_compact(report.unknown_wallets as f64) hint="Unattributed" />
+                                    <Kpi label="Coverage" value=format!("{:.1}%", report.coverage_pct) hint="Owner-known share" />
+                                </div>
+                                {report.source.note.map(|note| view! {
+                                    <p class="text-[12px] leading-relaxed text-ghost">{note}</p>
+                                })}
+                                {(!report.by_entity_type.is_empty()).then(|| view! {
+                                    <div class="flex flex-wrap gap-1.5">
+                                        {report.by_entity_type.into_iter().map(|item| view! {
+                                            <span class="rounded-full border border-frame bg-white px-2 py-1 font-mono text-[0.65rem] text-dim">
+                                                {format!("{} · {}", item.entity_type, item.wallets)}
+                                            </span>
+                                        }).collect_view()}
+                                    </div>
+                                })}
+                            }.into_any()
+                        }
+                    }}
+                </ZoneBody>
+            </Zone>
+
+            <Zone label="SANCTIONS INGESTION">
+                <ZoneBody class="flex flex-col gap-3">
+                    {move || match data.coverage.get() {
+                        None => ().into_any(),
+                        Some(coverage) => {
+                            let report = coverage.sanctions_ingestion;
+                            let feed = report.feed.clone();
+                            let variant = if feed.configured { "low" } else { "high" };
+                            view! {
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <Badge variant=variant>
+                                        {if feed.configured { "feed configured" } else { "no feed" }}
+                                    </Badge>
+                                    {feed.note.map(|note| view! {
+                                        <span class="text-[12px] leading-relaxed text-ghost">{note}</span>
+                                    })}
+                                </div>
+                                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                    <Kpi label="Entries" value=format_compact(report.total_entries as f64) hint="Blacklist rows" />
+                                    <Kpi label="Active" value=format_compact(report.active_entries as f64) hint="Currently matched" />
+                                    <Kpi label="Fixture" value=format_compact(report.fixture_entries as f64) hint="Seed-written" />
+                                    <Kpi
+                                        label="Last sync"
+                                        value=feed.last_sync_at.clone().unwrap_or_else(|| "never".to_string())
+                                        hint="Feed pull"
+                                    />
+                                </div>
+                                {if report.sources.is_empty() {
+                                    empty_state("No blacklist entries stored.", data.settled.get())
+                                } else {
+                                    simple_table(
+                                        vec!["Source", "Category", "Entries", "Latest", "Kind"],
+                                        report.sources.into_iter().map(|item| vec![
+                                            item.source,
+                                            item.category,
+                                            item.entries.to_string(),
+                                            format_date_time(item.latest_reported_at.as_deref()),
+                                            item.kind,
+                                        ]).collect(),
+                                        data.settled.get(),
+                                    )
+                                }}
+                            }.into_any()
+                        }
                     }}
                 </ZoneBody>
             </Zone>

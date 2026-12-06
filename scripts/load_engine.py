@@ -159,6 +159,31 @@ def scan_sample(session, *, scenario: str, sample: int) -> Dict[str, Any]:
     }
 
 
+def ingestion_section(session, *, limit: int = 200) -> Dict[str, Any]:
+    """Pipeline processing latency and chain-follow lag, measured separately.
+
+    The scan numbers above answer "how fast does the engine score a wallet".
+    This answers two different questions: how long the ingester spends turning a
+    block into rows, and how far behind the chain head the index currently is.
+    """
+    from app.coverage_report import ingestion_lag_report
+
+    lag = ingestion_lag_report(session, limit=limit)
+    return {
+        "processing": lag["processing"],
+        "lag": {
+            "chain_reachable": lag["chain_reachable"],
+            "chain_head_block": lag["chain_head_block"],
+            "indexed_head_block": lag["indexed_head_block"],
+            "cursor_source": lag["cursor_source"],
+            "lag_blocks": lag["lag_blocks"],
+            "lag_seconds": lag["lag_seconds"],
+            "comparable": lag["comparable"],
+            "verdict": lag["verdict"],
+        },
+    }
+
+
 def db_size_bytes(session) -> int:
     try:
         return int(session.execute(text("SELECT pg_database_size(current_database())")).scalar() or 0)
@@ -172,35 +197,75 @@ def cleanup(session, scenario: str) -> Dict[str, int]:
     return reset_scenario(session, scenario)
 
 
+def _fmt(value: Any, suffix: str = "") -> str:
+    if value is None:
+        return "not measured"
+    if isinstance(value, float):
+        return f"{value:,.2f}{suffix}"
+    return f"{value:,}{suffix}"
+
+
 def markdown(report: Dict[str, Any]) -> str:
     seed_info = report["seed"]
     scan_info = report["scan"]
-    return "\n".join(
-        [
-            "# Sentinel load test",
-            "",
-            f"- Generated: {report['generated_at']}",
-            f"- Scenario: `{seed_info['scenario_id']}`",
-            f"- Wallets: {seed_info['wallet_count']:,}",
-            f"- Transactions: {seed_info['transaction_count']:,}",
-            f"- DB size: {report['db_size_mb']:.1f} MB",
-            f"- Peak RSS: {report['peak_rss_mb']:.1f} MB",
-            "",
-            "| Metric | Value |",
-            "|---|---:|",
-            f"| Seed total | {seed_info['total_seed_ms']:,} ms |",
-            f"| Scan sample | {scan_info['sample']} |",
-            f"| p50 | {scan_info['latency_ms']['p50']} ms |",
-            f"| p95 | {scan_info['latency_ms']['p95']} ms |",
-            f"| p99 | {scan_info['latency_ms']['p99']} ms |",
-            f"| Error rate | {scan_info['error_rate']} |",
-            "",
-            "Synthetic fixtures; not production AML evidence.",
-            "",
-            f"Verdict: **{report['verdict']}**",
-            "",
-        ]
-    )
+    ingestion = report.get("ingestion") or {}
+    processing = ingestion.get("processing") or {}
+    lag = ingestion.get("lag") or {}
+    lines = [
+        "# Sentinel load test",
+        "",
+        f"- Generated: {report['generated_at']}",
+        f"- Scenario: `{seed_info['scenario_id']}`",
+        f"- Wallets: {seed_info['wallet_count']:,}",
+        f"- Transactions: {seed_info['transaction_count']:,}",
+        f"- DB size: {report['db_size_mb']:.1f} MB",
+        f"- Peak RSS: {report['peak_rss_mb']:.1f} MB",
+        "",
+        "## Seed",
+        "",
+        "| Metric | Value |",
+        "|---|---:|",
+        f"| Seed total | {seed_info['total_seed_ms']:,} ms |",
+        f"| Wallet seed | {seed_info['wallet_seed_ms']:,} ms |",
+        f"| Transaction seed | {seed_info['transaction_seed_ms']:,} ms |",
+        "",
+        "## Scan latency",
+        "",
+        "| Metric | Value |",
+        "|---|---:|",
+        f"| Scan sample | {scan_info['sample']} |",
+        f"| p50 | {scan_info['latency_ms']['p50']} ms |",
+        f"| p95 | {scan_info['latency_ms']['p95']} ms |",
+        f"| p99 | {scan_info['latency_ms']['p99']} ms |",
+        f"| Error rate | {scan_info['error_rate']} |",
+        "",
+        "## Ingestion",
+        "",
+        "Processing latency is the ingester's own block-to-rows time. Lag is how far",
+        "the index trails the chain head — a different measurement, reported apart.",
+        "",
+        "| Metric | Value |",
+        "|---|---:|",
+        f"| Pipeline samples | {_fmt(processing.get('samples'))} |",
+        f"| Ingest p50 | {_fmt(processing.get('ingest_p50_ms'), ' ms')} |",
+        f"| Ingest p95 | {_fmt(processing.get('ingest_p95_ms'), ' ms')} |",
+        f"| Decode p50 | {_fmt(processing.get('decode_p50_ms'), ' ms')} |",
+        f"| Decode p95 | {_fmt(processing.get('decode_p95_ms'), ' ms')} |",
+        f"| Chain head | {_fmt(lag.get('chain_head_block'))} |",
+        f"| Indexed head | {_fmt(lag.get('indexed_head_block'))} |",
+        f"| Cursor source | {lag.get('cursor_source') or 'none'} |",
+        f"| Lag (blocks) | {_fmt(lag.get('lag_blocks'))} |",
+        f"| Lag (seconds) | {_fmt(lag.get('lag_seconds'))} |",
+        f"| Chain reachable | {lag.get('chain_reachable')} |",
+        f"| Lag comparable | {lag.get('comparable')} |",
+        f"| Lag verdict | {lag.get('verdict') or 'not measured'} |",
+        "",
+        "Synthetic fixtures; not production AML evidence.",
+        "",
+        f"Verdict: **{report['verdict']}**",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def main() -> int:
@@ -230,6 +295,7 @@ def main() -> int:
         scan_info = scan_sample(session, scenario=scenario, sample=args.scan_sample)
         size_mb = db_size_bytes(session) / (1024 * 1024)
         peak_rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        ingestion_info = ingestion_section(session)
         cleanup_info = cleanup(session, scenario) if args.cleanup else None
     finally:
         session.close()
@@ -242,6 +308,7 @@ def main() -> int:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "seed": seed_info,
         "scan": scan_info,
+        "ingestion": ingestion_info,
         "db_size_mb": round(size_mb, 1),
         "peak_rss_mb": round(peak_rss_mb, 1),
         "cleanup": cleanup_info,

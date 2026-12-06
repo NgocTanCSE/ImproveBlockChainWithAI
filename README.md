@@ -118,10 +118,23 @@ Mọi ghi chú demo/synthetic được giữ ở README, không hiển thị tr�
 `:3000`, tầng axum tự dùng service identity. Không còn credential demo nào trong
 repo hay trong UI.
 
-Các surface cũ vẫn còn route nhưng đã ẩn khỏi nav: `/user/*`, Organizations,
-API Keys, Feature Store, Model Registry, SLO, Data Integrity, Stress console, và
-các panel `?feature=<id>` không thuộc 6 mục lõi. Chúng dùng fixture local, không
-phải dữ liệu production; UI không còn banner demo.
+Các surface cũ vẫn còn route và vẫn nằm trong sidebar: `/user/*`, Organizations,
+API Keys, Feature Store, Model Registry, SLO, Data Integrity, Stress console, cùng
+các panel `?feature=<id>`. Chúng dùng fixture local, không phải dữ liệu production;
+UI không còn banner demo. Lab là route riêng (`/lab`) nên được ghim thành nút dưới
+cùng sidebar thay vì nằm trong danh sách nhóm.
+
+Hai năng lực **không có** được báo cáo thành gap đo được, không phải feature. Panel
+`Entity & Sanctions` (`?feature=23`) đọc `GET /ops/system/coverage`: nó đếm
+wallet có owner label (hiện chỉ là label do seed sinh) và đếm blacklist row theo
+source (hiện chỉ là fixture), kèm `production_ready: false` và `feed.configured: false`.
+Không có lời gọi OFAC/EU/UN nào trong code.
+
+Ingestion lag được đo riêng khỏi scan latency, ở `GET /ops/system/ingestion-lag`:
+cursor là checkpoint của ingester (`/data/anvil_last_block.txt`), so với chain head
+lấy từ RPC. Row fixture (block 18.000.000+) bị loại khỏi phép đo, nên không thể
+báo "caught up" giả. Report load test có mục **Ingestion** riêng với cả lag và
+processing latency.
 
 Một lệnh demo synthetic (reset → seed → scan → evidence):
 

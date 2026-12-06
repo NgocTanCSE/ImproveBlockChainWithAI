@@ -124,6 +124,13 @@ pub const FEATURES: &[FeatureDefinition] = &[
         href: None,
     },
     FeatureDefinition {
+        id: 23,
+        label: "Entity & Sanctions",
+        group: GROUP_COMPLIANCE,
+        icon: "Globe",
+        href: None,
+    },
+    FeatureDefinition {
         id: 10,
         label: "Reporting",
         group: GROUP_COMPLIANCE,
@@ -202,12 +209,12 @@ pub const FEATURES: &[FeatureDefinition] = &[
     },
 ];
 
-/// The only features exposed in the main navigation. Legacy admin surfaces
-/// remain routable via `?feature=<id>` for local inspection, but are hidden.
-pub const CORE_FEATURE_IDS: &[i64] = &[0, 22, 3, 21, 8, 16];
+/// The Lab is a dedicated route rather than an inline panel, so the sidebar
+/// pins it to the bottom instead of listing it with the other groups.
+pub const PINNED_ROUTE_FEATURE_IDS: &[i64] = &[3];
 
-pub fn is_core_feature(id: i64) -> bool {
-    CORE_FEATURE_IDS.contains(&id)
+pub fn is_pinned_route(id: i64) -> bool {
+    PINNED_ROUTE_FEATURE_IDS.contains(&id)
 }
 
 pub fn get_default_feature() -> &'static FeatureDefinition {
@@ -236,4 +243,4 @@ pub fn is_external_route(feature: &FeatureDefinition) -> bool {
     feature.href.is_some()
 }
 
-pub const TOTAL_FEATURES: usize = 21;
+pub const TOTAL_FEATURES: usize = 22;

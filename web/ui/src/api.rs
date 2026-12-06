@@ -824,6 +824,8 @@ pub struct PipelineMetric {
     pub id: i64,
     pub chain: String,
     #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
     pub block_number: Option<i64>,
     #[serde(default)]
     pub throughput_tps: Option<f64>,
@@ -1032,6 +1034,123 @@ pub struct DataIntegrityReport {
     pub checks: Vec<IntegrityCheck>,
     pub missing_controls: Vec<MissingControl>,
     pub role_readiness: serde_json::Map<String, serde_json::Value>,
+}
+
+// ---------------------------------------------------------------------------
+// Capability coverage — reported apart from data integrity on purpose.
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CapabilityCoverage {
+    pub entity_attribution: EntityAttributionReport,
+    pub sanctions_ingestion: SanctionsIngestionReport,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EntityAttributionReport {
+    pub total_wallets: i64,
+    pub labeled_wallets: i64,
+    pub unknown_wallets: i64,
+    pub coverage_pct: f64,
+    #[serde(default)]
+    pub by_entity_type: Vec<EntityTypeCount>,
+    pub source: CoverageSource,
+    pub production_ready: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EntityTypeCount {
+    pub entity_type: String,
+    pub wallets: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CoverageSource {
+    pub kind: String,
+    #[serde(default)]
+    pub licensed_source: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SanctionsIngestionReport {
+    pub total_entries: i64,
+    pub active_entries: i64,
+    pub fixture_entries: i64,
+    #[serde(default)]
+    pub sources: Vec<SanctionsSource>,
+    pub feed: SanctionsFeed,
+    pub production_ready: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SanctionsSource {
+    pub source: String,
+    pub category: String,
+    pub entries: i64,
+    #[serde(default)]
+    pub latest_reported_at: Option<String>,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SanctionsFeed {
+    pub configured: bool,
+    #[serde(default)]
+    pub provider: Option<String>,
+    #[serde(default)]
+    pub lists: Vec<String>,
+    #[serde(default)]
+    pub last_sync_at: Option<String>,
+    #[serde(default)]
+    pub freshness_hours: Option<f64>,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IngestionLagReport {
+    pub chain: String,
+    pub chain_reachable: bool,
+    #[serde(default)]
+    pub chain_error: Option<String>,
+    #[serde(default)]
+    pub chain_head_block: Option<i64>,
+    #[serde(default)]
+    pub chain_head_at: Option<String>,
+    #[serde(default)]
+    pub indexed_head_block: Option<i64>,
+    #[serde(default)]
+    pub indexed_head_at: Option<String>,
+    #[serde(default)]
+    pub checkpoint_block: Option<i64>,
+    #[serde(default)]
+    pub cursor_source: Option<String>,
+    #[serde(default)]
+    pub lag_blocks: Option<i64>,
+    #[serde(default)]
+    pub lag_seconds: Option<f64>,
+    pub comparable: bool,
+    #[serde(default)]
+    pub note: Option<String>,
+    pub processing: IngestionProcessing,
+    pub verdict: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IngestionProcessing {
+    pub samples: i64,
+    #[serde(default)]
+    pub ingest_p50_ms: Option<f64>,
+    #[serde(default)]
+    pub ingest_p95_ms: Option<f64>,
+    #[serde(default)]
+    pub decode_p50_ms: Option<f64>,
+    #[serde(default)]
+    pub decode_p95_ms: Option<f64>,
+    #[serde(default)]
+    pub latest_sample_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

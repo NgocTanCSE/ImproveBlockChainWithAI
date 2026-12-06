@@ -3641,18 +3641,24 @@ def get_node_endpoints(
 @app.get("/ops/system/pipeline-metrics", tags=["System Admin"])
 def get_pipeline_metrics(
     limit: int = 12,
+    kind: str = Query(default="ingestion", pattern="^(ingestion|scan_fetch|all)$"),
     database_session: Session = Depends(get_db),
     current_user: User = Depends(admin_or_analyst),
 ) -> Dict[str, Any]:
-    rows = (
-        database_session.query(PipelineMetric)
-        .order_by(PipelineMetric.inserted_at.desc())
-        .limit(limit)
-        .all()
-    )
+    # Default to block-ingestion samples; `kind=scan_fetch` returns the scanner's
+    # own wallet-fetch timings, which are a different measurement.
+    query = database_session.query(PipelineMetric)
+    if kind == "scan_fetch":
+        query = query.filter(PipelineMetric.block_number.is_(None))
+    elif kind == "ingestion":
+        query = query.filter(PipelineMetric.block_number.isnot(None))
+    rows = query.order_by(PipelineMetric.inserted_at.desc()).limit(limit).all()
     items = [{
         "id": m.id,
         "chain": m.chain,
+        # Rows without a block number are scanner wallet-fetch timings, not block
+        # ingestion. Labelling them keeps the two out of one table's average.
+        "kind": "ingestion" if m.block_number is not None else "scan_fetch",
         "block_number": int(m.block_number) if m.block_number is not None else None,
         "throughput_tps": float(m.throughput_tps) if m.throughput_tps is not None else None,
         "ingestion_latency_ms": m.ingestion_latency_ms,
@@ -3667,12 +3673,19 @@ def get_pipeline_summary(
     database_session: Session = Depends(get_db),
     current_user: User = Depends(admin_or_analyst),
 ) -> Dict[str, Any]:
-    rows = database_session.query(PipelineMetric).all()
+    # Block-ingestion rows only: the scanner writes its own PipelineMetric rows
+    # (no block number) and mixing them in would average two measurements.
+    rows = (
+        database_session.query(PipelineMetric)
+        .filter(PipelineMetric.block_number.isnot(None))
+        .all()
+    )
     tps = [float(r.throughput_tps) for r in rows if r.throughput_tps is not None]
     ingest = [r.ingestion_latency_ms for r in rows if r.ingestion_latency_ms is not None]
     decode = [r.decode_latency_ms for r in rows if r.decode_latency_ms is not None]
     latest = (
         database_session.query(PipelineMetric)
+        .filter(PipelineMetric.block_number.isnot(None))
         .order_by(PipelineMetric.inserted_at.desc())
         .first()
     )
@@ -3753,6 +3766,38 @@ def get_data_integrity(
     current_user: User = Depends(admin_or_analyst),
 ) -> Dict[str, Any]:
     return _data_integrity_report(database_session)
+
+
+@app.get("/ops/system/coverage", tags=["System Admin"])
+def get_capability_coverage(
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    """Entity attribution + sanctions ingestion, measured and reported apart.
+
+    Kept as separate blocks because they answer different questions and are
+    missing for different reasons: attribution needs a licensed provider, the
+    blacklist needs a sanctions feed. Reporting them as one "coverage" number
+    would hide both gaps.
+    """
+    from app.coverage_report import entity_attribution_report, sanctions_ingestion_report
+
+    return {
+        "entity_attribution": entity_attribution_report(database_session),
+        "sanctions_ingestion": sanctions_ingestion_report(database_session),
+    }
+
+
+@app.get("/ops/system/ingestion-lag", tags=["System Admin"])
+def get_ingestion_lag(
+    limit: int = Query(default=200, ge=1, le=2000),
+    database_session: Session = Depends(get_db),
+    current_user: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    """Chain-follow lag, separate from the pipeline's own processing latency."""
+    from app.coverage_report import ingestion_lag_report
+
+    return ingestion_lag_report(database_session, limit=limit)
 
 
 @app.post("/ops/system/data-integrity/auto-fix", tags=["System Admin"])

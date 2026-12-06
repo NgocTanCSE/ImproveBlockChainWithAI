@@ -177,6 +177,7 @@ def run_load(
         session, scenario=scenario, wallets=wallets, tx_per_wallet=tx_per_wallet
     )
     scan_info = load_engine.scan_sample(session, scenario=scenario, sample=scan_sample)
+    ingestion_info = load_engine.ingestion_section(session)
     size_mb = load_engine.db_size_bytes(session) / (1024 * 1024)
     peak_rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     cleanup_info = load_engine.cleanup(session, scenario) if cleanup else None
@@ -189,6 +190,7 @@ def run_load(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "seed": seed_info,
         "scan": scan_info,
+        "ingestion": ingestion_info,
         "db_size_mb": round(size_mb, 1),
         "peak_rss_mb": round(peak_rss_mb, 1),
         "cleanup": cleanup_info,
