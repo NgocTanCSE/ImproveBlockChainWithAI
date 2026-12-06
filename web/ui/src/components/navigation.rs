@@ -1,9 +1,7 @@
-//! Dashboard sidebar — grouped feature navigation, counts, collapse and logout.
+//! Dashboard sidebar — grouped feature navigation, counts and collapse.
 
 use leptos::prelude::*;
-use wasm_bindgen_futures::spawn_local;
 
-use crate::api;
 use crate::features::{
     feature_group_label, get_feature_by_id, is_external_route, CORE_FEATURE_IDS,
     FEATURE_GROUP_ORDER,
@@ -25,17 +23,6 @@ pub fn Sidebar(
     collapsed: RwSignal<bool>,
     mobile_open: RwSignal<bool>,
 ) -> impl IntoView {
-    let logout = Callback::new(move |_: web_sys::MouseEvent| {
-        spawn_local(async move {
-            if let Ok(init) = api::json_init("POST", None) {
-                let _ = api::fetch_api("/api/auth/logout", init).await;
-            }
-            if let Some(window) = web_sys::window() {
-                let _ = window.location().set_href("/login");
-            }
-        });
-    });
-
     view! {
         <aside
             class=move || {
@@ -134,18 +121,11 @@ pub fn Sidebar(
 
             <div class="border-t border-hair px-4 py-3">
                 {move || (!collapsed.get()).then(|| view! {
-                    <div class="mb-2">
-                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ghost">"Session // Admin"</p>
-                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-dim">"Authenticated"</p>
+                    <div>
+                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ghost">"Sentinel Engine"</p>
+                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-dim">"Risk operations"</p>
                     </div>
                 })}
-                <button
-                    type="button"
-                    class="w-full rounded-full border border-frame bg-white px-3 py-2 font-mono text-[0.68rem] uppercase tracking-[0.08em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard-text"
-                    on:click=move |ev| logout.run(ev)
-                >
-                    {move || if collapsed.get() { "↩" } else { "Log out" }}
-                </button>
             </div>
         </aside>
     }

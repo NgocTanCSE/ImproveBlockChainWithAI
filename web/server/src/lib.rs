@@ -1,25 +1,27 @@
-//! Sentinel web server: SPA + auth cookies + `/api` proxy to FastAPI.
+//! Sentinel web server: SPA + `/api` proxy to FastAPI.
 //!
-//! Contract: tasks/plan-fe-rust.md. The browser never holds the token; the
-//! login handler stores it in an httpOnly cookie and the proxy exchanges it for
-//! `Authorization: Bearer` on the way to the backend.
+//! Contract: tasks/plan-fe-rust.md. There is no browser login. The axum tier
+//! authenticates to FastAPI with a service identity (`SERVICE_USERNAME` /
+//! `SERVICE_PASSWORD`) and attaches the bearer token when proxying `/api/*`.
 
-use axum::routing::{any, get, post};
+use axum::routing::{any, get};
 use axum::{Json, Router};
 use serde_json::json;
 
-pub mod auth;
 pub mod auth_paths;
 pub mod proxy;
 pub mod serve;
+pub mod service_token;
 
-pub use auth_paths::{strip_auth_cookie, AUTH_COOKIE_MAX_AGE_SECONDS, AUTH_COOKIE_NAME};
+pub use auth_paths::strip_auth_cookie;
+pub use service_token::ServiceAuth;
 
 #[derive(Clone)]
 pub struct AppState {
     pub backend_url: String,
     pub dist_dir: String,
     pub production: bool,
+    pub service: ServiceAuth,
     pub http: reqwest::Client,
 }
 
@@ -34,22 +36,12 @@ impl AppState {
             production: std::env::var("APP_ENV")
                 .map(|value| value == "production")
                 .unwrap_or(false),
+            service: ServiceAuth::from_env(),
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .build()
                 .expect("reqwest client"),
         }
-    }
-
-    pub fn cookie_header(&self, token: &str) -> String {
-        let mut cookie = format!(
-            "{AUTH_COOKIE_NAME}={token}; Path=/; Max-Age={AUTH_COOKIE_MAX_AGE_SECONDS}; \
-             HttpOnly; SameSite=Lax"
-        );
-        if self.production {
-            cookie.push_str("; Secure");
-        }
-        cookie
     }
 }
 
@@ -60,10 +52,6 @@ async fn healthz() -> Json<serde_json::Value> {
 pub fn app(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
-        .route("/api/auth/login", post(auth::login))
-        .route("/api/auth/logout", post(auth::logout))
-        .route("/auth/login", post(auth::login))
-        .route("/auth/logout", post(auth::logout))
         .route("/api/{*path}", any(proxy::proxy))
         .fallback(serve::serve)
         .with_state(state)

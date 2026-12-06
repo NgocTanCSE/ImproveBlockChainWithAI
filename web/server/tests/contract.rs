@@ -1,5 +1,5 @@
-//! Contract tests for the axum frontend server: cookie attributes, proxy Bearer
-//! injection, method/query/body forwarding, 303/401 matrix, 502 on outage.
+//! Contract tests for the axum frontend server: no browser login, service
+//! identity bearer injection, method/query/body forwarding, 502 on outage.
 
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde_json::json;
 use tower::ServiceExt;
 
-use server::{app, AppState};
+use server::{app, AppState, ServiceAuth};
 
 async fn mock_backend() -> String {
     let router = Router::new()
@@ -20,16 +20,16 @@ async fn mock_backend() -> String {
                     .and_then(|v| v.to_str().ok())
                     .unwrap_or_default()
                     .contains("x-www-form-urlencoded")
-                    && body.contains("username=alice")
+                    && body.contains("username=service")
                     && body.contains("password=secret")
                 {
                     (
                         StatusCode::OK,
                         Json(json!({
-                            "access_token": "tok-123",
+                            "access_token": "svc-token",
                             "token_type": "bearer",
                             "expires_in": 86400,
-                            "user": {"username": "alice", "role": "admin"}
+                            "user": {"username": "service", "role": "admin"}
                         })),
                     )
                 } else {
@@ -79,13 +79,18 @@ async fn mock_backend() -> String {
     format!("http://{addr}")
 }
 
-fn state(backend: String) -> AppState {
+fn state_with(backend: String, username: Option<&str>, password: Option<&str>) -> AppState {
     AppState {
         backend_url: backend,
         dist_dir: test_dist_dir(),
         production: false,
+        service: ServiceAuth::new(username.map(str::to_string), password.map(str::to_string)),
         http: reqwest::Client::new(),
     }
+}
+
+fn state(backend: String) -> AppState {
+    state_with(backend, Some("service"), Some("secret"))
 }
 
 /// Minimal `web/dist` so static-serving paths can be asserted without trunk.
@@ -110,73 +115,58 @@ fn request(method: &str, path: &str, cookie: Option<&str>) -> Request<Body> {
 }
 
 #[tokio::test]
-async fn login_sets_httponly_cookie_and_strips_token() {
+async fn dashboard_is_served_without_a_login() {
     let backend = mock_backend().await;
     let response = app(state(backend))
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/auth/login")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(r#"{"username":"alice","password":"secret"}"#))
-                .unwrap(),
-        )
+        .oneshot(request("GET", "/reporting/dashboard", None))
         .await
         .unwrap();
-
     assert_eq!(response.status(), StatusCode::OK);
-    let set_cookie = response
-        .headers()
-        .get(header::SET_COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default()
-        .to_string();
-    assert!(
-        set_cookie.contains("sentinel_token=tok-123"),
-        "{set_cookie}"
-    );
-    assert!(set_cookie.contains("HttpOnly"), "{set_cookie}");
-    assert!(set_cookie.contains("SameSite=Lax"), "{set_cookie}");
-
     let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
         .await
         .unwrap();
-    let text = String::from_utf8_lossy(&body);
-    assert!(!text.contains("tok-123"), "token leaked to browser: {text}");
-    assert!(text.contains("alice"));
+    assert!(String::from_utf8_lossy(&body).contains("id=\"app\""));
 }
 
 #[tokio::test]
-async fn login_backend_failure_is_generic_401() {
+async fn root_and_legacy_login_redirect_to_the_console() {
+    let backend = mock_backend().await;
+    for path in ["/", "/login"] {
+        let response = app(state(backend.clone()))
+            .oneshot(request("GET", path, None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::SEE_OTHER, "{path}");
+        assert_eq!(
+            response
+                .headers()
+                .get(header::LOCATION)
+                .and_then(|v| v.to_str().ok()),
+            Some("/reporting/dashboard"),
+            "{path}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn no_login_page_is_served() {
+    // A stale bookmark must not render a form; it redirects into the console.
     let backend = mock_backend().await;
     let response = app(state(backend))
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/auth/login")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(r#"{"username":"alice","password":"wrong"}"#))
-                .unwrap(),
-        )
+        .oneshot(request("GET", "/login", None))
         .await
         .unwrap();
-
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
         .await
         .unwrap();
-    assert!(!String::from_utf8_lossy(&body).contains("bad credentials"));
+    assert!(!String::from_utf8_lossy(&body).contains("password"));
 }
 
 #[tokio::test]
-async fn proxy_injects_bearer_and_strips_auth_cookie() {
+async fn proxy_logs_in_as_service_and_injects_bearer() {
     let backend = mock_backend().await;
     let response = app(state(backend))
-        .oneshot(request(
-            "GET",
-            "/api/wallets?limit=5",
-            Some("keep=1; sentinel_token=tok-123"),
-        ))
+        .oneshot(request("GET", "/api/wallets?limit=5", None))
         .await
         .unwrap();
 
@@ -185,11 +175,50 @@ async fn proxy_injects_bearer_and_strips_auth_cookie() {
         .await
         .unwrap();
     let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(payload["authorization"], "Bearer tok-123");
-    assert_eq!(payload["cookie"], "keep=1");
+    assert_eq!(payload["authorization"], "Bearer svc-token");
     assert_eq!(payload["path"], "/wallets");
     assert_eq!(payload["query"], "limit=5");
     assert_eq!(payload["method"], "GET");
+}
+
+#[tokio::test]
+async fn stale_auth_cookie_is_not_forwarded() {
+    let backend = mock_backend().await;
+    let response = app(state(backend))
+        .oneshot(request(
+            "GET",
+            "/api/wallets",
+            Some("keep=1; sentinel_token=old-token"),
+        ))
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(payload["cookie"], "keep=1");
+    assert_eq!(payload["authorization"], "Bearer svc-token");
+}
+
+#[tokio::test]
+async fn client_cannot_override_the_service_identity() {
+    let backend = mock_backend().await;
+    let response = app(state(backend))
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/wallets")
+                .header(header::AUTHORIZATION, "Bearer attacker-token")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(payload["authorization"], "Bearer svc-token");
 }
 
 #[tokio::test]
@@ -200,7 +229,6 @@ async fn proxy_forwards_method_and_body() {
             Request::builder()
                 .method("POST")
                 .uri("/api/y?a=1")
-                .header(header::COOKIE, "sentinel_token=tok-123")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(r#"{"x":1}"#))
                 .unwrap(),
@@ -219,30 +247,31 @@ async fn proxy_forwards_method_and_body() {
 }
 
 #[tokio::test]
-async fn api_without_cookie_is_json_401() {
+async fn misconfigured_service_credentials_fail_closed() {
     let backend = mock_backend().await;
-    let response = app(state(backend))
+    // Configured but wrong password: the proxy must not forward anonymously.
+    let response = app(state_with(backend, Some("service"), Some("wrong")))
         .oneshot(request("GET", "/api/wallets", None))
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
 }
 
 #[tokio::test]
-async fn html_without_cookie_redirects_to_login() {
+async fn unconfigured_service_forwards_without_auth_header() {
+    // Explicit local no-auth mode: FastAPI decides, the proxy does not invent a
+    // token and does not block the request.
     let backend = mock_backend().await;
-    let response = app(state(backend))
-        .oneshot(request("GET", "/reporting/dashboard", None))
+    let response = app(state_with(backend, None, None))
+        .oneshot(request("GET", "/api/wallets", None))
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    assert_eq!(
-        response
-            .headers()
-            .get(header::LOCATION)
-            .and_then(|v| v.to_str().ok()),
-        Some("/login?next=%2Freporting%2Fdashboard")
-    );
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(payload["authorization"], "");
 }
 
 #[tokio::test]
@@ -252,28 +281,10 @@ async fn proxy_backend_down_returns_502() {
     let addr = listener.local_addr().unwrap();
     drop(listener);
     let response = app(state(format!("http://{addr}")))
-        .oneshot(request("GET", "/api/wallets", Some("sentinel_token=tok")))
+        .oneshot(request("GET", "/api/wallets", None))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
-}
-
-#[tokio::test]
-async fn html_with_cookie_serves_spa_shell() {
-    let backend = mock_backend().await;
-    let response = app(state(backend))
-        .oneshot(request(
-            "GET",
-            "/reporting/dashboard",
-            Some("sentinel_token=tok-123"),
-        ))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
-        .await
-        .unwrap();
-    assert!(String::from_utf8_lossy(&body).contains("id=\"app\""));
 }
 
 #[tokio::test]
@@ -301,79 +312,4 @@ async fn healthz_is_public() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-}
-
-#[tokio::test]
-async fn root_sends_anonymous_users_to_login_for_dashboard() {
-    let backend = mock_backend().await;
-    let response = app(state(backend))
-        .oneshot(request("GET", "/", None))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    assert_eq!(
-        response
-            .headers()
-            .get(header::LOCATION)
-            .and_then(|v| v.to_str().ok()),
-        Some("/login?next=%2Freporting%2Fdashboard")
-    );
-}
-
-#[tokio::test]
-async fn login_page_redirects_authenticated_users() {
-    let backend = mock_backend().await;
-    let response = app(state(backend))
-        .oneshot(request("GET", "/login", Some("sentinel_token=tok-123")))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    assert_eq!(
-        response
-            .headers()
-            .get(header::LOCATION)
-            .and_then(|v| v.to_str().ok()),
-        Some("/reporting/dashboard")
-    );
-}
-
-#[tokio::test]
-async fn logout_clears_cookie() {
-    let backend = mock_backend().await;
-    let response = app(state(backend))
-        .oneshot(request("POST", "/api/auth/logout", None))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-    let cookie = response
-        .headers()
-        .get(header::SET_COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    assert!(cookie.contains("sentinel_token=;"), "{cookie}");
-    assert!(cookie.contains("Max-Age=0"), "{cookie}");
-}
-
-#[tokio::test]
-async fn production_login_marks_cookie_secure() {
-    let backend = mock_backend().await;
-    let mut app_state = state(backend);
-    app_state.production = true;
-    let response = app(app_state)
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/auth/login")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(r#"{"username":"alice","password":"secret"}"#))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    let cookie = response
-        .headers()
-        .get(header::SET_COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    assert!(cookie.contains("Secure"), "{cookie}");
 }

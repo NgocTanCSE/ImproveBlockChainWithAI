@@ -3,7 +3,7 @@
 
 use leptos::prelude::*;
 use leptos_router::components::Redirect;
-use leptos_router::hooks::{use_location, use_navigate};
+use leptos_router::hooks::use_location;
 use serde_json::json;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
@@ -46,21 +46,6 @@ pub fn UserShell(children: Children) -> impl IntoView {
     let location = use_location();
     let path = move || location.pathname.get();
     let mobile_nav = RwSignal::new(false);
-    let navigate = use_navigate();
-    let logout = {
-        let navigate = navigate.clone();
-        Callback::new(move |_: web_sys::MouseEvent| {
-            let navigate = navigate.clone();
-            spawn_local(async move {
-                let init = api::json_init("POST", None).ok();
-                if let Some(init) = init {
-                    let _ = api::fetch_api("/api/auth/logout", init).await;
-                }
-                navigate("/login", Default::default());
-            });
-        })
-    };
-
     view! {
         <div class="min-h-[100dvh] bg-canvas font-sans text-phosphor">
             <div class="flex h-[100dvh] min-w-0">
@@ -124,15 +109,8 @@ pub fn UserShell(children: Children) -> impl IntoView {
                     </nav>
 
                     <div class="border-t border-frame px-3 py-2.5 font-mono text-[0.74rem] uppercase leading-relaxed tracking-[0.08em] text-ghost">
-                        <p>"Session // Operator"</p>
-                        <p class="text-dim">"Authenticated session"</p>
-                        <button
-                            type="button"
-                            class="mt-2 w-full border border-frame px-2 py-1 text-[0.7rem] uppercase tracking-[0.06em] text-dim transition-colors hover:border-hazard-hair hover:text-hazard-text"
-                            on:click=move |ev| logout.run(ev)
-                        >
-                            "Log out"
-                        </button>
+                        <p>"Operator // Session"</p>
+                        <p class="text-dim">"Wallet operations"</p>
                     </div>
                 </aside>
 

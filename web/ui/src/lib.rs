@@ -5,7 +5,6 @@ use leptos_router::components::{Redirect, Route, Router, Routes};
 use leptos_router::path;
 
 pub mod api;
-pub mod auth_paths;
 pub mod components;
 pub mod dashboard_data;
 pub mod features;
@@ -19,7 +18,6 @@ pub fn App() -> impl IntoView {
         <Router>
             <Routes fallback=|| view! { <pages::NotFound/> }>
                 <Route path=path!("/") view=|| view! { <Redirect path="/reporting/dashboard"/> } />
-                <Route path=path!("/login") view=pages::login::LoginPage />
                 <Route path=path!("/reporting/dashboard") view=pages::dashboard::DashboardPage />
                 <Route path=path!("/lab") view=pages::lab::LabPage />
                 <Route path=path!("/user") view=pages::user::UserIndexPage />

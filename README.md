@@ -59,7 +59,7 @@ Một lớp (layer) chạy trên một máy:
 
 | Thành phần | Cổng | Vai trò |
 |---|---|---|
-| Frontend (Rust + Leptos/axum) | 3000 (gateway) / 3001 (nội bộ) | Console vận hành, wallet drill-down, login |
+| Frontend (Rust + Leptos/axum) | 3000 (gateway) / 3001 (nội bộ) | Console vận hành, wallet drill-down |
 | Backend (FastAPI) | 8000 | API, screening, case, audit, báo cáo |
 | Rust gateway + event-service | 3000 / 3007 | Proxy HTTP + WebSocket |
 | PostgreSQL 16 | 5432 | Ledger giả lập, audit, case |
@@ -71,6 +71,12 @@ UI hợp nhất một sidebar; không còn role-switcher client-side. Phân quy�
 theo JWT role (`system_admin`, `ai_data_engineer`, `security_analyst`,
 `compliance_risk_manager`, `user`).
 
+**Không có màn đăng nhập.** Trình duyệt không giữ token và không gửi credential.
+Tầng axum tự đăng nhập vào FastAPI bằng **service identity** (`SERVICE_USERNAME` /
+`SERVICE_PASSWORD`) rồi gắn `Authorization: Bearer` khi proxy `/api/*`. Vì vậy backend
+vẫn fail-closed (401 nếu không có token), nhưng người dùng vào thẳng console. Cờ
+`AUTH_DISABLED=true` chỉ dùng khi local/test và không có service identity.
+
 ---
 
 ## Chạy local
@@ -79,19 +85,25 @@ theo JWT role (`system_admin`, `ai_data_engineer`, `security_analyst`,
 cp .env.example .env
 # bắt buộc: đặt JWT_SECRET_KEY (xem lệnh trong .env.example)
 docker compose up --build
-# mở http://localhost:3000/login
+# mở http://localhost:3000
 ```
 
-Lần đầu, tạo admin duy nhất khi bảng `users` còn rỗng:
+Không cần tạo user hay đăng nhập. Nếu `SERVICE_PASSWORD` để trống, entrypoint sinh
+mật khẩu ngẫu nhiên cho mỗi lần khởi động và tạo/cập nhật user `sentinel_service`
+(role `admin`) trong DB. Muốn dùng user riêng thì đặt `SERVICE_USERNAME` /
+`SERVICE_PASSWORD` trong `.env`.
+
+Nếu cần gọi API trực tiếp (debug, script), dùng Basic/token flow của FastAPI:
 
 ```bash
-curl -X POST http://localhost:8000/auth/bootstrap-admin \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"admin","email":"admin@example.com","password":"ChangeMe123!"}'
+TOKEN=$(curl -sS -X POST http://localhost:8000/auth/login \
+  -d 'username=sentinel_service&password=<SERVICE_PASSWORD>' \
+  | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/statistics/dashboard?chain=ethereum
 ```
 
-Sau đó đăng nhập tại `/login`. Đăng ký công khai (`POST /auth/register`) luôn tạo role
-`user`; không có cách nào tự nâng quyền qua payload.
+Đăng ký công khai (`POST /auth/register`) luôn tạo role `user`; không có cách nào tự
+nâng quyền qua payload.
 
 ### Demo fixture + evidence
 
@@ -99,17 +111,9 @@ Sau đó đăng nhập tại `/login`. Đăng ký công khai (`POST /auth/regist
 seed/reset, CRUD ví, xem report gần nhất. Scenario JSON nằm trong `scenarios/`.
 Mọi ghi chú demo/synthetic được giữ ở README, không hiển thị trên giao diện.
 
-Tài khoản dùng bởi các script demo/E2E (không tự seed): mặc định
-`E2E_USERNAME=e2e_admin`, `E2E_PASSWORD=StrongPass@123`. Trên volume sạch,
-`scripts/demo.sh` tự gọi `/auth/bootstrap-admin` một lần khi login thất bại
-(chỉ hoạt động khi `ENABLE_BOOTSTRAP_ADMIN=1` và bảng `users` còn rỗng). Tạo tay
-nếu cần:
-
-```bash
-curl -X POST http://localhost:8000/auth/bootstrap-admin \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"e2e_admin","email":"e2e@example.com","password":"StrongPass@123"}'
-```
+`scripts/demo.sh` và `scripts/e2e_web.sh` không đăng nhập: chúng gọi qua gateway
+`:3000`, tầng axum tự dùng service identity. Không còn credential demo nào trong
+repo hay trong UI.
 
 Các surface cũ vẫn còn route nhưng đã ẩn khỏi nav: `/user/*`, Organizations,
 API Keys, Feature Store, Model Registry, SLO, Data Integrity, Stress console, và
@@ -292,7 +296,7 @@ backend/.venv_verify/bin/python -m pytest tests -q
 ai/                  engine, feature extractor, training, model card, tests
 api/                 Rust gateway + event-service
 backend/             FastAPI app, auth, case, audit, reporting, tests
-web/                 Rust + Leptos console, axum server, login, wallet drill-down
+web/                 Rust + Leptos console, axum server, service identity proxy
 scripts/             injector, verify_model.py, backfill
 tests/               repo integrity + docs truth
 docs/                wallet intelligence, decisions

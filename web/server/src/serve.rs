@@ -1,5 +1,6 @@
-//! Static file serving with the auth gate. The SPA shell is served for any
-//! non-public HTML route only when a session cookie (or Bearer) is present.
+//! Static file serving. There is no browser auth gate: every non-API route
+//! serves the SPA shell. A stale `/login` bookmark is redirected into the
+//! console so old links keep working.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -10,9 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::json;
 
-use crate::auth_paths::{
-    cookie_from_header, is_auth_path, is_public_path, login_redirect_path, DASHBOARD_PATH,
-};
+use crate::auth_paths::{is_legacy_login_path, DASHBOARD_PATH};
 use crate::AppState;
 
 const INDEX: &str = "index.html";
@@ -59,36 +58,9 @@ async fn file_response(path: PathBuf) -> Option<Response> {
 
 pub async fn serve(State(state): State<AppState>, request: Request) -> Response {
     let path = request.uri().path().to_string();
-    let search = request
-        .uri()
-        .query()
-        .map(|value| format!("?{value}"))
-        .unwrap_or_default();
-    let cookie = request
-        .headers()
-        .get(header::COOKIE)
-        .and_then(|value| value.to_str().ok());
-    let has_bearer = request.headers().contains_key(header::AUTHORIZATION);
-    let authenticated = cookie_from_header(cookie).is_some() || has_bearer;
 
-    if path == "/" {
-        return if authenticated {
-            redirect(DASHBOARD_PATH)
-        } else {
-            redirect(&login_redirect_path(DASHBOARD_PATH, ""))
-        };
-    }
-
-    if is_auth_path(&path) && authenticated {
+    if path == "/" || is_legacy_login_path(&path) {
         return redirect(DASHBOARD_PATH);
-    }
-
-    if is_public_path(&path) {
-        return serve_file(&state, &path).await;
-    }
-
-    if !authenticated {
-        return redirect(&login_redirect_path(&path, &search));
     }
 
     serve_file(&state, &path).await

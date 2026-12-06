@@ -11,6 +11,16 @@ echo "node=$(which node 2>&1 || echo 'NOT FOUND')"
 echo "python=$(which python 2>&1)"
 echo "pip=$(pip list 2>/dev/null | head -5)"
 
+# The console has no browser login. The web tier authenticates to FastAPI as a
+# service identity. When no credentials are supplied, generate a per-boot
+# password so nothing secret is committed and the API is never left open.
+export SERVICE_USERNAME="${SERVICE_USERNAME:-sentinel_service}"
+if [ -z "${SERVICE_PASSWORD:-}" ]; then
+    SERVICE_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+    export SERVICE_PASSWORD
+    echo "SERVICE_PASSWORD generated for this boot (service user: $SERVICE_USERNAME)"
+fi
+
 rpc_available() {
     local url
     for url in "${BLOCKCHAIN_RPC_URL:-http://blockchain-node:8545}" "http://127.0.0.1:8545"; do
@@ -89,6 +99,7 @@ echo "=============================="
 echo "STEP 6: Start web frontend (axum + Leptos, internal :3001)"
 echo "=============================="
 WEB_DIST_DIR=/app/web/dist BACKEND_URL=http://127.0.0.1:8000 APP_ENV="${ENVIRONMENT:-local}" PORT=3001 \
+    SERVICE_USERNAME="${SERVICE_USERNAME:-}" SERVICE_PASSWORD="${SERVICE_PASSWORD:-}" \
     /app/web/server 2>&1 &
 WPID=$!
 echo "Web frontend PID=$WPID (internal :3001)"

@@ -20,8 +20,13 @@ fail-open behaviours.
 - Wallet scans require a loadable model artifact. If `MLRiskPredictor.health()`
   reports `available=false`, `/scan` and `/scan/batch` refuse to score (503)
   instead of silently returning heuristic-only numbers.
-- Authentication is mandatory by default. Anonymous requests get 401, non-admin requests
-  to admin routes get 403. `AUTH_DISABLED=true` is accepted only in dev/local/test.
+- The API is authenticated by default: a request without a bearer token gets 401, and a
+  non-admin caller on an admin route gets 403. `AUTH_DISABLED=true` is accepted only in
+  dev/local/test.
+- The console has **no browser login**. The axum tier authenticates to FastAPI with a
+  service identity (`SERVICE_USERNAME` / `SERVICE_PASSWORD`) and attaches the bearer
+  token on the way to the API. The browser never receives or stores a token, and a
+  client-supplied `Authorization` header cannot override the service identity.
 - JWT secret comes from the environment; there is no hardcoded fallback.
 - Actors for audit and case decisions come from the authenticated principal, never from
   the payload.
@@ -39,7 +44,8 @@ Rejected. The header is client-controlled; tenant scope must come from the token
 the header accepted only when it matches the principal or the principal is an admin.
 
 ## Consequences
-- The demo now needs a bootstrap admin and a login page; that is extra setup, not extra
-  risk.
+- No login page or user bootstrap is needed for the console; the service identity is
+  provisioned from the environment on startup (a per-boot random password when unset).
+- Rotating `SERVICE_PASSWORD` is a restart, not a user-facing migration.
 - Batch requests are capped at 100 items and are all-or-nothing.
 - Audit becomes evidence rather than a mutable log: append-only trigger plus hash chain.

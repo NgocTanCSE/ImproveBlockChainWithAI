@@ -1,12 +1,11 @@
 //! Route pages. The router in `lib.rs` owns the path list; each page module
 //! owns its view. Wave 2 fills these in:
-//!   - R3: login + reporting dashboard (+ panels)
+//!   - R3: reporting dashboard (+ panels)
 //!   - R4: user/*, insights/*, stress (+ wallet components)
 
 pub mod dashboard;
 pub mod insights;
 pub mod lab;
-pub mod login;
 pub mod stress;
 pub mod user;
 

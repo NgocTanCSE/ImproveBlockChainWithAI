@@ -19,12 +19,13 @@ runtime.
 - Port the console to **Leptos 0.7 CSR** in `web/ui` and serve the static bundle
   from a new **axum** service in `web/server`.
 - The axum service owns:
-  - `POST /api/auth/login` / `POST /api/auth/logout`: exchange JSON credentials
-    for the FastAPI form login, keep the token in an `HttpOnly`, `SameSite=Lax`
-    cookie (no token in the browser response body).
-  - `/api/*`: forward method/query/body to FastAPI and exchange the cookie for
-    `Authorization: Bearer`; unauthenticated API calls get a JSON `401`.
-  - HTML routes: `303 /login?next=...` when no cookie, SPA shell otherwise.
+  - No browser login. The tier authenticates to FastAPI with a service
+    identity (`SERVICE_USERNAME` / `SERVICE_PASSWORD`) and caches the JWT.
+  - `/api/*`: forward method/query/body to FastAPI with `Authorization: Bearer`
+    from the service identity. A client-supplied `Authorization` header is
+    ignored, and a stale `sentinel_token` cookie is stripped.
+  - HTML routes: serve the SPA shell. `/` and the retired `/login` redirect to
+    `/reporting/dashboard`.
   - `/healthz` and static assets (including `application/wasm`).
 - The existing Rust gateway still owns the public `:3000`; it forwards HTTP to
   the axum service on `:3001` and `/socket.io/*` to event-service on `:3007`.
@@ -39,10 +40,11 @@ runtime.
 ## Consequences
 - One Rust build produces the gateway, event-service, axum web server and the
   WASM/JS/CSS bundle; the runtime image no longer installs Node/npm.
-- `cargo test` covers the server contract (cookie attributes, Bearer injection,
-  303/401 matrix, 502 on backend outage) and the UI library (golden fixtures,
-  formatters, wallet analytics/layout). Docker E2E (`scripts/e2e_web.sh`) covers
-  login, all routed pages, the `/api` proxy, static-asset MIME types and logout.
+- `cargo test` covers the server contract (no login page, service Bearer
+  injection, identity-override refusal, fail-closed misconfiguration, 502 on
+  backend outage) and the UI library (golden fixtures, formatters, wallet
+  analytics/layout). Docker E2E (`scripts/e2e_web.sh`) covers every routed page,
+  the `/api` proxy and static-asset MIME types without a login step.
 - The UI is CSR only. There is no SSR/streaming; first paint is the static shell.
 - The visual system is a light 60/30/10 palette (paper / ink / accent orange)
   with large radii and strong entrance/hover motion, replacing the earlier dark

@@ -1,5 +1,6 @@
-//! `/api/*` proxy: strips the `/api` prefix, forwards to FastAPI and exchanges
-//! the httpOnly cookie for an Authorization header. Mirrors the Next proxy.
+//! `/api/*` proxy: strips the `/api` prefix, forwards to FastAPI and attaches
+//! the service identity's bearer token. The browser has no login and no token;
+//! a stale `sentinel_token` cookie from an older build is dropped.
 
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -8,15 +9,11 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::json;
 
-use crate::auth_paths::{cookie_from_header, is_api_path, is_public_path, strip_auth_cookie};
+use crate::auth_paths::strip_auth_cookie;
 use crate::AppState;
 
-fn unauthorized() -> Response {
-    let mut response = (
-        StatusCode::UNAUTHORIZED,
-        Json(json!({"error": "Unauthorized"})),
-    )
-        .into_response();
+fn bad_gateway(message: &str) -> Response {
+    let mut response = (StatusCode::BAD_GATEWAY, Json(json!({"error": message}))).into_response();
     response
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -33,7 +30,7 @@ fn backend_path(uri: &axum::http::Uri) -> String {
     format!("/{}{}", stripped.trim_start_matches('/'), query)
 }
 
-fn forward_headers(headers: &HeaderMap, cookie_token: Option<&str>) -> HeaderMap {
+fn forward_headers(headers: &HeaderMap, bearer: Option<&str>) -> HeaderMap {
     let mut forwarded = HeaderMap::new();
     for name in [
         header::ACCEPT,
@@ -46,9 +43,9 @@ fn forward_headers(headers: &HeaderMap, cookie_token: Option<&str>) -> HeaderMap
         }
     }
 
-    if let Some(authorization) = headers.get(header::AUTHORIZATION) {
-        forwarded.insert(header::AUTHORIZATION, authorization.clone());
-    } else if let Some(token) = cookie_token {
+    // The service identity wins over any client-supplied Authorization header:
+    // the browser is not allowed to impersonate another principal.
+    if let Some(token) = bearer {
         if let Ok(value) = HeaderValue::from_str(&format!("Bearer {token}")) {
             forwarded.insert(header::AUTHORIZATION, value);
         }
@@ -65,21 +62,18 @@ fn forward_headers(headers: &HeaderMap, cookie_token: Option<&str>) -> HeaderMap
 }
 
 pub async fn proxy(State(state): State<AppState>, request: Request) -> Response {
-    let cookie_token = request
-        .headers()
-        .get(header::COOKIE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| cookie_from_header(Some(value)));
-
-    let has_bearer = request.headers().contains_key(header::AUTHORIZATION);
-    let path = request.uri().path().to_string();
-    if is_api_path(&path) && !is_public_path(&path) && cookie_token.is_none() && !has_bearer {
-        return unauthorized();
-    }
+    let bearer = match state.service.bearer(&state.http, &state.backend_url).await {
+        Ok(token) => token,
+        Err(message) => {
+            // Configured service credentials but login failed: fail closed with a
+            // visible error instead of forwarding an anonymous request.
+            return bad_gateway(&format!("Service authentication error: {message}"));
+        }
+    };
 
     let method = request.method().clone();
     let url = format!("{}{}", state.backend_url, backend_path(request.uri()));
-    let headers = forward_headers(request.headers(), cookie_token.as_deref());
+    let headers = forward_headers(request.headers(), bearer.as_deref());
 
     let body = match axum::body::to_bytes(request.into_body(), 8 * 1024 * 1024).await {
         Ok(bytes) => bytes,
@@ -93,13 +87,7 @@ pub async fn proxy(State(state): State<AppState>, request: Request) -> Response 
 
     let upstream = match builder.send().await {
         Ok(response) => response,
-        Err(_) => {
-            return (
-                StatusCode::BAD_GATEWAY,
-                Json(json!({"error": "Failed to fetch from backend"})),
-            )
-                .into_response()
-        }
+        Err(_) => return bad_gateway("Failed to fetch from backend"),
     };
 
     let status = upstream.status();

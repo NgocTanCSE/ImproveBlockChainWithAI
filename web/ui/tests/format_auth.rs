@@ -3,9 +3,6 @@
 //! from `frontend/src/components/__tests__/dashboard-utils.test.tsx`.
 //! Numeric expectations are kept exactly as the TS originals.
 
-use ui::auth_paths::{
-    is_auth_path, is_public_path, login_redirect_path, safe_next_path, DASHBOARD_PATH,
-};
 use ui::features::{
     get_default_feature, get_feature_by_id, get_feature_groups, get_features_by_group,
     is_external_route, GROUP_AI_ML, GROUP_OVERVIEW, GROUP_SECURITY, TOTAL_FEATURES,
@@ -130,88 +127,6 @@ fn get_status_color_maps_status_strings() {
 #[test]
 fn get_status_color_defaults_for_unknown_status() {
     assert!(get_status_color("unknown").contains("text-ghost"));
-}
-
-// ---------------------------------------------------------------------------
-// auth path rules (auth-paths.test.ts) — incl. the /api/**/*.json regression
-// ---------------------------------------------------------------------------
-
-#[test]
-fn is_public_path_treats_login_and_auth_routes_as_public() {
-    assert!(is_public_path("/login"));
-    assert!(is_public_path("/api/auth/login"));
-    assert!(is_public_path("/api/auth/logout"));
-    assert!(is_public_path("/api/auth"));
-}
-
-#[test]
-fn is_public_path_treats_static_assets_as_public() {
-    assert!(is_public_path("/_next/static/chunk.js"));
-    assert!(is_public_path("/favicon.ico"));
-    assert!(is_public_path("/logo.png"));
-}
-
-#[test]
-fn is_public_path_protects_dashboard_and_insights_routes() {
-    assert!(!is_public_path("/reporting/dashboard"));
-    assert!(!is_public_path("/insights/wallet/0xabc"));
-    assert!(!is_public_path("/user/dashboard"));
-}
-
-#[test]
-fn is_public_path_protects_the_general_api_proxy() {
-    assert!(!is_public_path("/api/ops/system/api-keys"));
-}
-
-#[test]
-fn is_public_path_does_not_treat_json_suffixed_api_paths_as_static_assets() {
-    // Regression: /api/**.json is data — it must NOT bypass auth.
-    assert!(!is_public_path("/api/ops/system/export.json"));
-    assert!(is_public_path("/research/notes.json"));
-}
-
-#[test]
-fn is_auth_path_matches_the_login_page_only() {
-    assert!(is_auth_path("/login"));
-    assert!(is_auth_path("/login/"));
-    assert!(!is_auth_path("/login-help"));
-    assert!(!is_auth_path("/reporting/dashboard"));
-}
-
-#[test]
-fn safe_next_path_falls_back_to_dashboard() {
-    assert_eq!(safe_next_path(None), DASHBOARD_PATH);
-    assert_eq!(safe_next_path(Some("")), DASHBOARD_PATH);
-}
-
-#[test]
-fn safe_next_path_accepts_internal_absolute_paths() {
-    assert_eq!(
-        safe_next_path(Some("/insights/wallet/0xabc")),
-        "/insights/wallet/0xabc"
-    );
-}
-
-#[test]
-fn safe_next_path_rejects_protocol_relative_and_external_urls() {
-    assert_eq!(safe_next_path(Some("//evil.example/x")), DASHBOARD_PATH);
-    assert_eq!(
-        safe_next_path(Some("https://evil.example/x")),
-        DASHBOARD_PATH
-    );
-}
-
-#[test]
-fn safe_next_path_does_not_bounce_back_to_login() {
-    assert_eq!(safe_next_path(Some("/login")), DASHBOARD_PATH);
-}
-
-#[test]
-fn login_redirect_path_encodes_the_destination() {
-    assert_eq!(
-        login_redirect_path("/reporting/dashboard", "?feature=4"),
-        "/login?next=%2Freporting%2Fdashboard%3Ffeature%3D4"
-    );
 }
 
 // ---------------------------------------------------------------------------

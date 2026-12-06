@@ -468,6 +468,37 @@ def screen_transfer(
     return receiver_risk, receiver_risk >= float(verdict["threshold"])
 
 
+def _ensure_service_user(session) -> None:
+    """Create/refresh the console service account from the environment.
+
+    The browser no longer logs in; the axum tier authenticates as this service
+    identity. Credentials stay in the environment, never in the web bundle.
+    Idempotent: updates the password hash when the configured secret changes.
+    """
+    username = (os.getenv("SERVICE_USERNAME") or "").strip().lower()
+    password = os.getenv("SERVICE_PASSWORD") or ""
+    if not username or not password:
+        return
+    from app.auth import get_password_hash, verify_password
+    from app.models.models import User as UserModel
+
+    user = session.query(UserModel).filter(UserModel.username == username).first()
+    if user is None:
+        user = UserModel(
+            username=username,
+            email=f"{username}@sentinel.local",
+            password_hash=get_password_hash(password),
+            role="admin",
+            is_active=True,
+        )
+        session.add(user)
+    elif not verify_password(password, user.password_hash):
+        user.password_hash = get_password_hash(password)
+    else:
+        return
+    session.commit()
+
+
 def _initialize_database() -> None:
     try:
         ensure_schema()
@@ -486,6 +517,8 @@ def _initialize_database() -> None:
             from seed_10k_universe import seed_policy_rules, seed_investigation_cases
             seed_policy_rules(session)
             seed_investigation_cases(session)
+
+            _ensure_service_user(session)
 
             user_count = session.query(User).count()
             if user_count == 0:
