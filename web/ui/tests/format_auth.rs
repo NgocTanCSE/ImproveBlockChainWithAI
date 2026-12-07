@@ -237,6 +237,56 @@ fn navigation_lists_every_feature_and_pins_only_the_lab() {
 }
 
 #[test]
+fn absorbed_features_resolve_to_host_and_tab() {
+    use ui::features::{
+        default_tab, feature_for_tab, get_nav_features, resolve_route, root_feature_id, tabs_for,
+        FEATURES,
+    };
+
+    // Every old ?feature=<id> route still resolves; none 404s into nothing.
+    for feature in FEATURES {
+        let host = root_feature_id(feature.id);
+        assert!(
+            get_feature_by_id(host).is_some(),
+            "feature {} resolves to missing host {}",
+            feature.id,
+            host
+        );
+    }
+
+    // Absorbed surfaces keep their id but resolve to the host's tab.
+    assert_eq!(root_feature_id(6), 4); // Notifications -> Alert Queue
+    assert_eq!(default_tab(4), "cases");
+    // A host URL opens the host's own pane, not its first child tab.
+    assert_eq!(resolve_route(4), (4, ""));
+    assert_eq!(resolve_route(22), (22, ""));
+    assert_eq!(resolve_route(6), (4, "notifications"));
+    assert_eq!(feature_for_tab(4, "cases"), 5);
+    assert_eq!(feature_for_tab(4, "notifications"), 6);
+    assert_eq!(root_feature_id(9), 22); // Batch Upload -> Scan
+    assert_eq!(root_feature_id(17), 15); // SLO -> Pipeline Ops
+    assert_eq!(root_feature_id(11), 12); // Feature Store -> Model Registry
+    assert_eq!(root_feature_id(14), 16); // API Access -> Diagnostics
+    assert_eq!(root_feature_id(23), 18); // Entity & Sanctions -> Data Integrity
+    assert_eq!(root_feature_id(10), 8); // Reporting -> Evidence / Audit
+    assert_eq!(root_feature_id(13), 19); // Organizations -> Settings
+
+    // The sidebar drops absorbed rows and the pinned Lab, nothing else.
+    let nav = get_nav_features();
+    assert_eq!(nav.len(), TOTAL_FEATURES - 10);
+    assert!(nav.iter().all(|feature| feature.parent.is_none()));
+    assert!(!nav.iter().any(|feature| feature.id == 3));
+    assert!(!nav.iter().any(|feature| feature.id == 6));
+
+    // Hosts with tabs expose a host-first tab list.
+    let alert_tabs = tabs_for(4);
+    assert_eq!(alert_tabs.first().map(|tab| tab.0), Some(4));
+    assert_eq!(alert_tabs.len(), 3);
+    // Single-pane hosts get no tab strip.
+    assert_eq!(tabs_for(0).len(), 1);
+}
+
+#[test]
 fn features_default_and_lookup() {
     assert_eq!(get_default_feature().id, 0);
     assert_eq!(get_default_feature().label, "Overview");

@@ -118,11 +118,32 @@ Mọi ghi chú demo/synthetic được giữ ở README, không hiển thị tr�
 `:3000`, tầng axum tự dùng service identity. Không còn credential demo nào trong
 repo hay trong UI.
 
-Các surface cũ vẫn còn route và vẫn nằm trong sidebar: `/user/*`, Organizations,
-API Keys, Feature Store, Model Registry, SLO, Data Integrity, Stress console, cùng
-các panel `?feature=<id>`. Chúng dùng fixture local, không phải dữ liệu production;
-UI không còn banner demo. Lab là route riêng (`/lab`) nên được ghim thành nút dưới
-cùng sidebar thay vì nằm trong danh sách nhóm.
+Các surface cũ vẫn còn route, nhưng sidebar chỉ còn 12 mục. Những cái trùng chủ đề
+được gom thành tab bên trong tính năng chủ, URL vẫn là `?feature=<id>` nên link cũ
+mở đúng panel:
+
+| Tab | Nằm trong | `?feature` |
+| --- | --- | --- |
+| Case Queue | Alert Queue | 5 |
+| Notifications | Alert Queue | 6 |
+| Batch Upload | Scan | 9 |
+| Reporting | Evidence / Audit | 10 |
+| Feature Store | Model Registry | 11 |
+| Organizations | Settings | 13 |
+| API Access | Diagnostics | 14 |
+| SLO | Pipeline Ops | 17 |
+| Entity & Sanctions | Data Integrity | 23 |
+
+Host cũng render đúng panel của nó: mở `?feature=4` ra Alert Queue, không nhảy sang
+tab con. Các surface này dùng fixture local, không phải dữ liệu production; UI không
+còn banner demo. Lab là route riêng (`/lab`) nên được ghim thành nút dưới cùng
+sidebar thay vì nằm trong danh sách nhóm.
+
+Mọi request đi qua gateway axum. Read (`GET`) được retry một lần; mutation
+(`POST/PATCH/DELETE`) không retry để tránh chạy trùng load test. Timeout theo từng
+loại: lab 180s, assistant 60s, còn lại 30s. Poll dashboard chia hai nhịp: 4 endpoint
+lõi mỗi 2s, 22 endpoint phụ mỗi 20s, nên endpoint chậm không giữ trang ở trạng thái
+loading.
 
 Hai năng lực **không có** được báo cáo thành gap đo được, không phải feature. Panel
 `Entity & Sanctions` (`?feature=23`) đọc `GET /ops/system/coverage`: nó đếm

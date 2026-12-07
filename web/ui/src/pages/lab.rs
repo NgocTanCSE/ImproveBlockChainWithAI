@@ -1,6 +1,7 @@
 //! `/lab` — fixture manager for synthetic scenarios. Deliberately a test/demo
 //! surface, not a wallet-management product.
 
+use gloo_timers::callback::Interval;
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -173,6 +174,9 @@ pub fn LabPage() -> impl IntoView {
     let run_busy = RwSignal::new(false);
     let run_error = RwSignal::new(None::<String>);
     let run_status = RwSignal::new(String::new());
+    // Elapsed seconds while a run is in flight. A load test legitimately takes
+    // 30-120s; without a clock the UI just looks hung.
+    let run_elapsed = RwSignal::new(0u32);
     let reports = RwSignal::new(Vec::<ReportItem>::new());
     let report_body = RwSignal::new(String::new());
     let report_name = RwSignal::new(String::new());
@@ -195,11 +199,20 @@ pub fn LabPage() -> impl IntoView {
         }
         run_busy.set(true);
         run_error.set(None);
+        run_elapsed.set(0);
         run_status.set(match kind {
             "load" => "Running load test…".to_string(),
             _ => "Running evaluation…".to_string(),
         });
+        // Not `.forget()`: the handle moves into the task below and dropping it
+        // when the request settles stops the clock.
+        let ticker = Interval::new(1_000, move || {
+            if run_busy.get_untracked() {
+                run_elapsed.update(|value| *value += 1);
+            }
+        });
         spawn_local(async move {
+            let _clock = ticker;
             let path = if kind == "load" {
                 "/api/ops/lab/load"
             } else {
@@ -472,8 +485,17 @@ pub fn LabPage() -> impl IntoView {
                             </Button>
                         </div>
 
-                        {move || (!run_status.get().is_empty()).then(|| view! {
-                            <p class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-dim">{move || run_status.get()}</p>
+                                        {move || (!run_status.get().is_empty()).then(|| view! {
+                            <p class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-dim" aria-live="polite">
+                                {move || {
+                                    let elapsed = run_elapsed.get();
+                                    if run_busy.get() {
+                                        format!("{} ({}s)", run_status.get(), elapsed)
+                                    } else {
+                                        run_status.get()
+                                    }
+                                }}
+                            </p>
                         })}
 
                         {move || run_error.get().map(|message| view! {

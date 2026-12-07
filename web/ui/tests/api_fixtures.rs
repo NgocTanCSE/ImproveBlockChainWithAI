@@ -5,10 +5,10 @@
 
 use serde::Deserialize;
 use ui::api::{
-    Alert, ApiKey, AuditCompleteness, AuditGap, BlockedTransfer, CaseItem, CaseSummary,
-    ControlEffectiveness, DashboardStats, DataIntegrityReport, DiagnosticLog, FeatureConfig,
-    ModelRegistryItem, NotificationEvent, OrganizationsResponse, PipelineSummary, PolicyRule,
-    ReportingSummary, SloMetrics, Wallet,
+    Alert, ApiKey, AssistantChatResponse, AuditCompleteness, AuditGap, BlockedTransfer, CaseItem,
+    CaseSummary, ControlEffectiveness, DashboardStats, DataIntegrityReport, DiagnosticLog,
+    FeatureConfig, ModelRegistryItem, NotificationEvent, OrganizationsResponse, PipelineSummary,
+    PolicyRule, ReportingSummary, SloMetrics, Wallet,
 };
 
 fn fixture(name: &str) -> serde_json::Value {
@@ -466,4 +466,75 @@ fn extract_error_message_ignores_non_string_fields() {
     // Non-object payload → fallback.
     let v = serde_json::Value::Null;
     assert_eq!(ui::api::extract_error_message(&v, "fallback"), "fallback");
+}
+
+// ---------------------------------------------------------------------------
+// assistant_chat → partial AssistantChatResponse
+//
+// The backend sends `knowledge_sources` as bare id strings and names the wallet
+// block `wallet`, not `wallet_focus`. Both used to fail the whole deserialize,
+// which the UI reported as "could not reach the assistant" on a 200 response.
+// ---------------------------------------------------------------------------
+#[test]
+fn assistant_chat_accepts_the_backend_payload_shape() {
+    let payload: AssistantChatResponse = unwrap("assistant_chat");
+    assert!(payload.answer.len() > 10);
+    assert_eq!(payload.context.role, "operator");
+    assert_eq!(payload.model_enabled, false);
+    // Bare-string knowledge sources must parse, not poison the response.
+    assert_eq!(payload.knowledge_sources.len(), 1);
+    assert_eq!(
+        payload.knowledge_sources[0].label(),
+        "rule_based_vietnamese"
+    );
+    // `context.wallet` is aliased onto `wallet_focus`.
+    assert!(payload.context.wallet_focus.is_none());
+    assert!(!payload.context.top_risky_wallets.is_empty());
+    assert!(payload.context.top_risky_wallets[0].risk_score > 0.0);
+}
+
+#[test]
+fn assistant_chat_accepts_a_scored_knowledge_source() {
+    // The other shape: a scored object. Both must parse into the same enum.
+    let parsed: ui::api::KnowledgeSource = serde_json::from_value(serde_json::json!({
+        "source": "ofac",
+        "heading": "SDN list",
+        "score": 0.82
+    }))
+    .expect("scored source");
+    assert_eq!(parsed.label(), "ofac");
+}
+
+// ---------------------------------------------------------------------------
+// Regression guards for the consolidated host panes.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn reporting_tab_exposes_case_outcomes_and_audit_gaps() {
+    // The Reporting tab used to render three KPI tiles over an empty zone. The
+    // backend already returns case outcomes and missing audit actions, so the
+    // pane must have both payloads available.
+    let summary: ui::api::ReportingSummary = unwrap("reporting_summary");
+    assert!(!summary.cases.is_empty(), "case outcome buckets missing");
+
+    let gaps: ui::api::AuditGap = unwrap("audit_gaps");
+    assert!(gaps.missing_count >= 0);
+    assert_eq!(gaps.missing_count as usize, gaps.missing_actions.len());
+    assert!(gaps
+        .missing_actions
+        .iter()
+        .all(|gap| !gap.recommended_next_step.is_empty()));
+}
+
+#[test]
+fn alert_rows_do_not_fake_a_risk_score() {
+    // Blocked-transfer alerts carry `risk_score: null`. Rendering that as 0
+    // both invented a number and painted a HIGH alert with the "low" colour.
+    let envelope: AlertsEnvelope = unwrap("alerts_recent");
+    assert!(!envelope.alerts.is_empty());
+    assert_eq!(envelope.alerts[0].risk_score, None);
+    assert_eq!(
+        ui::format::severity_pill_variant(&envelope.alerts[0].severity),
+        "high"
+    );
 }

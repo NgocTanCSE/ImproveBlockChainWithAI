@@ -989,7 +989,9 @@ fn apply_case_action(
     spawn_local(async move {
         let body = json!({ "action": action_value, "notes": notes_value });
         let result = match api::json_init("POST", Some(body)) {
-            Ok(init) => match api::fetch_api(&format!("/api/cases/{tx_hash}/action"), init).await {
+            Ok(init) => match api::fetch_api_mutate(&format!("/api/cases/{tx_hash}/action"), init)
+                .await
+            {
                 Ok(res) => {
                     if res.ok() {
                         match response_json(&res).await {

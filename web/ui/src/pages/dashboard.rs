@@ -11,11 +11,9 @@ use leptos_router::hooks::use_query_map;
 
 use crate::components::assistant::{AssistantOpen, GlobalAssistantWidget};
 use crate::components::navigation::Sidebar;
-use crate::components::panels::{
-    panel_info, render_panel, ExternalRoutePanel, PanelSkeleton, SettingsEmptyPanel,
-};
+use crate::components::panels::{panel_header, ExternalRoutePanel, HostPanel, PanelSkeleton};
 use crate::dashboard_data::{DashboardData, LoadMode};
-use crate::features::get_feature_by_id;
+use crate::features::{get_feature_by_id, resolve_route};
 
 fn parse_feature(raw: Option<String>) -> i64 {
     raw.and_then(|value| value.parse::<i64>().ok())
@@ -36,9 +34,23 @@ pub fn DashboardPage() -> impl IntoView {
 
     let data_poll = data.clone();
     Effect::new(move |_| {
+        // First paint loads everything.
         data_poll.load(LoadMode::Manual);
+        // Overview (wallets/flow/alerts/blocked) ticks every 2s: it is the only
+        // data that reads as "live". The admin panels, the cluster graph and the
+        // report summaries ride along every 10th tick (20s), so a slow endpoint
+        // cannot keep the page permanently in flight.
+        //
+        // One interval, not two: a separate 20s timer fires on the same tick as
+        // the 2s one and the in-flight guard would silently drop it.
         let data_tick = data_poll.clone();
-        Interval::new(2_000, move || data_tick.load(LoadMode::Auto)).forget();
+        let tick = std::rc::Rc::new(std::cell::Cell::new(0u32));
+        Interval::new(2_000, move || {
+            let count = tick.get().wrapping_add(1);
+            tick.set(count);
+            data_tick.load_with(LoadMode::Auto, count % 10 == 0)
+        })
+        .forget();
     });
 
     let data_sidebar = data.clone();
@@ -49,7 +61,13 @@ pub fn DashboardPage() -> impl IntoView {
     let on_refresh = Callback::new(move |_: ()| data_refresh.load(LoadMode::Manual));
 
     view! {
-        <div class="console-page flex min-h-[100dvh] w-full bg-canvas font-sans text-phosphor">
+        <div
+            class="console-page flex min-h-[100dvh] w-full bg-canvas font-sans text-phosphor"
+            // One source of truth for the rail width: the sidebar, the content
+            // offset and the assistant panel all read this, so collapsing can
+            // never leave the assistant floating in the middle of the page.
+            style=move || format!("--sidebar-w: {}px", if sidebar_collapsed.get() { 78 } else { 264 })
+        >
             {move || mobile_nav.get().then(|| view! {
                 <button
                     type="button"
@@ -58,23 +76,21 @@ pub fn DashboardPage() -> impl IntoView {
                     on:click=move |_| mobile_nav.set(false)
                 ></button>
             })}
-            {move || {
-                data_sidebar.refresh.get();
-                view! {
-                    <Sidebar
-                        active_feature=feature()
-                        alert_count=data_sidebar.total_alert_count.get()
-                        case_count=data_sidebar.total_case_count.get()
-                        notification_count=data_sidebar.notification_events.get().len() as i64
-                        collapsed=sidebar_collapsed
-                        mobile_open=mobile_nav
-                        refreshing=refreshing
-                        on_refresh=on_refresh
-                        assistant_open=assistant_open
-                        lab_active=false
-                    />
-                }
-            }}
+            // No `refresh.get()` here: it is bumped at the end of every poll, so
+            // reading it rebuilt the whole sidebar twice a second (losing hover
+            // and focus). The props below already subscribe to their signals.
+            <Sidebar
+                active_feature=feature()
+                alert_count=data_sidebar.total_alert_count.get()
+                case_count=data_sidebar.total_case_count.get()
+                notification_count=data_sidebar.notification_events.get().len() as i64
+                collapsed=sidebar_collapsed
+                mobile_open=mobile_nav
+                refreshing=refreshing
+                on_refresh=on_refresh
+                assistant_open=assistant_open
+                lab_active=false
+            />
 
             <div class="flex min-w-0 flex-1 flex-col">
                 // Mobile-only top bar: navigation toggle and the page title. The
@@ -89,7 +105,7 @@ pub fn DashboardPage() -> impl IntoView {
                         "☰"
                     </button>
                     {move || {
-                        let (title, _) = panel_info(feature());
+                        let (title, _) = panel_header(feature());
                         view! {
                             <div class="min-w-0">
                                 <p class="truncate font-mono text-[0.65rem] uppercase tracking-[0.12em] text-hazard-text">
@@ -115,14 +131,19 @@ pub fn DashboardPage() -> impl IntoView {
                                 <p class="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-hazard-text">
                                     "Sentinel // live console"
                                 </p>
-                                <h1 class="console-title mt-1">{move || panel_info(feature()).0}</h1>
-                                <p class="console-subtitle text-[12.5px]">{move || panel_info(feature()).1}</p>
+                                <h1 class="console-title mt-1">{move || panel_header(feature()).0}</h1>
+                                <p class="console-subtitle text-[12.5px]">{move || panel_header(feature()).1}</p>
                             </div>
                         </div>
 
                         {move || {
-                            data_panel.refresh.get();
+                            // Every panel subscribes to the signals it renders, so
+                            // reading `refresh` here would do nothing useful and
+                            // would tear down the whole subtree on each poll
+                            // (visible as a flash, and a refetch of panel-local
+                            // effects such as Organizations).
                             let id = feature();
+
                             match id {
                                 3 => view! {
                                     <ExternalRoutePanel
@@ -136,16 +157,16 @@ pub fn DashboardPage() -> impl IntoView {
                                         label="Stress Console".to_string()
                                     />
                                 }.into_any(),
-                                19 => view! { <SettingsEmptyPanel /> }.into_any(),
                                 _ => {
                                     // Signals start empty, so "no rows" before the
                                     // first poll settles would be a lie. Skeleton instead.
                                     if !data_panel.core_settled.get() {
                                         view! { <PanelSkeleton /> }.into_any()
                                     } else {
-                                        render_panel(id).unwrap_or_else(|| {
-                                            view! { <SettingsEmptyPanel /> }.into_any()
-                                        })
+                                        // Absorbed features (`?feature=6`) render
+                                        // inside their host with the right tab.
+                                        let (host, tab) = resolve_route(id);
+                                        view! { <HostPanel host=host active_tab=tab /> }.into_any()
                                     }
                                 },
                             }

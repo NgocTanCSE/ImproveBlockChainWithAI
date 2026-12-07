@@ -173,7 +173,17 @@ impl DashboardData {
 
     /// One polling cycle. `mode == Manual` raises the loading flag, `Auto`
     /// skips when a fetch is in flight or ran < 1s ago.
+    ///
+    /// The four overview endpoints run every cycle. Everything else (22 cheap
+    /// admin endpoints, one expensive cluster BFS) is refreshed only when
+    /// `include_secondary` is set: on first load, on a manual refresh, and on a
+    /// slow background tick. Polling all 27 twice a second is what made the
+    /// backend time out and the UI look broken.
     pub fn load(&self, mode: LoadMode) {
+        self.load_with(mode, true)
+    }
+
+    pub fn load_with(&self, mode: LoadMode, include_secondary: bool) {
         if self.fetching.get_untracked() {
             return;
         }
@@ -194,20 +204,23 @@ impl DashboardData {
         let data = self.clone();
         let chain = self.chain.clone();
         wasm_bindgen_futures::spawn_local(async move {
-            let result = data.fetch_cycle(&chain).await;
+            let result = data.fetch_cycle(&chain, include_secondary).await;
             if let Err(message) = result {
                 data.error.set(Some(message));
             }
             // Also settle on failure: otherwise every panel stays on its
-            // skeleton forever and hides the real error banner.
-            data.settled.set(true);
+            // skeleton forever and hides the real error banner. Same one-shot
+            // rule as `core_settled` above.
+            if !data.settled.get_untracked() {
+                data.settled.set(true);
+            }
             data.is_loading.set(false);
             data.bump_refresh();
             data.fetching.set(false);
         });
     }
 
-    async fn fetch_cycle(&self, chain: &str) -> Result<(), String> {
+    async fn fetch_cycle(&self, chain: &str, include_secondary: bool) -> Result<(), String> {
         // Independent GETs are joined instead of awaited one by one: a slow
         // endpoint should not delay every panel behind it. All futures are
         // wasm-local and can share this single task.
@@ -225,9 +238,17 @@ impl DashboardData {
         let total_blocked = stat_total_matching(&blocked.1).unwrap_or(blocked.0.len() as i64);
         self.blocked_transfers.set(blocked.0);
         self.total_blocked_count.set(total_blocked);
-        // Paint the overview now; the 18 secondary endpoints keep settling.
-        // Panels already subscribe to their own signals, so no extra bump here.
-        self.core_settled.set(true);
+        // Paint the overview now; the secondary endpoints keep settling.
+        // Only flip this once: `set(true)` on an already-true signal still marks
+        // subscribers dirty, and the panel host reads it, so the whole subtree
+        // (and every panel-local Effect, e.g. Organizations) was rebuilt per poll.
+        if !self.core_settled.get_untracked() {
+            self.core_settled.set(true);
+        }
+
+        if !include_secondary {
+            return Ok(());
+        }
 
         // The remaining endpoints settle independently — a failure keeps the
         // previous value (or the empty fallback), never fake numbers.

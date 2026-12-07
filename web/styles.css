@@ -60,8 +60,10 @@
     --font-mono: "JetBrains Mono", "SF Mono", "SFMono-Regular", ui-monospace, monospace;
 
     /* --- Layout ------------------------------------------------------- */
-    --sidebar-w: 252px;
-    --sidebar-collapsed: 56px;
+    /* Fallbacks only: the dashboard sets --sidebar-w inline so the rail and the
+       assistant panel always agree on the current width. */
+    --sidebar-w: 264px;
+    --sidebar-collapsed: 78px;
     --stripe-h: 54px;
 
     /* Spacing rhythm — one scale for the whole console. */
@@ -1507,6 +1509,46 @@ th {
   padding-bottom: 6.5rem;
 }
 
+/* Panel tab strip — absorbed surfaces live here instead of the nav. Links, not
+   buttons: the URL stays the source of truth, so ?feature=<id> keeps working. */
+.panel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 0;
+}
+.panel-tab {
+  position: relative;
+  padding: 0.5rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ghost);
+  border-bottom: 2px solid transparent;
+  transition: color 160ms var(--ease-out-expo), border-color 160ms var(--ease-out-expo);
+}
+.panel-tab:hover { color: var(--phosphor); }
+.panel-tab.is-active {
+  color: var(--hazard-text);
+  border-bottom-color: var(--hazard);
+}
+/* Counts moved off the nav rows with their surfaces; keep them on the tab so
+   "Alert Queue 1" is still visible at a glance from the host pane. */
+.panel-tab-count {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(17, 17, 20, 0.07);
+  font-size: 0.66rem;
+  color: var(--phosphor);
+}
+.panel-tab.is-active .panel-tab-count {
+  background: var(--hazard-glass);
+  color: var(--hazard-text);
+}
+
 /* Nav scrolls under a soft fade so the last item never looks cut by the footer. */
 .sidebar-nav {
   scrollbar-width: thin;
@@ -1522,9 +1564,26 @@ th {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  height: 22px;
+  height: 18px;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.82));
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.9));
+}
+/* Collapsed rail: tighter rows so all 21 entries fit at 800px without a
+   half-clipped last row. The fade still hints that scrolling is possible. */
+.app-sidebar[data-collapsed="true"] .sidebar-nav {
+  padding-top: 0.5rem;
+  padding-bottom: 0;
+}
+.app-sidebar[data-collapsed="true"] .sidebar-nav a {
+  min-height: 24px;
+}
+/* The Chat/Lab pair splits a 78px rail into two 23px targets — below the
+   minimum pointer target. Stack them so each keeps a full-width hit area. */
+.app-sidebar[data-collapsed="true"] .sidebar-actions {
+  grid-template-columns: 1fr;
+}
+.app-sidebar[data-collapsed="true"] .sidebar-actions > * {
+  min-height: 32px;
 }
 
 @media (max-width: 1023px) {
@@ -1591,6 +1650,9 @@ th {
    cover navigation, especially while the mobile drawer is open. */
 .assistant-layer {
   z-index: var(--z-assistant);
+  /* Docked to the rail, using the same width the sidebar is rendered at. The
+     fallback keeps the panel on screen if an older page does not set the var. */
+  left: var(--sidebar-w, 264px);
   animation: assistant-in 320ms var(--ease-out-expo) both;
 }
 @keyframes assistant-in {
@@ -1598,9 +1660,7 @@ th {
   to { opacity: 1; translate: 0 0; }
 }
 /* Keep the navigation usable while the assistant is open on desktop. */
-/* Desktop: docked beside the sidebar (its width is set inline, 78/264px).
-   Tablet/mobile: covers the drawer edge to edge. */
-.assistant-layer { left: 264px; }
+/* Tablet/mobile: the sidebar is a drawer, so the panel covers it edge to edge. */
 @media (max-width: 1023px) {
   .assistant-layer { left: 0; }
 }

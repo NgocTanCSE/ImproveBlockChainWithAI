@@ -15,7 +15,10 @@ use crate::components::empty::Empty;
 use crate::components::table::{Table, TableBody, TableCell, TableHead, TableHeader, TableRow};
 use crate::components::zone::{Zone, ZoneBody};
 use crate::dashboard_data::DashboardData;
-use crate::format::{format_address_dash, format_compact, format_date_time, format_eth_units};
+use crate::features::{feature_for_tab, tabs_for};
+use crate::format::{
+    format_address_dash, format_compact, format_date_time, format_eth_units, severity_pill_variant,
+};
 
 pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
     match feature_id {
@@ -40,7 +43,10 @@ pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
             "Policy Rules",
             "Active detection triggers and AML guardrails",
         ),
-        8 => ("Audit", "Audit completeness and assurance gap analysis"),
+        8 => (
+            "Evidence / Audit",
+            "Decision evidence, audit completeness and assurance gaps",
+        ),
         9 => ("Batch Upload", "Bulk CSV ingestion for ML scoring"),
         23 => (
             "Entity & Sanctions",
@@ -62,7 +68,7 @@ pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
             "Throughput and decode latency from the ingest pipeline",
         ),
         16 => (
-            "Diagnostics Logs",
+            "Diagnostics",
             "System diagnostics, API monitoring and error tracking",
         ),
         17 => ("SLO", "Service-level metrics and endpoint health"),
@@ -76,10 +82,25 @@ pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
             "Graph-first wallet clustering with behaviour as a secondary signal",
         ),
         22 => (
-            "Scan Console",
+            "Scan",
             "Run a wallet scan and inspect the live detection result",
         ),
         _ => ("Dashboard", "Unified operations console"),
+    }
+}
+
+/// Page header for a feature id.
+///
+/// Absorbed surfaces keep their own descriptions, but the heading stays the
+/// host's: an operator who clicked "Notifications" is still inside Alert Queue,
+/// and the tab strip right below already names the open pane.
+pub fn panel_header(feature_id: i64) -> (&'static str, &'static str) {
+    let host = crate::features::root_feature_id(feature_id);
+    let (title, host_subtitle) = panel_info(host);
+    if host == feature_id {
+        (title, host_subtitle)
+    } else {
+        (title, panel_info(feature_id).1)
     }
 }
 
@@ -102,9 +123,71 @@ pub fn render_panel(feature_id: i64) -> Option<AnyView> {
         16 => Some(DiagnosticsLogsPanel().into_any()),
         17 => Some(SloPanel().into_any()),
         18 => Some(DataIntegrityPanel().into_any()),
+        19 => Some(SettingsPanel().into_any()),
         21 => Some(WalletIntelligencePanel().into_any()),
         22 => Some(ScanConsolePanel().into_any()),
         _ => None,
+    }
+}
+
+/// Renders a host feature together with its absorbed tabs.
+///
+/// Absorbed surfaces used to be peer nav entries. They are tabs now, but the
+/// route contract is unchanged: the tab links are plain `?feature=<id>` URLs, so
+/// the URL stays the single source of truth and every old bookmark still lands
+/// on the right pane.
+#[component]
+pub fn HostPanel(host: i64, active_tab: &'static str) -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    let tab_count = move |id: i64| -> Option<i64> {
+        let count = match id {
+            4 => data.total_alert_count.get(),
+            5 => data.total_case_count.get(),
+            6 => data.notification_events.get().len() as i64,
+            _ => return None,
+        };
+        (count > 0).then_some(count)
+    };
+    let tabs = tabs_for(host);
+    let (show_bar, tabs) = if tabs.len() > 1 {
+        (true, tabs)
+    } else {
+        (false, tabs)
+    };
+    view! {
+        <div class="flex flex-col gap-4">
+            {show_bar.then(|| view! {
+                <nav class="panel-tabs" aria-label="Panel sections">
+                    {tabs.into_iter().map(|(id, tab, label)| {
+                        let active = tab == active_tab;
+                        let count = tab_count(id);
+                        view! {
+                            <a
+                                href=format!("/reporting/dashboard?feature={id}")
+                                class=if active { "panel-tab is-active" } else { "panel-tab" }
+                                aria-current=if active { "page" } else { "false" }
+                            >
+                                {label}
+                                {count.map(|count| view! {
+                                    <span class="panel-tab-count">{count}</span>
+                                })}
+                            </a>
+                        }
+                    }).collect_view()}
+                </nav>
+            })}
+            {render_panel(active_host_feature(host, active_tab))
+                .unwrap_or_else(|| view! { <SettingsEmptyPanel /> }.into_any())}
+        </div>
+    }
+}
+
+/// The feature id whose panel body belongs to `tab`.
+fn active_host_feature(host: i64, active_tab: &str) -> i64 {
+    if active_tab.is_empty() {
+        host
+    } else {
+        feature_for_tab(host, active_tab)
     }
 }
 
@@ -631,7 +714,11 @@ pub fn AlertQueuePanel() -> impl IntoView {
                                     </TableRow></TableHeader>
                                     <TableBody>
                                         {rows.into_iter().map(|alert| {
-                                            let variant = risk_variant(alert.risk_score.unwrap_or(0.0));
+                                            // Badge follows the alert's severity, not the
+                                            // score: blocked-transfer alerts carry no score
+                                            // (`risk_score: null`), and defaulting that to 0
+                                            // painted a HIGH alert in the "low" colour.
+                                            let variant = severity_pill_variant(&alert.severity);
                                             view! {
                                                 <TableRow>
                                                     <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
@@ -642,7 +729,11 @@ pub fn AlertQueuePanel() -> impl IntoView {
                                                     </TableCell>
                                                     <TableCell><span class="text-[11px] text-ghost">{alert.alert_type.clone()}</span></TableCell>
                                                     <TableCell><span class="text-[11px] text-dim">{alert.message.clone()}</span></TableCell>
-                                                    <TableCell><span class="font-mono text-[0.72rem] text-phosphor">{format!("{:.0}", alert.risk_score.unwrap_or(0.0))}</span></TableCell>
+                                                    <TableCell>
+                                                        <span class="font-mono text-[0.72rem] text-phosphor">
+                                                            {alert.risk_score.map(|score| format!("{score:.0}")).unwrap_or_else(|| "—".to_string())}
+                                                        </span>
+                                                    </TableCell>
                                                     <TableCell><span class="font-mono text-[0.68rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
                                                 </TableRow>
                                             }
@@ -891,7 +982,7 @@ pub fn BatchUploadPanel() -> impl IntoView {
         error.set(None);
         spawn_local(async move {
             match api::json_init("POST", Some(serde_json::json!({ "transfers": transfers }))) {
-                Ok(init) => match api::fetch_api("/api/transfers/batch", init).await {
+                Ok(init) => match api::fetch_api_mutate("/api/transfers/batch", init).await {
                     Ok(response) => {
                         let status = response.status();
                         match crate::dashboard_data::response_json(&response).await {
@@ -998,13 +1089,93 @@ pub fn ReportingSummaryPanel() -> impl IntoView {
                     <Kpi label="Blocked value" value=format_eth_units(report.kpis.blocked_value_eth) hint="ETH" />
                 })}
             </div>
+            <Zone label="OPERATIONS">
+                <ZoneBody class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                    {move || data.reporting_summary.get().map(|report| view! {
+                        <Kpi label="Active policy" value=report.kpis.policy_rules_active.to_string() hint="Rules enforced" />
+                        <Kpi label="Audit events" value=format_compact(report.kpis.audit_events as f64) hint="Actions logged" />
+                        <Kpi label="Notifications" value=report.kpis.notifications_sent.to_string() hint="Sent in period" />
+                        <Kpi label="Notify failures" value=report.kpis.notifications_failed.to_string() hint="Delivery errors" />
+                    })}
+                </ZoneBody>
+            </Zone>
+
             <Zone label="CONTROL EFFECTIVENESS">
                 <ZoneBody class="grid grid-cols-2 gap-3 md:grid-cols-3">
                     {move || data.control_effectiveness.get().map(|control| view! {
-                        <Kpi label="Block rate" value=format!("{:.1}%", control.metrics.block_rate_pct) hint="Actionable alerts" />
+                        // The backend divides blocks by *actionable* (HIGH/CRITICAL)
+                        // alerts, so the result is a ratio, not a percentage: with a
+                        // handful of alerts it prints 1500%. Render it as one.
+                        <Kpi
+                            label="Block ratio"
+                            value=format!("{:.1}×", control.metrics.block_rate_pct / 100.0)
+                            hint="Blocks per actionable alert"
+                        />
                         <Kpi label="Precision proxy" value=format!("{:.1}%", control.metrics.fraud_precision_proxy_pct) hint="Fraud cases" />
                         <Kpi label="Decision coverage" value=control.metrics.decision_coverage.to_string() hint="Cases reviewed" />
                     })}
+                </ZoneBody>
+            </Zone>
+
+            <Zone label="CASE OUTCOMES">
+                <ZoneBody>
+                    {move || {
+                        let rows: Vec<Vec<String>> = data
+                            .reporting_summary
+                            .get()
+                            .map(|report| {
+                                let mut rows: Vec<Vec<String>> = report
+                                    .cases
+                                    .into_iter()
+                                    .map(|(status, count)| {
+                                        vec![status, count.as_i64().unwrap_or(0).to_string()]
+                                    })
+                                    .collect();
+                                // Biggest bucket first: PENDING dwarfs the decided
+                                // outcomes, so an unordered map reads as noise.
+                                rows.sort_by_key(|row| {
+                                    std::cmp::Reverse(
+                                        row.get(1).and_then(|v| v.parse::<i64>().ok()).unwrap_or(0),
+                                    )
+                                });
+                                rows
+                            })
+                            .unwrap_or_default();
+                        simple_table(
+                            vec!["Case status", "Count"],
+                            rows,
+                            data.settled.get(),
+                        )
+                    }}
+                </ZoneBody>
+            </Zone>
+
+            <Zone label="AUDIT GAPS">
+                <ZoneBody>
+                    {move || {
+                        let rows: Vec<Vec<String>> = data
+                            .audit_gaps
+                            .get()
+                            .map(|gaps| {
+                                gaps.missing_actions
+                                    .into_iter()
+                                    .map(|gap| {
+                                        vec![
+                                            gap.action_type,
+                                            gap.owner_role,
+                                            gap.reason,
+                                            gap.recommended_next_step,
+                                        ]
+                                    })
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        simple_table(
+                            vec!["Action", "Owner", "Why it is missing", "Next step"],
+                            rows,
+                            data.settled.get(),
+                        )
+                    }}
                 </ZoneBody>
             </Zone>
         </div>
@@ -1063,6 +1234,129 @@ pub fn ModelRegistryPanel() -> impl IntoView {
 }
 
 // ---------------------------------------------------------------------------
+// 19 — Settings
+// ---------------------------------------------------------------------------
+
+/// Settings used to be a placeholder. It now reports the configuration the
+/// service is *actually* running: active model, enforced policy, enabled
+/// features, chain wiring and integrity posture, all read from the same poll as
+/// the panels they summarise. Controls stay on their owning surface; this page
+/// is the read-only snapshot an operator checks before trusting them.
+#[component]
+pub fn SettingsPanel() -> impl IntoView {
+    let data = expect_context::<DashboardData>();
+    view! {
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {move || {
+                    let active_model = data.active_models.get();
+                    // Name and version on separate lines: "Hybrid-ML-v2.0 v2.0.0"
+                    // in one 22px KPI value wraps mid-name and reads as two models.
+                    let model = active_model
+                        .first()
+                        .map(|item| item.model_name.clone())
+                        .unwrap_or_else(|| "none".to_string());
+                    let model_hint = active_model
+                        .first()
+                        .map(|item| item.version.clone())
+                        .unwrap_or_else(|| "No model promoted".to_string());
+                    let features = data.feature_configs.get();
+                    let enabled = features.iter().filter(|item| item.enabled).count();
+                    let policies = data.policy_rules.get();
+                    let enforced = policies.iter().filter(|rule| rule.is_active).count();
+                    let chain = data.ingestion_lag.get();
+                    view! {
+                        <Kpi label="Active model" value=model hint=model_hint />
+                        <Kpi label="Features" value=format!("{enabled}/{}", features.len()) hint="Enabled / registered" />
+                        <Kpi label="Policy rules" value=format!("{enforced}/{}", policies.len()) hint="Enforced / defined" />
+                        <Kpi
+                            label="Ingestion"
+                            value=chain.as_ref().map(|report| report.verdict.clone()).unwrap_or_else(|| "—".to_string())
+                            hint="Checkpoint vs chain head"
+                        />
+                    }
+                }}
+            </div>
+
+            <Zone label="ACTIVE MODEL">
+                <ZoneBody>
+                    {move || {
+                        let rows: Vec<ModelRegistryItem> = data.active_models.get();
+                        simple_table(
+                            vec!["Model", "Version", "Framework", "Artifact", "Promoted"],
+                            rows.into_iter().map(|item| vec![
+                                item.model_name, item.version, item.framework,
+                                item.artifact_uri,
+                                format_date_time(item.promoted_at.as_deref()),
+                            ]).collect(),
+                            data.settled.get(),
+                        )
+                    }}
+                </ZoneBody>
+            </Zone>
+
+            <Zone label="ENFORCED POLICY">
+                <ZoneBody>
+                    {move || {
+                        let rows: Vec<PolicyRule> = data
+                            .policy_rules
+                            .get()
+                            .into_iter()
+                            .filter(|rule| rule.is_active)
+                            .collect();
+                        simple_table(
+                            vec!["Rule", "Min score", "Block blacklist", "Block suspended", "Priority"],
+                            rows.into_iter().map(|rule| vec![
+                                rule.rule_name,
+                                format!("{:.0}", rule.min_risk_score),
+                                rule.block_blacklisted.to_string(),
+                                rule.block_suspended.to_string(),
+                                rule.priority.to_string(),
+                            ]).collect(),
+                            data.settled.get(),
+                        )
+                    }}
+                </ZoneBody>
+            </Zone>
+
+            <Zone label="RUNTIME">
+                <ZoneBody class="flex flex-col gap-3">
+                    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        <Kpi label="Chain" value="ethereum".to_string() hint="Indexed network" />
+                        {move || data.ingestion_lag.get().map(|report| view! {
+                            <Kpi
+                                label="Lag"
+                                value=report.lag_blocks.map(|blocks| format!("{blocks} blocks")).unwrap_or_else(|| "n/a".to_string())
+                                hint=report.note.clone().unwrap_or_else(|| "Checkpoint cursor".to_string())
+                            />
+                            <Kpi
+                                label="Indexed head"
+                                value=report.indexed_head_block.map(|block| block.to_string()).unwrap_or_else(|| "—".to_string())
+                                hint="Latest ingested block"
+                            />
+                        })}
+                        {move || data.data_integrity.get().map(|report| view! {
+                            <Kpi
+                                label="Integrity"
+                                value=if report.overall_ok { "OK".to_string() } else { "GAPS".to_string() }
+                                hint=if report.missing_controls.is_empty() {
+                                    "All controls met".to_string()
+                                } else {
+                                    format!("{} controls below min", report.missing_controls.len())
+                                }
+                            />
+                        })}
+                    </div>
+                    <p class="text-[12px] leading-relaxed text-ghost">
+                        "Model promotion, policy enforcement, feature flags and partner accounts live on their own panes; this snapshot follows the same poll so it cannot drift from them."
+                    </p>
+                </ZoneBody>
+            </Zone>
+        </div>
+    }
+}
+
+// ---------------------------------------------------------------------------
 // 13 — Organizations
 // ---------------------------------------------------------------------------
 
@@ -1080,8 +1374,10 @@ pub fn OrganizationPanel() -> impl IntoView {
                 .and_then(|items| items.as_array())
                 .cloned()
                 .unwrap_or_default();
-            if rows.is_empty() {
-                error.set(Some("No organizations returned by the API.".to_string()));
+            // The empty state below already says this. Setting `error` too
+            // printed the same sentence twice on the pane.
+            if value.is_null() {
+                error.set(Some("Organizations endpoint unavailable.".to_string()));
             }
             items.set(rows);
             settled.set(true);
@@ -1131,6 +1427,8 @@ pub fn OrganizationPanel() -> impl IntoView {
 // 14 — API access
 // ---------------------------------------------------------------------------
 
+/// Endpoint access trail. This used to pretty-print the raw JSON envelope; as a
+/// tab under Diagnostics it has to read as a table like every other pane.
 #[component]
 pub fn ApiAccessPanel() -> impl IntoView {
     let stats = RwSignal::new(Value::Null);
@@ -1142,19 +1440,83 @@ pub fn ApiAccessPanel() -> impl IntoView {
             stats.set(value);
         });
     });
+
+    // The API nests the payload under `data` and repeats it at the top level for
+    // legacy clients; read whichever is present.
+    let endpoints = move || -> Vec<(String, Value)> {
+        let value = stats.get();
+        let map = value
+            .get("data")
+            .and_then(|data| data.get("endpoints"))
+            .or_else(|| value.get("endpoints"));
+        map.and_then(|map| map.as_object())
+            .map(|map| {
+                let mut rows: Vec<(String, Value)> = map
+                    .iter()
+                    .map(|(path, stat)| (path.clone(), stat.clone()))
+                    .collect();
+                rows.sort_by(|a, b| a.0.cmp(&b.0));
+                rows
+            })
+            .unwrap_or_default()
+    };
+
     view! {
-        <Zone label="API ACCESS">
-            <ZoneBody>
+        <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {move || {
-                    let value = stats.get();
-                    if value.is_null() {
-                        view! { <Empty message="Endpoint statistics unavailable.".to_string() /> }.into_any()
-                    } else {
-                        view! { <pre class="max-h-[460px] overflow-auto text-[11px] text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
+                    let rows = endpoints();
+                    let calls: i64 = rows
+                        .iter()
+                        .map(|(_, stat)| stat.get("total_calls").and_then(|v| v.as_i64()).unwrap_or(0))
+                        .sum();
+                    let errors: i64 = rows
+                        .iter()
+                        .map(|(_, stat)| stat.get("error_count").and_then(|v| v.as_i64()).unwrap_or(0))
+                        .sum();
+                    view! {
+                        <Kpi label="Endpoints" value=rows.len().to_string() hint="Observed this run" />
+                        <Kpi label="Calls" value=format_compact(calls as f64) hint="Total requests" />
+                        <Kpi label="Errors" value=format_compact(errors as f64) hint="Non-2xx responses" />
+                        <Kpi
+                            label="Last seen"
+                            value=rows
+                                .iter()
+                                .filter_map(|(_, stat)| stat.get("last_called").and_then(|v| v.as_str()))
+                                .max()
+                                .map(|stamp| format_date_time(Some(stamp)))
+                                .unwrap_or_else(|| "—".to_string())
+                            hint="Most recent call"
+                        />
                     }
                 }}
-            </ZoneBody>
-        </Zone>
+            </div>
+            <Zone label="ENDPOINT TRAFFIC">
+                <ZoneBody>
+                    {move || {
+                        let rows = endpoints();
+                        simple_table(
+                            vec!["Endpoint", "Calls", "OK", "Errors", "Last status", "Last called"],
+                            rows.into_iter()
+                                .map(|(path, stat)| {
+                                    vec![
+                                        path,
+                                        stat.get("total_calls").and_then(|v| v.as_i64()).unwrap_or(0).to_string(),
+                                        stat.get("success_count").and_then(|v| v.as_i64()).unwrap_or(0).to_string(),
+                                        stat.get("error_count").and_then(|v| v.as_i64()).unwrap_or(0).to_string(),
+                                        stat.get("last_status_code").and_then(|v| v.as_i64())
+                                            .map(|code| code.to_string())
+                                            .unwrap_or_else(|| "—".to_string()),
+                                        format_date_time(stat.get("last_called").and_then(|v| v.as_str())),
+                                    ]
+                                })
+                                .collect(),
+                            !stats.get().is_null(),
+                        )
+                    }}
+                </ZoneBody>
+            </Zone>
+        </div>
     }
 }
 

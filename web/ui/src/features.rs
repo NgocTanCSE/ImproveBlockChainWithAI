@@ -50,6 +50,12 @@ pub struct FeatureDefinition {
     pub group: FeatureGroup,
     pub icon: &'static str,
     pub href: Option<&'static str>,
+    /// `Some(host)` means this surface is a tab inside `host`, not its own nav
+    /// entry. The route still works (`?feature=<id>` opens the host with this
+    /// tab selected) but the sidebar only lists the host.
+    pub parent: Option<i64>,
+    /// Tab slug used inside the host. Empty for top-level entries.
+    pub tab: &'static str,
 }
 
 pub const FEATURES: &[FeatureDefinition] = &[
@@ -59,6 +65,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_OVERVIEW,
         icon: "Layers",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 3,
@@ -66,6 +74,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_OPERATIONS,
         icon: "Wallet",
         href: Some("/lab"),
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 4,
@@ -73,6 +83,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SECURITY,
         icon: "Bell",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 5,
@@ -80,6 +92,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SECURITY,
         icon: "Shield",
         href: None,
+        parent: Some(4),
+        tab: "cases",
     },
     FeatureDefinition {
         id: 6,
@@ -87,6 +101,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SECURITY,
         icon: "Mail",
         href: None,
+        parent: Some(4),
+        tab: "notifications",
     },
     FeatureDefinition {
         id: 21,
@@ -94,6 +110,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SECURITY,
         icon: "Network",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 22,
@@ -101,6 +119,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_OPERATIONS,
         icon: "ScanSearch",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 7,
@@ -108,6 +128,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_COMPLIANCE,
         icon: "FileCheck",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 8,
@@ -115,6 +137,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_COMPLIANCE,
         icon: "Monitor",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 9,
@@ -122,6 +146,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_COMPLIANCE,
         icon: "Upload",
         href: None,
+        parent: Some(22),
+        tab: "batch",
     },
     FeatureDefinition {
         id: 23,
@@ -129,6 +155,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_COMPLIANCE,
         icon: "Globe",
         href: None,
+        parent: Some(18),
+        tab: "coverage",
     },
     FeatureDefinition {
         id: 10,
@@ -136,6 +164,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_COMPLIANCE,
         icon: "BarChart",
         href: None,
+        parent: Some(8),
+        tab: "report",
     },
     FeatureDefinition {
         id: 11,
@@ -143,6 +173,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_AI_ML,
         icon: "Cpu",
         href: None,
+        parent: Some(12),
+        tab: "features",
     },
     FeatureDefinition {
         id: 12,
@@ -150,6 +182,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_AI_ML,
         icon: "Server",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 13,
@@ -157,6 +191,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SYSTEM,
         icon: "Users",
         href: None,
+        parent: Some(19),
+        tab: "orgs",
     },
     FeatureDefinition {
         id: 14,
@@ -164,6 +200,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SYSTEM,
         icon: "Key",
         href: None,
+        parent: Some(16),
+        tab: "api",
     },
     FeatureDefinition {
         id: 15,
@@ -171,6 +209,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SYSTEM,
         icon: "Box",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 16,
@@ -178,6 +218,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SYSTEM,
         icon: "SquareTerminal",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 17,
@@ -185,6 +227,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SYSTEM,
         icon: "Activity",
         href: None,
+        parent: Some(15),
+        tab: "slo",
     },
     FeatureDefinition {
         id: 18,
@@ -192,6 +236,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SYSTEM,
         icon: "Database",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 19,
@@ -199,6 +245,8 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_SETTINGS,
         icon: "Settings",
         href: None,
+        parent: None,
+        tab: "",
     },
     FeatureDefinition {
         id: 20,
@@ -206,8 +254,100 @@ pub const FEATURES: &[FeatureDefinition] = &[
         group: GROUP_UTILITIES,
         icon: "SquareTerminal",
         href: Some("/stress"),
+        parent: None,
+        tab: "",
     },
 ];
+
+/// Features that render as tabs inside a host instead of getting their own nav
+/// row. The sidebar lists only the host, but every old `?feature=<id>` link
+/// still resolves: `resolve_route` maps it onto the host and its tab.
+pub fn get_features_with_parent() -> Vec<&'static FeatureDefinition> {
+    FEATURES
+        .iter()
+        .filter(|feature| feature.parent.is_some())
+        .collect()
+}
+
+/// Sidebar rows: everything that is not absorbed into a host and not pinned.
+pub fn get_nav_features() -> Vec<&'static FeatureDefinition> {
+    FEATURES
+        .iter()
+        .filter(|feature| feature.parent.is_none() && !is_pinned_route(feature.id))
+        .collect()
+}
+
+/// A descendant (possibly deep) maps to its top-level host.
+pub fn root_feature_id(id: i64) -> i64 {
+    let mut current = id;
+    // Bounded: the registry is shallow, this only guards a bad cycle.
+    for _ in 0..8 {
+        match get_feature_by_id(current).and_then(|feature| feature.parent) {
+            Some(parent) => current = parent,
+            None => break,
+        }
+    }
+    current
+}
+
+/// `(host_id, tab)` for a feature id. A host resolves to its own first tab.
+pub fn resolve_route(id: i64) -> (i64, &'static str) {
+    let host = root_feature_id(id);
+    // The host itself owns the first (unsuffixed) pane. Falling back to
+    // `default_tab` here used to send `?feature=4` to the *Case Queue* tab, so
+    // clicking "Alert Queue" in the nav opened the wrong pane.
+    if host == id {
+        return (host, "");
+    }
+    let tab = get_feature_by_id(id)
+        .map(|feature| feature.tab)
+        .unwrap_or("");
+    (host, tab)
+}
+
+/// First nested tab of a host (the host's own pane is not counted), or "" when
+/// the host renders a single pane. `resolve_route` deliberately does not use
+/// this for the host itself.
+pub fn default_tab(host: i64) -> &'static str {
+    get_features_with_parent()
+        .into_iter()
+        .find(|feature| feature.parent == Some(host))
+        .map(|feature| feature.tab)
+        .unwrap_or("")
+}
+
+/// Label for a host's tab slug, falling back to the host label.
+pub fn tab_label(host: i64, tab: &str) -> &'static str {
+    get_features_with_parent()
+        .into_iter()
+        .find(|feature| feature.parent == Some(host) && feature.tab == tab)
+        .map(|feature| feature.label)
+        .or_else(|| get_feature_by_id(host).map(|feature| feature.label))
+        .unwrap_or("Panel")
+}
+
+/// Feature id that renders a host's tab (the host itself owns its first tab).
+pub fn feature_for_tab(host: i64, tab: &str) -> i64 {
+    get_features_with_parent()
+        .into_iter()
+        .find(|feature| feature.parent == Some(host) && feature.tab == tab)
+        .map(|feature| feature.id)
+        .unwrap_or(host)
+}
+
+/// Tabs declared for a host, host itself first.
+pub fn tabs_for(host: i64) -> Vec<(i64, &'static str, &'static str)> {
+    let mut tabs: Vec<(i64, &'static str, &'static str)> = Vec::new();
+    if let Some(feature) = get_feature_by_id(host) {
+        tabs.push((host, "", feature.label));
+    }
+    for feature in get_features_with_parent() {
+        if feature.parent == Some(host) {
+            tabs.push((feature.id, feature.tab, feature.label));
+        }
+    }
+    tabs
+}
 
 /// The Lab is a dedicated route rather than an inline panel, so the sidebar
 /// pins it to the bottom instead of listing it with the other groups.

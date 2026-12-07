@@ -2452,43 +2452,123 @@ def get_dashboard_statistics(
     except HTTPException as e:
         raise e
 
-    # Query all wallets (no limit needed for accurate counts)
-    all_wallets = database_session.query(Wallet).filter(
-        Wallet.chain_id == canonical_chain
-    ).all()
-    all_alerts = database_session.query(Alert).filter(
-        Alert.chain_id == canonical_chain
-    ).all()
+    # Aggregated in SQL. Loading every wallet into the ORM just to count it in
+    # Python cost seconds once the universe passed ~18k rows, on a 2s poll.
+    score = func.coalesce(Wallet.risk_score, 0.0)
+    category = func.lower(func.coalesce(Wallet.risk_category, ""))
 
-    ml_wallets = 0
-    manip_wallets = 0
-    scam_wallets = 0
+    wallet_counts = (
+        database_session.query(
+            func.count(Wallet.id),
+            func.sum(
+                case(
+                    (
+                        category.in_(("scam", "fraud")) | (score >= 85),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            func.sum(
+                case(
+                    (
+                        category.in_(("manipulation", "wash_trading", "market_manipulation"))
+                        | (score >= 65),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            func.sum(
+                case(
+                    (
+                        category.in_(
+                            (
+                                "money_laundering",
+                                "suspicious_activity",
+                                "layering",
+                                "structuring",
+                            )
+                        )
+                        | (score >= 45),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            func.sum(case((score >= 85, 1), else_=0)),
+            func.sum(case(((score >= 70) & (score < 85), 1), else_=0)),
+            func.sum(case(((score >= 50) & (score < 70), 1), else_=0)),
+        )
+        .filter(Wallet.chain_id == canonical_chain)
+        .one()
+    )
+    (
+        total_wallets,
+        scam_wallets,
+        manip_wallets,
+        ml_wallets,
+        risk_critical,
+        risk_high,
+        risk_medium,
+    ) = (int(value or 0) for value in wallet_counts)
 
-    for wallet in all_wallets:
-        category = (wallet.risk_category or "").lower()
-        score = float(wallet.risk_score or 0)
-
-        if category in {"scam", "fraud"} or score >= 85:
-            scam_wallets += 1
-        elif category in {"manipulation", "wash_trading", "market_manipulation"} or score >= 65:
-            manip_wallets += 1
-        elif category in {"money_laundering", "suspicious_activity", "layering", "structuring"} or score >= 45:
-            ml_wallets += 1
-
-    # Alert categorization
-    ml_alerts = sum(1 for a in all_alerts 
-        if any(k in (a.alert_type or "").upper() 
-               for k in ["STRUCTUR", "MIXER", "LAYER", "RISK", "AML"]))
-    manip_alerts = sum(1 for a in all_alerts 
-        if any(k in (a.alert_type or "").upper() 
-               for k in ["WASH", "PUMP", "DUMP", "CYCLE", "MANIP", "VELOCITY"]))
-    scam_alerts = sum(1 for a in all_alerts 
-        if any(k in (a.alert_type or "").upper() 
-               for k in ["BLACKLIST", "SCAM", "HONEYPOT", "PHISH", "FRAUD"]))
+    alert_type = func.upper(func.coalesce(Alert.alert_type, ""))
+    alert_counts = (
+        database_session.query(
+            func.sum(
+                case(
+                    (
+                        alert_type.contains("STRUCTUR")
+                        | alert_type.contains("MIXER")
+                        | alert_type.contains("LAYER")
+                        | alert_type.contains("RISK")
+                        | alert_type.contains("AML"),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            func.sum(
+                case(
+                    (
+                        alert_type.contains("WASH")
+                        | alert_type.contains("PUMP")
+                        | alert_type.contains("DUMP")
+                        | alert_type.contains("CYCLE")
+                        | alert_type.contains("MANIP")
+                        | alert_type.contains("VELOCITY"),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            func.sum(
+                case(
+                    (
+                        alert_type.contains("BLACKLIST")
+                        | alert_type.contains("SCAM")
+                        | alert_type.contains("HONEYPOT")
+                        | alert_type.contains("PHISH")
+                        | alert_type.contains("FRAUD"),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+        )
+        .filter(Alert.chain_id == canonical_chain)
+        .one()
+    )
+    ml_alerts, manip_alerts, scam_alerts = (int(value or 0) for value in alert_counts)
 
     # General stats (filtered by chain)
-    total_wallets = database_session.query(Wallet).filter(Wallet.chain_id == canonical_chain).count()
-    total_alerts = database_session.query(Alert).filter(Alert.chain_id == canonical_chain).count()
+    total_alerts = (
+        database_session.query(func.count(Alert.id))
+        .filter(Alert.chain_id == canonical_chain)
+        .scalar()
+        or 0
+    )
     critical_alerts = database_session.query(Alert).filter(Alert.chain_id == canonical_chain, Alert.severity == 'CRITICAL').count()
     total_blocked = database_session.query(BlockedTransfer).filter(BlockedTransfer.chain_id == canonical_chain).count()
 
@@ -2500,21 +2580,16 @@ def get_dashboard_statistics(
         .count()
     )
 
-    risk_critical = sum(1 for wallet in all_wallets if float(wallet.risk_score or 0) >= 85)
-    risk_high = sum(
-        1 for wallet in all_wallets if 70 <= float(wallet.risk_score or 0) < 85
-    )
-    risk_medium = sum(
-        1 for wallet in all_wallets if 50 <= float(wallet.risk_score or 0) < 70
-    )
-    risk_low = max(len(all_wallets) - risk_critical - risk_high - risk_medium, 0)
+    risk_low = max(total_wallets - risk_critical - risk_high - risk_medium, 0)
 
     # Graph-first cluster count over a bounded recent window; this keeps the
     # dashboard cheap enough for the 2s poll while remaining real transaction data.
     try:
         from app.wallet_intelligence import _global_clusters
 
-        total_clusters = len(_global_clusters(database_session, limit=500, tx_limit=500))
+        # 300 recent transactions is enough for a headline count and keeps the
+        # 2s poll honest; the Clusters panel runs its own, larger query.
+        total_clusters = len(_global_clusters(database_session, limit=300, tx_limit=300))
     except Exception:
         total_clusters = 0
 
@@ -3675,26 +3750,25 @@ def get_pipeline_summary(
 ) -> Dict[str, Any]:
     # Block-ingestion rows only: the scanner writes its own PipelineMetric rows
     # (no block number) and mixing them in would average two measurements.
-    rows = (
-        database_session.query(PipelineMetric)
+    # Aggregated in SQL: pulling every row into Python took seconds at 68k rows,
+    # on an endpoint the dashboard polls.
+    total, avg_tps, avg_ingest, avg_decode, last_block = (
+        database_session.query(
+            func.count(PipelineMetric.id),
+            func.avg(PipelineMetric.throughput_tps),
+            func.avg(PipelineMetric.ingestion_latency_ms),
+            func.avg(PipelineMetric.decode_latency_ms),
+            func.max(PipelineMetric.block_number),
+        )
         .filter(PipelineMetric.block_number.isnot(None))
-        .all()
-    )
-    tps = [float(r.throughput_tps) for r in rows if r.throughput_tps is not None]
-    ingest = [r.ingestion_latency_ms for r in rows if r.ingestion_latency_ms is not None]
-    decode = [r.decode_latency_ms for r in rows if r.decode_latency_ms is not None]
-    latest = (
-        database_session.query(PipelineMetric)
-        .filter(PipelineMetric.block_number.isnot(None))
-        .order_by(PipelineMetric.inserted_at.desc())
-        .first()
+        .one()
     )
     return {
-        "total_points": len(rows),
-        "avg_throughput_tps": round(sum(tps) / len(tps), 2) if tps else None,
-        "avg_ingestion_latency_ms": round(sum(ingest) / len(ingest), 1) if ingest else None,
-        "avg_decode_latency_ms": round(sum(decode) / len(decode), 1) if decode else None,
-        "last_block_number": int(latest.block_number) if latest and latest.block_number is not None else None,
+        "total_points": int(total or 0),
+        "avg_throughput_tps": round(float(avg_tps), 2) if avg_tps is not None else None,
+        "avg_ingestion_latency_ms": round(float(avg_ingest), 1) if avg_ingest is not None else None,
+        "avg_decode_latency_ms": round(float(avg_decode), 1) if avg_decode is not None else None,
+        "last_block_number": int(last_block) if last_block is not None else None,
     }
 
 

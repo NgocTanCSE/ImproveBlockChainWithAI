@@ -20,6 +20,19 @@ fn bad_gateway(message: &str) -> Response {
     response
 }
 
+/// Per-request budget. Long-running operations get their own budget; everything
+/// else fails fast rather than holding a browser connection open for a minute.
+fn timeout_for(path: &str) -> std::time::Duration {
+    // Lab runs seed and scan a bounded universe: seconds to minutes, not 30s.
+    if path.starts_with("/ops/lab/") {
+        return std::time::Duration::from_secs(180);
+    }
+    if path.starts_with("/assistant/") {
+        return std::time::Duration::from_secs(60);
+    }
+    std::time::Duration::from_secs(30)
+}
+
 fn backend_path(uri: &axum::http::Uri) -> String {
     let path = uri.path();
     let stripped = path.strip_prefix("/api").unwrap_or(path);
@@ -72,7 +85,8 @@ pub async fn proxy(State(state): State<AppState>, request: Request) -> Response 
     };
 
     let method = request.method().clone();
-    let url = format!("{}{}", state.backend_url, backend_path(request.uri()));
+    let path = backend_path(request.uri());
+    let url = format!("{}{}", state.backend_url, path);
     let headers = forward_headers(request.headers(), bearer.as_deref());
 
     let body = match axum::body::to_bytes(request.into_body(), 8 * 1024 * 1024).await {
@@ -80,14 +94,30 @@ pub async fn proxy(State(state): State<AppState>, request: Request) -> Response 
         Err(_) => return (StatusCode::BAD_REQUEST, "request body too large").into_response(),
     };
 
-    let mut builder = state.http.request(method.clone(), &url).headers(headers);
+    let mut builder = state
+        .http
+        .request(method.clone(), &url)
+        .timeout(timeout_for(&path))
+        .headers(headers);
     if method != Method::GET && method != Method::HEAD {
         builder = builder.body(body);
     }
 
     let upstream = match builder.send().await {
         Ok(response) => response,
-        Err(_) => return bad_gateway("Failed to fetch from backend"),
+        Err(error) => {
+            // Distinguish a timeout from a hard connection failure: the UI copy
+            // and the operator's next step differ.
+            let message = if error.is_timeout() {
+                format!(
+                    "Backend timed out after {}s on {path}",
+                    timeout_for(&path).as_secs()
+                )
+            } else {
+                format!("Failed to fetch from backend: {error}")
+            };
+            return bad_gateway(&message);
+        }
     };
 
     let status = upstream.status();

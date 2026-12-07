@@ -66,6 +66,42 @@ def _percentile(values: list[float], percentile: float) -> float:
     return float(sorted_values[index])
 
 
+def _latency_aggregates(
+    db: Session,
+    period_start: datetime,
+    ingest_target_ms: float,
+    decode_target_ms: float,
+) -> tuple[int, float, float, int, int]:
+    """p95 and breach counts for the ingest/decode latency SLOs, in SQL.
+
+    PostgreSQL's `percentile_cont` gives the same shape as `_percentile` without
+    materialising every row. Only block-ingestion samples count; the scanner also
+    writes PipelineMetric rows (no block number) for its own wallet fetches.
+    """
+    window = (
+        PipelineMetric.inserted_at >= period_start,
+        PipelineMetric.block_number.isnot(None),
+    )
+    aggregate = db.query(
+        func.count(PipelineMetric.id),
+        func.percentile_cont(0.95).within_group(PipelineMetric.ingestion_latency_ms),
+        func.percentile_cont(0.95).within_group(PipelineMetric.decode_latency_ms),
+    ).filter(*window).one()
+    breaches = db.query(
+        func.count(PipelineMetric.id).filter(
+            PipelineMetric.ingestion_latency_ms > ingest_target_ms
+        ),
+        func.count(PipelineMetric.id).filter(
+            PipelineMetric.decode_latency_ms > decode_target_ms
+        ),
+    ).filter(*window).one()
+
+    sample_points = int(aggregate[0] or 0)
+    ingest_p95 = round(float(aggregate[1]), 2) if aggregate[1] is not None else 0.0
+    decode_p95 = round(float(aggregate[2]), 2) if aggregate[2] is not None else 0.0
+    return sample_points, ingest_p95, decode_p95, int(breaches[0] or 0), int(breaches[1] or 0)
+
+
 @router.get("/system/slo-metrics")
 def system_slo_metrics(
     days: int = Query(default=7, ge=1, le=90),
@@ -123,25 +159,24 @@ def system_slo_metrics(
     active_endpoints = [item for item in endpoints if item.is_active]
     healthy_active = [item for item in active_endpoints if item.health_status == "healthy"]
 
-    metrics = (
-        db.query(PipelineMetric)
-        .filter(PipelineMetric.inserted_at >= period_start)
-        .order_by(PipelineMetric.inserted_at.desc())
-        .all()
-    )
+    ingest_target_ms = 500.0
+    decode_target_ms = 200.0
 
-    ingest_values = [float(item.ingestion_latency_ms) for item in metrics if item.ingestion_latency_ms is not None]
-    decode_values = [float(item.decode_latency_ms) for item in metrics if item.decode_latency_ms is not None]
+    # Aggregate and count breaches in SQL. Pulling every PipelineMetric row into
+    # Python to sort it cost ~8s at 68k rows, and this endpoint is on the
+    # dashboard's poll path. p95 also comes from the same aggregate below.
+    (
+        sample_points,
+        ingest_p95,
+        decode_p95,
+        ingest_breaches,
+        decode_breaches,
+    ) = _latency_aggregates(db, period_start, ingest_target_ms, decode_target_ms)
 
     availability_pct = (
         (len(healthy_active) / len(active_endpoints) * 100.0) if active_endpoints else 0.0
     )
     error_budget_burn_pct = round(max(0.0, 100.0 - availability_pct), 2)
-
-    ingest_target_ms = 500.0
-    decode_target_ms = 200.0
-    ingest_breaches = len([value for value in ingest_values if value > ingest_target_ms])
-    decode_breaches = len([value for value in decode_values if value > decode_target_ms])
 
     response = {
         "period_days": days,
@@ -155,11 +190,11 @@ def system_slo_metrics(
         "latency_slo": {
             "ingest_target_ms": ingest_target_ms,
             "decode_target_ms": decode_target_ms,
-            "ingest_p95_ms": round(_percentile(ingest_values, 0.95), 2),
-            "decode_p95_ms": round(_percentile(decode_values, 0.95), 2),
+            "ingest_p95_ms": ingest_p95,
+            "decode_p95_ms": decode_p95,
             "ingest_breaches": ingest_breaches,
             "decode_breaches": decode_breaches,
-            "sample_points": len(metrics),
+            "sample_points": sample_points,
         },
     }
     return api_success(data=response, message="System SLO metrics calculated", legacy=response)

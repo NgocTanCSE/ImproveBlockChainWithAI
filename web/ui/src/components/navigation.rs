@@ -5,8 +5,8 @@
 use leptos::prelude::*;
 
 use crate::features::{
-    feature_group_label, get_feature_by_id, is_external_route, is_pinned_route, FEATURES,
-    FEATURE_GROUP_ORDER,
+    feature_group_label, get_feature_by_id, get_features_by_group, is_external_route,
+    is_pinned_route, root_feature_id, FEATURE_GROUP_ORDER,
 };
 
 fn href_for(feature_id: i64) -> String {
@@ -58,7 +58,8 @@ pub fn Sidebar(
                 let base = "app-sidebar z-50 flex h-[100dvh] shrink-0 flex-col border-r border-frame bg-white/90 backdrop-blur-xl";
                 if mobile_open.get() { format!("{base} is-open") } else { base.to_string() }
             }
-            style=move || format!("width: {}px", if collapsed.get() { 78 } else { 264 })
+            style="width: var(--sidebar-w, 264px)"
+            data-collapsed=move || if collapsed.get() { "true" } else { "false" }
         >
             <div class=move || {
                 // Collapsed, the logo and the expand toggle no longer fit side by
@@ -104,9 +105,11 @@ pub fn Sidebar(
             <div class="relative min-h-0 flex-1">
             <nav class="sidebar-nav h-full min-h-0 overflow-y-auto px-3 py-4">
                 {FEATURE_GROUP_ORDER.iter().map(|group| {
-                    let items: Vec<_> = FEATURES
-                        .iter()
-                        .filter(|feature| feature.group == *group && !is_pinned_route(feature.id))
+                    // Only top-level surfaces get a row: absorbed features render
+                    // as tabs inside their host.
+                    let items: Vec<_> = get_features_by_group(group)
+                        .into_iter()
+                        .filter(|feature| feature.parent.is_none() && !is_pinned_route(feature.id))
                         .collect();
                     if items.is_empty() {
                         return ().into_any();
@@ -124,7 +127,9 @@ pub fn Sidebar(
                             })}
                             <div class="flex flex-col gap-0.5">
                                 {items.into_iter().map(|feature| {
-                                    let active = feature.id == active_feature;
+                                    // Absorbed routes still highlight their host:
+                                    // `?feature=6` keeps "Alert Queue" selected.
+                                    let active = feature.id == root_feature_id(active_feature);
                                     let external = is_external_route(feature);
                                     let badge = match feature.id {
                                         4 if alert_count > 0 => Some(alert_count.to_string()),
@@ -210,7 +215,7 @@ pub fn Sidebar(
                     </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2">
+                <div class="sidebar-actions grid grid-cols-2 gap-2">
                     <button
                         type="button"
                         class=move || {

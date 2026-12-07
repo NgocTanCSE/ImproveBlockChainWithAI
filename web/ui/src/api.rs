@@ -18,18 +18,37 @@ use web_sys::{window, AbortController, RequestInit};
 pub const API_BASE: &str = "/api";
 
 const DEFAULT_TIMEOUT_MS: u32 = 30_000;
-const MAX_RETRIES: u32 = 1;
+/// Lab runs seed and scan a bounded universe; 30s is not enough and a timeout
+/// would abort a run that is still making progress on the server.
+const LONG_RUN_TIMEOUT_MS: u32 = 180_000;
+/// Only idempotent requests retry. A retried POST can duplicate a mutation —
+/// the Lab load test used to run twice and report 502 on the second copy.
+const MAX_RETRIES_GET: u32 = 1;
 const RETRY_DELAY_MS: u32 = 500;
+
+fn timeout_for(path: &str) -> u32 {
+    if path.contains("/ops/lab/") {
+        LONG_RUN_TIMEOUT_MS
+    } else {
+        DEFAULT_TIMEOUT_MS
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Transport
 // ---------------------------------------------------------------------------
 
-/// GET/POST/... helper mirroring `fetchAPI(url, options)` — same-origin,
-/// credentialed (cookies travel), 30s timeout, 1 retry on 5xx/network errors
-/// (4xx is returned immediately, never retried).
+/// GET helper: same-origin, credentialed, retries once on 5xx/network errors.
+/// Reads are idempotent, so a retry cannot duplicate a side effect.
 pub async fn fetch_api(path: &str, opts: RequestInit) -> Result<web_sys::Response, String> {
-    fetch_with_retry(path, &opts, MAX_RETRIES).await
+    fetch_with_retry(path, &opts, MAX_RETRIES_GET).await
+}
+
+/// Mutation helper for POST/PUT/PATCH/DELETE: one attempt, never retried.
+/// A retried POST can run a Lab load test twice or create the same wallet
+/// twice, which the caller cannot undo.
+pub async fn fetch_api_mutate(path: &str, opts: RequestInit) -> Result<web_sys::Response, String> {
+    fetch_with_retry(path, &opts, 0).await
 }
 
 async fn fetch_with_timeout(
@@ -68,7 +87,7 @@ async fn fetch_with_retry(
     let mut last_error: Option<String> = None;
     let mut attempt: u32 = 0;
     loop {
-        match fetch_with_timeout(path, opts, DEFAULT_TIMEOUT_MS).await {
+        match fetch_with_timeout(path, opts, timeout_for(path)).await {
             Ok(response) => {
                 let status = response.status();
                 // 2xx, and 4xx is final (client error — retrying is pointless).
@@ -150,7 +169,8 @@ pub async fn send_json<T: DeserializeOwned>(
     body: Option<serde_json::Value>,
 ) -> Result<T, String> {
     let init = json_init(method, body)?;
-    let res = fetch_api(path, init).await?;
+    // Mutations never retry — a duplicate POST is a duplicate side effect.
+    let res = fetch_api_mutate(path, init).await?;
     if !res.ok() {
         let body = try_response_json(&res)
             .await
@@ -499,8 +519,11 @@ pub struct AssistantChatContext {
     #[serde(default)]
     pub screen_scope: Option<String>,
     pub overview: DashboardOverview,
-    pub top_risky_wallets: Vec<RiskyWalletSummary>,
     #[serde(default)]
+    pub top_risky_wallets: Vec<RiskyWalletSummary>,
+    // The backend names this `wallet`; older builds of this type used
+    // `wallet_focus`. Accepting both keeps the assistant working across either.
+    #[serde(default, alias = "wallet")]
     pub wallet_focus: Option<WalletFocusSummary>,
 }
 
@@ -509,28 +532,55 @@ pub struct RiskyWalletSummary {
     pub address: String,
     #[serde(default)]
     pub label: Option<String>,
+    #[serde(default)]
     pub risk_score: f64,
-    pub account_status: String,
+    // Not part of the assistant payload; the summary only carries score+level.
+    #[serde(default)]
+    pub account_status: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WalletFocusSummary {
     pub address: String,
+    #[serde(default)]
     pub exists: bool,
+    #[serde(default)]
     pub risk_score: f64,
     #[serde(default)]
     pub account_status: Option<String>,
     #[serde(default)]
     pub label: Option<String>,
+    #[serde(default)]
     pub transaction_count: i64,
+    #[serde(default)]
     pub alert_count: i64,
 }
 
+/// The assistant reports knowledge sources in two shapes: a bare id string
+/// (`"rule_based_vietnamese"`) or a scored object. Both must parse — before this
+/// the whole response failed to deserialize and the UI always showed a generic
+/// "could not reach the assistant" error on a perfectly good 200.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KnowledgeSource {
-    pub source: String,
-    pub heading: String,
-    pub score: f64,
+#[serde(untagged)]
+pub enum KnowledgeSource {
+    Id(String),
+    Scored {
+        source: String,
+        #[serde(default)]
+        heading: Option<String>,
+        #[serde(default)]
+        score: Option<f64>,
+    },
+}
+
+impl KnowledgeSource {
+    /// Display label regardless of which shape arrived.
+    pub fn label(&self) -> &str {
+        match self {
+            KnowledgeSource::Id(id) => id,
+            KnowledgeSource::Scored { source, .. } => source,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2462,7 +2512,7 @@ pub async fn ask_dashboard_assistant(
             );
         }
     };
-    let res = match fetch_api(&format!("{API_BASE}/assistant/chat"), init).await {
+    let res = match fetch_api_mutate(&format!("{API_BASE}/assistant/chat"), init).await {
         Ok(res) => res,
         Err(_) => {
             web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(
@@ -2490,9 +2540,23 @@ pub async fn ask_dashboard_assistant(
         );
     }
     match response_json(&res).await {
-        Ok(payload) => unwrap_payload::<AssistantChatResponse>(&payload).unwrap_or_else(|| {
-            assistant_offline_response(role, screen_scope, "Không thể lấy câu trả lời từ trợ lý.")
-        }),
+        Ok(payload) => match serde_json::from_value::<AssistantChatResponse>(
+            payload.get("data").cloned().unwrap_or(payload),
+        ) {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                // A shape mismatch is a client bug, not a network failure: log it
+                // so it is diagnosable instead of silently showing "offline".
+                web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&format!(
+                    "Assistant chat payload did not match the expected shape: {error}"
+                )));
+                assistant_offline_response(
+                    role,
+                    screen_scope,
+                    "Không thể đọc câu trả lời từ trợ lý. Vui lòng thử lại.",
+                )
+            }
+        },
         Err(_) => assistant_offline_response(
             role,
             screen_scope,

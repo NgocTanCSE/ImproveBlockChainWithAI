@@ -252,7 +252,7 @@ fn inject_trace(
     spawn_local(async move {
         let body = json!({ "sender": sender, "receiver": receiver, "amount": amount });
         let outcome = match api::json_init("POST", Some(body)) {
-            Ok(init) => match api::fetch_api("/api/trace", init).await {
+            Ok(init) => match api::fetch_api_mutate("/api/trace", init).await {
                 Ok(res) => {
                     if res.ok() {
                         match response_json(&res).await {

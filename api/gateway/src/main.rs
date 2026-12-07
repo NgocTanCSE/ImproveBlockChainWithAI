@@ -56,7 +56,18 @@ async fn main() {
         tracing::debug!("[gateway] connection from {}", addr);
         tokio::spawn(async move {
             if let Err(e) = handle_connection(stream).await {
-                tracing::error!("[gateway] connection error: {}", e);
+                // A browser that navigates away mid-request aborts the socket.
+                // That is normal client behaviour, not a gateway fault, so it
+                // must not be logged at ERROR where it drowns real failures.
+                let message = e.to_string();
+                if message.contains("client closed connection")
+                    || message.contains("Broken pipe")
+                    || message.contains("Connection reset")
+                {
+                    tracing::debug!("[gateway] client went away: {}", message);
+                } else {
+                    tracing::error!("[gateway] connection error: {}", message);
+                }
             }
         });
     }

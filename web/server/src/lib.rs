@@ -37,8 +37,11 @@ impl AppState {
                 .map(|value| value == "production")
                 .unwrap_or(false),
             service: ServiceAuth::from_env(),
+            // No global timeout: the proxy sets a per-request budget instead, so
+            // a long Lab run (30-180s) is not cut off while a dashboard poll still
+            // fails fast. See `proxy::timeout_for`.
             http: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(30))
+                .connect_timeout(std::time::Duration::from_secs(10))
                 .build()
                 .expect("reqwest client"),
         }
