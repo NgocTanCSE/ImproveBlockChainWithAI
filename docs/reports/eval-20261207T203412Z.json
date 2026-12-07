@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-05T12:38:39.561874+00:00",
+  "generated_at": "2026-12-07T20:34:12.675106+00:00",
   "scenario_count": 4,
-  "threshold": 80.0,
-  "min_wallet_f1": 0.0,
-  "min_cluster_f1": 0.0,
+  "threshold": 70.0,
+  "min_wallet_f1": 0.5,
+  "min_cluster_f1": 0.5,
   "verdict": "PASS",
   "failed_scenarios": [],
   "scenarios": [
@@ -22,7 +22,7 @@
         "f1": 1.0,
         "accuracy": 1.0,
         "auc": 1.0,
-        "threshold": 80.0
+        "threshold": 70.0
       },
       "cluster_metrics": {
         "precision": 1.0,
@@ -71,58 +71,70 @@
           "wallet": "0x5200000000000000000000000000000000000001",
           "expected_risky": true,
           "model_score": 99.0,
-          "headline_score": 99.0,
+          "headline_score": 100.0,
           "risk_level": "CRITICAL",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "8d714557-9e2a-4308-b91b-589c795c1ff8"
+          "evidence_id": "37a334ed-c8cd-45b0-a3c7-9ef588e2c086",
+          "detection_count": 2,
+          "seeded_score": 99.0
         },
         {
           "wallet": "0x5200000000000000000000000000000000000002",
           "expected_risky": false,
-          "model_score": 18.0,
+          "model_score": 0.0,
           "headline_score": 18.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "9b84610b-a106-41d4-a84c-50693cd4d948"
+          "evidence_id": "88e10ddc-000b-43cc-a0a0-caff496bca66",
+          "detection_count": 0,
+          "seeded_score": 18.0
         },
         {
           "wallet": "0x5200000000000000000000000000000000000003",
           "expected_risky": false,
-          "model_score": 24.0,
+          "model_score": 0.0,
           "headline_score": 24.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "38ec1c0f-8cde-47f5-b04d-98493d0dc58a"
+          "evidence_id": "d230b3a1-ea73-472b-9c52-560233f25558",
+          "detection_count": 0,
+          "seeded_score": 24.0
         },
         {
           "wallet": "0x5200000000000000000000000000000000000004",
           "expected_risky": false,
-          "model_score": 12.0,
+          "model_score": 0.0,
           "headline_score": 12.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "cbc11157-8862-42c4-b878-8e9d9c46adde"
+          "evidence_id": "49e8992c-7784-45d3-aaa4-a05e0b7f56f6",
+          "detection_count": 0,
+          "seeded_score": 12.0
         },
         {
           "wallet": "0x5200000000000000000000000000000000000005",
           "expected_risky": false,
-          "model_score": 31.0,
+          "model_score": 0.0,
           "headline_score": 31.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "139f4b03-0d65-47a7-b4e4-0dc1372617bc"
+          "evidence_id": "be30cdec-de56-49a3-b70b-037ca018b0a1",
+          "detection_count": 0,
+          "seeded_score": 31.0
         },
         {
           "wallet": "0x5200000000000000000000000000000000000006",
           "expected_risky": true,
-          "model_score": 84.0,
-          "headline_score": 84.0,
+          "model_score": 85.0,
+          "headline_score": 85.0,
           "risk_level": "HIGH",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "4a58ba3f-f8bd-4afa-8517-d5c435bbd85b"
+          "evidence_id": "248df8af-be86-4ee8-9bd9-aba8d50b9b48",
+          "detection_count": 1,
+          "seeded_score": 84.0
         }
       ],
-      "duration_ms": 2229
+      "duration_ms": 23458
     },
     {
       "scenario": "normal-payroll",
@@ -139,7 +151,7 @@
         "f1": 1.0,
         "accuracy": 1.0,
         "auc": null,
-        "threshold": 80.0
+        "threshold": 70.0
       },
       "cluster_metrics": {
         "precision": 1.0,
@@ -175,50 +187,60 @@
         {
           "wallet": "0x5400000000000000000000000000000000000001",
           "expected_risky": false,
-          "model_score": 4.0,
+          "model_score": 0.0,
           "headline_score": 4.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "ef47119b-b980-4df0-9eb9-643bb1180963"
+          "evidence_id": "66be8fb3-c56c-45a0-a7a2-98d5a7f50736",
+          "detection_count": 0,
+          "seeded_score": 4.0
         },
         {
           "wallet": "0x5400000000000000000000000000000000000002",
           "expected_risky": false,
-          "model_score": 6.0,
+          "model_score": 0.0,
           "headline_score": 6.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "c258f6c3-1a9f-4300-8b3b-701bc5f729f1"
+          "evidence_id": "01abd59c-8aa6-452e-b6a7-aaecf70b9c7a",
+          "detection_count": 0,
+          "seeded_score": 6.0
         },
         {
           "wallet": "0x5400000000000000000000000000000000000003",
           "expected_risky": false,
-          "model_score": 8.0,
+          "model_score": 0.0,
           "headline_score": 8.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "8c5cc11b-a87c-4fcf-8264-54f427e9097e"
+          "evidence_id": "b6dd3636-6896-43fc-8628-d13c4055a002",
+          "detection_count": 0,
+          "seeded_score": 8.0
         },
         {
           "wallet": "0x5400000000000000000000000000000000000004",
           "expected_risky": false,
-          "model_score": 3.0,
+          "model_score": 0.0,
           "headline_score": 3.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "d4ceb3cb-5f8e-4838-8201-77dbbf19e50f"
+          "evidence_id": "cf651d95-823f-449b-8ecc-4a6635ed29fb",
+          "detection_count": 0,
+          "seeded_score": 3.0
         },
         {
           "wallet": "0x5400000000000000000000000000000000000005",
           "expected_risky": false,
-          "model_score": 5.0,
+          "model_score": 0.0,
           "headline_score": 5.0,
           "risk_level": "LOW",
           "recommended_action": "MONITOR",
-          "evidence_id": "fdfc8be7-a32c-46c7-8139-29edc0647aee"
+          "evidence_id": "17657d88-72a4-412d-be8e-a1ab42d21d2f",
+          "detection_count": 0,
+          "seeded_score": 5.0
         }
       ],
-      "duration_ms": 476
+      "duration_ms": 8774
     },
     {
       "scenario": "structuring-ring",
@@ -226,16 +248,16 @@
       "wallet_count": 6,
       "transaction_count": 6,
       "wallet_metrics": {
-        "tp": 2,
+        "tp": 6,
         "fp": 0,
-        "fn": 4,
+        "fn": 0,
         "tn": 0,
         "precision": 1.0,
-        "recall": 0.3333,
-        "f1": 0.5,
-        "accuracy": 0.3333,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0,
         "auc": null,
-        "threshold": 80.0
+        "threshold": 70.0
       },
       "cluster_metrics": {
         "precision": 1.0,
@@ -283,59 +305,71 @@
         {
           "wallet": "0x5100000000000000000000000000000000000001",
           "expected_risky": true,
-          "model_score": 68.0,
-          "headline_score": 68.0,
-          "risk_level": "MEDIUM",
-          "recommended_action": "ESCALATE",
-          "evidence_id": "8ccdc20d-1055-4260-95eb-f57810adda6d"
+          "model_score": 78.0,
+          "headline_score": 78.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "7868790e-99c5-43fa-a30a-2f0800f584f2",
+          "detection_count": 1,
+          "seeded_score": 68.0
         },
         {
           "wallet": "0x5100000000000000000000000000000000000002",
           "expected_risky": true,
-          "model_score": 66.0,
-          "headline_score": 66.0,
-          "risk_level": "MEDIUM",
-          "recommended_action": "ESCALATE",
-          "evidence_id": "c6b9f905-95eb-44f0-ae10-067da804f28f"
+          "model_score": 78.0,
+          "headline_score": 78.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "3e677955-a6b8-4d9f-b4ea-8ddc671f89c1",
+          "detection_count": 1,
+          "seeded_score": 66.0
         },
         {
           "wallet": "0x5100000000000000000000000000000000000003",
           "expected_risky": true,
-          "model_score": 71.0,
-          "headline_score": 71.0,
+          "model_score": 78.0,
+          "headline_score": 78.0,
           "risk_level": "HIGH",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "84180c46-1c35-4ad8-bed0-842cca669fd4"
+          "evidence_id": "635e6462-8ce5-4bdc-b12d-f9de8d587b31",
+          "detection_count": 1,
+          "seeded_score": 71.0
         },
         {
           "wallet": "0x5100000000000000000000000000000000000004",
           "expected_risky": true,
-          "model_score": 64.0,
-          "headline_score": 64.0,
-          "risk_level": "MEDIUM",
-          "recommended_action": "ESCALATE",
-          "evidence_id": "aa067d2e-989f-4e08-a067-8e4f021b0661"
+          "model_score": 78.0,
+          "headline_score": 78.0,
+          "risk_level": "HIGH",
+          "recommended_action": "BLOCK_WALLET",
+          "evidence_id": "f67f4bf1-08fe-44be-8cd4-737cf07d3c6f",
+          "detection_count": 1,
+          "seeded_score": 64.0
         },
         {
           "wallet": "0x5100000000000000000000000000000000000005",
           "expected_risky": true,
-          "model_score": 92.0,
+          "model_score": 78.0,
           "headline_score": 92.0,
-          "risk_level": "CRITICAL",
+          "risk_level": "HIGH",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "2069f112-a418-4f9c-8cb4-7365daa9a344"
+          "evidence_id": "d29fb136-0c86-4e71-97d9-20d8a8c13875",
+          "detection_count": 1,
+          "seeded_score": 92.0
         },
         {
           "wallet": "0x5100000000000000000000000000000000000006",
           "expected_risky": true,
-          "model_score": 88.0,
+          "model_score": 85.0,
           "headline_score": 88.0,
           "risk_level": "HIGH",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "a12f4a5d-0f5a-49c8-bd5e-64a735648541"
+          "evidence_id": "831de18d-dd78-4a56-93b3-74e6cdfdd95b",
+          "detection_count": 1,
+          "seeded_score": 88.0
         }
       ],
-      "duration_ms": 437
+      "duration_ms": 8571
     },
     {
       "scenario": "wash-trading-ring",
@@ -343,16 +377,16 @@
       "wallet_count": 4,
       "transaction_count": 4,
       "wallet_metrics": {
-        "tp": 2,
+        "tp": 4,
         "fp": 0,
-        "fn": 2,
+        "fn": 0,
         "tn": 0,
         "precision": 1.0,
-        "recall": 0.5,
-        "f1": 0.6667,
-        "accuracy": 0.5,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0,
         "auc": null,
-        "threshold": 80.0
+        "threshold": 70.0
       },
       "cluster_metrics": {
         "precision": 1.0,
@@ -398,41 +432,49 @@
         {
           "wallet": "0x5300000000000000000000000000000000000001",
           "expected_risky": true,
-          "model_score": 79.0,
+          "model_score": 72.0,
           "headline_score": 79.0,
           "risk_level": "HIGH",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "070fe82a-8131-48d2-9a89-3f20413f608e"
+          "evidence_id": "5b067312-13d4-45bc-842c-91baafe2f4a0",
+          "detection_count": 1,
+          "seeded_score": 79.0
         },
         {
           "wallet": "0x5300000000000000000000000000000000000002",
           "expected_risky": true,
-          "model_score": 81.0,
+          "model_score": 72.0,
           "headline_score": 81.0,
           "risk_level": "HIGH",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "8b4fbf5f-ac35-4302-9191-6e743b116178"
+          "evidence_id": "73350284-cc0e-4db3-83c1-61b17b34267e",
+          "detection_count": 1,
+          "seeded_score": 81.0
         },
         {
           "wallet": "0x5300000000000000000000000000000000000003",
           "expected_risky": true,
-          "model_score": 77.0,
+          "model_score": 72.0,
           "headline_score": 77.0,
           "risk_level": "HIGH",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "4fbe4d09-476f-464f-a496-16c1a9cdfe8e"
+          "evidence_id": "70b871fb-6d6f-4f6b-8d7e-4336c8e112f2",
+          "detection_count": 1,
+          "seeded_score": 77.0
         },
         {
           "wallet": "0x5300000000000000000000000000000000000004",
           "expected_risky": true,
-          "model_score": 83.0,
+          "model_score": 72.0,
           "headline_score": 83.0,
           "risk_level": "HIGH",
           "recommended_action": "BLOCK_WALLET",
-          "evidence_id": "8518f4e9-9355-4a9b-ab44-19243075f81c"
+          "evidence_id": "d28a8858-9cca-4d35-99b6-7619db8a187b",
+          "detection_count": 1,
+          "seeded_score": 83.0
         }
       ],
-      "duration_ms": 353
+      "duration_ms": 6151
     }
   ]
 }

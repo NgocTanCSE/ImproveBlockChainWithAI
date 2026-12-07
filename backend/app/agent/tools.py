@@ -64,6 +64,8 @@ def _fetch_transactions(session: Any, wallet_address: str) -> List[Dict[str, Any
             item = {c: getattr(row, c) for c in cols}
             item["from_address"] = (item.get("from_address") or "").lower()
             item["to_address"] = (item.get("to_address") or "").lower()
+            # Make the unit explicit before the value becomes a float.
+            item["value_wei"] = float(item.get("value") or 0)
             value = item.get("value")
             if value is not None:
                 # Coerce SQLAlchemy DECIMAL to float once, at the boundary.
@@ -86,19 +88,17 @@ class RiskToolRegistry:
             engine = MultiAgentDetectionEngine(database_session=session)
             txs = _fetch_transactions(session, wallet_address)
             risk = engine.analyze_wallet(wallet_address=wallet_address, transactions=txs)
-           
-           
-            try:
-                raw = engine._build_local_insight(
-                    risk.get("final_risk", {}),
-                    risk.get("deep_scan_results"),
-                    risk.get("wallet_age_days", 0),
-                )
-                insight = raw[0] if isinstance(raw, (tuple, list)) and raw else (raw or "")
-            except Exception:
-                insight = f"Phân tích {wallet_address}: {risk}" if risk else f"Không có dữ liệu cho {wallet_address}."
-            return {"wallet": wallet_address, "risk": risk, "insight": str(insight or "").strip(), "ok": True}
-        except Exception as e: 
+            # `analyze_wallet` already returns `ai_insight`; the previous lookup
+            # read a non-existent nested `final_risk` key and then formatted the
+            # entire risk dict into the answer.
+            insight = risk.get("ai_insight") or ""
+            return {
+                "wallet": wallet_address,
+                "risk": risk,
+                "insight": str(insight).strip(),
+                "ok": True,
+            }
+        except Exception as e:
             logger.warning(f"analyze_wallet tool failed for {wallet_address}: {e}")
             return {"wallet": wallet_address, "risk": None, "insight": None, "ok": False, "error": str(e)}
 

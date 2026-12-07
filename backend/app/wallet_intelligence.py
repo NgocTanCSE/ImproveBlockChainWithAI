@@ -222,6 +222,9 @@ def _tx_payload(tx: Transaction) -> Dict[str, Any]:
         "tx_hash": tx.tx_hash,
         "from_address": (tx.from_address or "").lower(),
         "to_address": (tx.to_address or "").lower(),
+        # Explicit wei keeps the unit unambiguous after the value becomes a
+        # float; the detectors must never guess wei vs ETH from magnitude.
+        "value_wei": float(tx.value or 0),
         "value": float(tx.value or 0),
         "timestamp": tx.timestamp,
         "chain_id": tx.chain_id or "ethereum",
@@ -264,10 +267,66 @@ def _load_transactions(
     )
 
 
+def _load_neighbourhood(
+    session: Session,
+    address: str,
+    direct: Sequence[Transaction],
+    *,
+    limit: int = 300,
+    window_days: int = 365,
+) -> List[Transaction]:
+    """Load one hop of counterparties around ``address``.
+
+    Relational typologies need both sides of an edge. Structuring fan-in, a
+    pass-through gateway and a value-preserving wash cycle are all invisible
+    when the scan only sees the target's own rows; the ring members each see a
+    single leg. This fetches what the direct counterparties did around the same
+    window, bounded so a hub wallet cannot pull the whole ledger into memory.
+
+    Only counterparties that appear in the target's own rows are followed, so
+    the result is a neighbourhood, not a graph expansion.
+    """
+    counterparties = {
+        (tx.from_address or "").lower()
+        for tx in direct
+        if (tx.from_address or "").lower() not in ("", address)
+    } | {
+        (tx.to_address or "").lower()
+        for tx in direct
+        if (tx.to_address or "").lower() not in ("", address)
+    }
+    if not counterparties:
+        return []
+
+    cutoff = _utcnow() - timedelta(days=max(1, window_days))
+    rows = (
+        session.query(Transaction)
+        .filter(
+            or_(
+                Transaction.from_address.in_(counterparties),
+                Transaction.to_address.in_(counterparties),
+            ),
+            or_(Transaction.timestamp.is_(None), Transaction.timestamp >= cutoff),
+        )
+        .order_by(Transaction.timestamp.desc().nullslast())
+        .limit(max(0, limit))
+        .all()
+    )
+    seen = {tx.id for tx in direct}
+    return [row for row in rows if row.id not in seen]
+
+
 def _confidence(result: Dict[str, Any], tx_count: int) -> float:
+    """Confidence in the *decision*, in [0, 1].
+
+    Only an ML verdict the runtime is allowed to act on contributes its margin.
+    Shadow-mode ML does not drive the score, so using its margin reported high
+    confidence for a verdict that came entirely from heuristics (and vice
+    versa). Fall back to the evidence-based estimate in that case.
+    """
     breakdown = result.get("breakdown") or {}
     ml = breakdown.get("ml_prediction") or {}
-    if ml.get("ml_available"):
+    if ml.get("ml_available") and ml.get("ml_decision_eligible"):
         return round(max(0.0, min(1.0, _num(ml.get("ml_confidence")))), 4)
     detected = sum(
         1
@@ -296,15 +355,15 @@ def _english_insight(
             parts.append(f"{label} ({_num(info.get('confidence')) * 100:.0f}% confidence)")
 
     ml = breakdown.get("ml_prediction") or {}
-    if ml.get("ml_available"):
+    # Only an eligible ML verdict is a signal. A shadow-mode probability is
+    # context and must not appear in "from N signal(s)" for a 0-score wallet.
+    if ml.get("ml_available") and ml.get("ml_decision_eligible"):
         parts.append(f"ML fraud probability {_num(ml.get('ml_score')):.1f}%")
 
     if deep_scan:
         indicators = deep_scan.get("risk_indicators") or {}
         if indicators.get("high_frequency_cycles"):
             parts.append("rapid transaction cycles")
-        if indicators.get("centralized_funding"):
-            parts.append("centralized funding source")
         cycles = deep_scan.get("cycles") or []
         if cycles:
             parts.append(f"{len(cycles)} return cycle(s)")
@@ -809,7 +868,16 @@ def scan_wallet(
             limit=tx_limit,
             window_days=window_days,
         )
-        transactions = [_tx_payload(tx) for tx in db_txs]
+        # Relational typologies (structuring fan-in, pass-through gateways,
+        # value-preserving wash cycles) need the counterparties' rows too. One
+        # hop, bounded, and without duplicating the direct rows.
+        neighbours = _load_neighbourhood(
+            session,
+            normalized,
+            db_txs,
+            window_days=window_days,
+        )
+        transactions = [_tx_payload(tx) for tx in list(db_txs) + list(neighbours)]
 
         # Imported lazily: keeps app boot cheap and avoids a circular import.
         from ai.ai_engine import MultiAgentDetectionEngine

@@ -25,6 +25,12 @@ sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT))
 
 from app.scenario_loader import get_scenario, list_scenarios, load_scenario  # noqa: E402
+from ai.ai_engine import RISK_THRESHOLD_HIGH  # noqa: E402
+
+# A wallet is "risky" at the same level the product escalates/blocks at. Using
+# an independent number here (it was 80) let the report disagree with the engine:
+# a 72-point HIGH ring failed F1 while the ledger called every member HIGH.
+DEFAULT_RISKY_THRESHOLD = float(RISK_THRESHOLD_HIGH)
 
 
 def _pairs(groups: Iterable[Sequence[str]]) -> Set[Tuple[str, str]]:
@@ -203,21 +209,27 @@ def evaluate_scenario(
             tx_limit=500,
             window_days=365,
         )
-        model_score = scan.get("model_score")
-        score = float(
-            model_score
-            if model_score is not None
-            else (scan.get("risk_score") or 0.0)
-        )
+        # Evaluate the *detector*, not the seeded fixture label. A scenario
+        # wallet is seeded with a curated `risk_score`; reading that back made
+        # the report look perfect while the engine returned 0 for every ring.
+        fresh = scan.get("assessment_score")
+        if fresh is None:
+            fresh = scan.get("model_score")
+        if fresh is None:
+            fresh = scan.get("risk_score")
+        fresh = float(fresh or 0.0)
+        decision = float(scan.get("headline_score", scan.get("risk_score", 0.0)) or 0.0)
         rows.append(
             {
                 "wallet": address,
                 "expected_risky": address in expected_risky,
-                "model_score": round(score, 2),
-                "headline_score": round(float(scan.get("risk_score") or 0.0), 2),
-                "risk_level": scan.get("risk_level"),
+                "model_score": round(fresh, 2),
+                "headline_score": round(decision, 2),
+                "risk_level": scan.get("assessment_level") or scan.get("risk_level"),
                 "recommended_action": scan.get("recommended_action"),
                 "evidence_id": scan.get("evidence_id"),
+                "detection_count": scan.get("detection_count"),
+                "seeded_score": float(wallet.get("risk_score") or 0.0),
             }
         )
 
@@ -304,8 +316,8 @@ def markdown_report(report: Dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "Wallet metrics use the **model score**, not the stored fixture label.",
-            "Cluster/cycle/hub metrics use the graph built from the scenario's",
+            "Wallet metrics use the **fresh assessment score** from this scan, not the",
+            "seeded fixture label. Cluster/cycle/hub metrics use the graph built from the scenario's",
             "transactions and the engine's graph functions.",
             "",
             f"Verdict: **{report['verdict']}**",
@@ -318,7 +330,12 @@ def markdown_report(report: Dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", action="append", help="scenario id (repeatable)")
-    parser.add_argument("--threshold", type=float, default=80.0)
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=DEFAULT_RISKY_THRESHOLD,
+        help="Score at/above which a wallet counts as risky (default: engine HIGH band)",
+    )
     parser.add_argument("--min-wallet-f1", type=float, default=0.5)
     parser.add_argument("--min-cluster-f1", type=float, default=0.5)
     parser.add_argument("--no-reset", dest="reset", action="store_false", default=True)

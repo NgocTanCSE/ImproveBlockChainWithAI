@@ -11,6 +11,8 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 WEI_TO_ETH_CONVERSION = 10**18
+# 1e12 wei = 1e-6 ETH. Below this a bare value is dust whichever unit it is in.
+DUST_WEI = 10**12
 
 
 def extract_transaction_features(wallet_address: str, transactions: List[Dict[str, Any]]) -> pd.DataFrame:
@@ -135,6 +137,27 @@ def _normalize_value(value: Any) -> float:
     return 0.0
 
 
+def _transaction_value_eth(tx: Dict[str, Any]) -> float:
+    """Return the transaction value in ETH without magnitude guessing.
+
+    The old heuristic treated any bare value above 1000 as wei, so a
+    ``500``-wei dust transfer became ``500 ETH`` and a ``1001``-wei transfer
+    became ``0.000000000000001 ETH``. Callers that know the unit pass
+    ``value_wei``/``value_eth``; only unknown legacy input falls back.
+    """
+    if tx.get('value_wei') is not None:
+        return _normalize_value(tx.get('value_wei')) / WEI_TO_ETH_CONVERSION
+    if tx.get('value_eth') is not None:
+        return _normalize_value(tx.get('value_eth'))
+    value = tx.get('value', 0)
+    numeric = _normalize_value(value)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return numeric / WEI_TO_ETH_CONVERSION
+    if numeric >= DUST_WEI:
+        return numeric / WEI_TO_ETH_CONVERSION
+    return numeric
+
+
 def _categorize_transactions(
     transactions: List[Dict[str, Any]],
     target_address: str
@@ -147,14 +170,7 @@ def _categorize_transactions(
         from_addr = (tx.get('from_address') or '').lower()
         to_addr = (tx.get('to_address') or '').lower()
 
-       
-        value_raw = _normalize_value(tx.get('value', 0))
-
-       
-        if value_raw > 1000:
-            eth_value = value_raw / WEI_TO_ETH_CONVERSION
-        else:
-            eth_value = value_raw
+        eth_value = _transaction_value_eth(tx)
 
         tx_with_eth = {
             **tx,
@@ -206,17 +222,35 @@ def _calculate_time_features(
 
 
 def _parse_timestamp(timestamp: Any) -> datetime:
-    """Parse timestamp from various formats."""
+    """Parse a timestamp to an aware UTC datetime.
+
+    Mixing naive (unix int) and aware (ISO string) values crashed
+    ``sorted()`` with "can't compare offset-naive and offset-aware datetimes",
+    which turned a whole scan's ML features into zeros. Every branch now
+    returns aware UTC.
+    """
     if isinstance(timestamp, datetime):
-        return timestamp
+        dt = timestamp
     elif isinstance(timestamp, str):
         try:
-            return datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            dt = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
         except (ValueError, TypeError):
             return datetime.now(timezone.utc)
+    elif isinstance(timestamp, bool):
+        return datetime.now(timezone.utc)
     elif isinstance(timestamp, (int, float)):
-        return datetime.fromtimestamp(timestamp)
-    return datetime.now(timezone.utc)
+        seconds = float(timestamp)
+        if seconds > 1e12:  # milliseconds since epoch
+            seconds /= 1000.0
+        try:
+            dt = datetime.fromtimestamp(seconds, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return datetime.now(timezone.utc)
+    else:
+        return datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _calculate_average_time_gap(transactions: List[Dict[str, Any]]) -> float:

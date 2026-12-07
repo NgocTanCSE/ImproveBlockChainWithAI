@@ -83,7 +83,13 @@ def _signals_from_details(details: Mapping[str, Any]) -> list[RiskSignal]:
             RiskSignal(
                 key="ml_prediction",
                 label="ML fraud probability",
-                detected=not bool(ml.get("ml_decision_eligible", True)),
+                # "Detected" means the model is allowed to drive a decision and
+                # says fraud. A shadow-mode probability is context only; marking
+                # it detected made a 0-score wallet show "1/4 signals".
+                detected=bool(
+                    ml.get("ml_decision_eligible")
+                    and ml.get("ml_direction") == "fraud"
+                ),
                 confidence=round(float(ml.get("ml_confidence") or 0.0), 4),
                 source="ml",
             )

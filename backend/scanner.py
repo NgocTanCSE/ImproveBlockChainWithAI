@@ -230,6 +230,8 @@ def scan_wallet(session: Session, wallet_address: str) -> Optional[dict]:
                 {"tx_hash": tx.tx_hash,
                  "from_address": (tx.from_address or "").lower(),
                  "to_address": (tx.to_address or "").lower(),
+                 # Explicit wei, so a float value cannot be re-read as ETH.
+                 "value_wei": float(tx.value or 0),
                  "value": float(tx.value or 0), "block_number": tx.block_number,
                  "timestamp": tx.timestamp, "chain": tx.chain_id or "ethereum",
                  "chain_id": tx.chain_id or "ethereum",

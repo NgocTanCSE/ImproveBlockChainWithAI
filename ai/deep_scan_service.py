@@ -1,112 +1,101 @@
+"""Deep scan: value-aware cycles and one-hop fund tracing for the wallet page.
+
+Two bugs here were user-visible:
+
+* ``trace_back_funds`` summed raw ``value`` and labelled the result ``ETH``.
+  Database rows are wei, so a 0.25 ETH transfer displayed as
+  ``250000000000000000.0000 ETH``.
+* ``detect_cycles`` matched *any* A→B then B→A pair within an hour, including
+  refunds where the return leg was 3% of the send. Cycles now reuse the
+  value-preserving detector so "cycle" means what an analyst expects.
+"""
+
 import logging
-from typing import List, Dict, Any, Optional
-from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Sequence
+
+from ai import graph_patterns as graph
 
 logger = logging.getLogger(__name__)
 
 
-def _coerce_datetime(value):
-    """Best-effort conversion of a timestamp to an aware UTC datetime.
-
-    Accepts ``datetime``, unix seconds/milliseconds (int/float), or an ISO
-    string. Returns ``None`` when the value cannot be interpreted.
-    """
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        dt = value
-    elif isinstance(value, bool):
-        return None
-    elif isinstance(value, (int, float)):
-        ts = float(value)
-        if ts > 1e12:  # milliseconds since epoch
-            ts /= 1000.0
-        dt = datetime.fromtimestamp(ts, tz=timezone.utc)
-    elif isinstance(value, str):
-        try:
-            dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
-        except ValueError:
-            return None
-    else:
-        return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt
-
-
 class DeepScanService:
-    """
-    Advanced security scanning service for blockchain transaction patterns.
-    Implements complex detection logic like Cycle Detection and Trace-back.
-    """
+    """Advanced security scanning for the wallet drill-down view."""
 
     @staticmethod
-    def detect_cycles(transactions: List[Dict[str, Any]], target_address: str, time_window_seconds: int = 3600) -> List[Dict[str, Any]]:
-        """
-        Detect cyclic transaction patterns (A -> B -> A) within a time window.
-        Formula: Cycle = ∃(A →_(t_1) B →_(t_2) A) where |t_2-t_1| < time_window
-        """
-        cycles = []
-        target_address = target_address.lower()
+    def detect_cycles(
+        transactions: Sequence[Dict[str, Any]],
+        target_address: str,
+        time_window_seconds: int = 3600,
+    ) -> List[Dict[str, Any]]:
+        """Return value-preserving cycles through ``target_address``.
 
-       
-        outgoing = [tx for tx in transactions if tx.get('from_address', '').lower() == target_address]
-        incoming = [tx for tx in transactions if tx.get('to_address', '').lower() == target_address]
+        ``time_window_seconds`` is kept for API compatibility; the shared
+        detector uses an hour-scale window because a real wash ring spans
+        minutes, not the whole history.
+        """
+        hours = max(time_window_seconds, 60) / 3600.0
+        return graph.value_preserving_cycles(
+            transactions,
+            target_address,
+            window_hours=hours,
+        )
 
-        for out_tx in outgoing:
-            dest = out_tx.get('to_address', '').lower()
-            t1 = _coerce_datetime(out_tx.get('timestamp'))
-            if t1 is None:
+    @staticmethod
+    def trace_back_funds(
+        transactions: Sequence[Dict[str, Any]],
+        target_address: str,
+        depth: int = 3,
+    ) -> Dict[str, Any]:
+        """Aggregate incoming funds per direct sender, in ETH.
+
+        This is deliberately one hop: "primary sources" means the wallets that
+        actually paid this one, not a full historical trace, which the stored
+        transaction window cannot support.
+        """
+        target_address = (target_address or "").lower()
+        sources: Dict[str, float] = {}
+        counts: Dict[str, int] = {}
+        for tx in transactions or []:
+            if (tx.get("to_address") or "").lower() != target_address:
                 continue
+            source = (tx.get("from_address") or "").lower()
+            if not source or source == target_address:
+                continue
+            amount = graph.value_eth(tx)
+            if amount <= 0:
+                continue
+            sources[source] = sources.get(source, 0.0) + amount
+            counts[source] = counts.get(source, 0) + 1
 
-            for in_tx in incoming:
-                src = in_tx.get('from_address', '').lower()
-                if src == dest:
-                    t2 = _coerce_datetime(in_tx.get('timestamp'))
-                    if t2 is None:
-                        continue
-
-                    time_diff = abs((t2 - t1).total_seconds())
-                    if time_diff < time_window_seconds:
-                        cycles.append({
-                            "type": "CYCLE",
-                            "counterparty": dest,
-                            "out_tx": out_tx.get('tx_hash'),
-                            "in_tx": in_tx.get('tx_hash'),
-                            "time_diff_seconds": time_diff,
-                            "value": out_tx.get('value')
-                        })
-        
-        return cycles
-
-    @staticmethod
-    def trace_back_funds(transactions: List[Dict[str, Any]], target_address: str, depth: int = 3) -> Dict[str, Any]:
-        """
-        Perform a simplified trace-back of funds to identify ultimate sources.
-        """
-        sources = {}
-        target_address = target_address.lower()
-
-        for tx in transactions:
-            if tx.get('to_address', '').lower() == target_address:
-                src = tx.get('from_address', '').lower()
-                sources[src] = sources.get(src, 0) + float(tx.get('value', 0) or 0)
-
+        ordered = sorted(sources.items(), key=lambda item: item[1], reverse=True)
         return {
             "address": target_address,
-            "primary_sources": sorted(sources.items(), key=lambda x: x[1], reverse=True)[:depth],
-            "total_traced_value": sum(sources.values())
+            "primary_sources": [(address, round(value, 8)) for address, value in ordered[:depth]],
+            "total_traced_value": round(sum(sources.values()), 8),
+            "source_payment_counts": {address: counts[address] for address, _ in ordered[:depth]},
         }
 
-    def perform_deep_scan(self, transactions: List[Dict[str, Any]], target_address: str) -> Dict[str, Any]:
-        """
-        Execute all deep scan modules and aggregate results.
-        """
-        logger.info(f"Starting deep scan for {target_address} across {len(transactions)} transactions")
-        
+    def perform_deep_scan(
+        self,
+        transactions: Sequence[Dict[str, Any]],
+        target_address: str,
+    ) -> Dict[str, Any]:
+        """Run every deep-scan module and aggregate the findings."""
+        from datetime import datetime, timezone
+
         cycles = self.detect_cycles(transactions, target_address)
         trace_back = self.trace_back_funds(transactions, target_address)
-        
+
+        source_counts = trace_back.get("source_payment_counts") or {}
+        # "Centralized funding" is a honeypot/funnel signature: one wallet
+        # funding the target *repeatedly*. A single paycheck from one employer
+        # is normal inbound flow, not concentration, so a lone payment does not
+        # trigger it.
+        concentrated = (
+            len(source_counts) == 1
+            and next(iter(source_counts.values())) >= 2
+            and trace_back["total_traced_value"] > 0
+        )
         return {
             "wallet": target_address,
             "scan_timestamp": datetime.now(timezone.utc).isoformat(),
@@ -115,6 +104,6 @@ class DeepScanService:
             "trace_back": trace_back,
             "risk_indicators": {
                 "high_frequency_cycles": len(cycles) > 5,
-                "centralized_funding": len(trace_back["primary_sources"]) == 1 and trace_back["total_traced_value"] > 0
-            }
+                "centralized_funding": concentrated,
+            },
         }

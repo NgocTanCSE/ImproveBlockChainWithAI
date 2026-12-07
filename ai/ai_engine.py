@@ -8,7 +8,7 @@ import re
 import threading
 import warnings
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Any, Tuple, Optional
+from typing import Dict, List, Any, Optional, Set
 from collections import defaultdict
 
 import pandas as pd
@@ -17,6 +17,7 @@ import joblib
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from ai import graph_patterns as graph
 from ai.feature_extractor import extract_transaction_features
 from app.core.config import (
     MODEL_DIRECTORY,
@@ -41,47 +42,29 @@ def _num(value: Any, default: float = 0.0) -> float:
     — silently disabling structuring and honeypot detection in production. This
     helper is the single conversion point so every detector sees a float.
     """
-    if value is None:
-        return default
-    if isinstance(value, bool):
-        return float(value)
-    if isinstance(value, (int, float)):
-        return float(value)
-    if hasattr(value, "item"):  # numpy scalar (np.float64, np.int64, ...)
-        try:
-            return float(value.item())
-        except (TypeError, ValueError):
-            return default
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return default
+    return graph._num(value, default)
 
 
 def _value_wei(tx: Dict[str, Any]) -> float:
-    """Return a transaction value in wei.
+    """Transaction value in wei.
 
-    DB rows always carry wei. Legacy fixtures carry ETH as a float. The unit is
-    derived explicitly: integers are wei, floats at or above ``DUST_WEI`` are wei,
-    and smaller floats are ETH. Callers that know the unit can pass ``value_wei``
-    or ``value_eth`` to bypass the inference.
+    Delegates to :mod:`ai.graph_patterns`, which prefers the explicit
+    ``value_wei``/``value_eth`` keys the pipeline now sets. Unit guessing is only
+    a compatibility fallback for legacy callers.
     """
-    if tx.get("value_wei") is not None:
-        return _num(tx.get("value_wei"))
-    if tx.get("value_eth") is not None:
-        return _num(tx.get("value_eth")) * WEI_PER_ETH
-    value = tx.get("value", 0)
-    numeric = _num(value)
-    if isinstance(value, int) and not isinstance(value, bool):
-        return numeric
-    if numeric >= DUST_WEI:
-        return numeric
-    return numeric * WEI_PER_ETH
+    return graph.value_wei(tx)
 
 
 def _value_eth(tx: Dict[str, Any]) -> float:
     """Return a transaction value in ETH."""
-    return _value_wei(tx) / WEI_PER_ETH
+    return graph.value_eth(tx)
+
+
+def _touches(tx: Dict[str, Any], address: str) -> bool:
+    return (
+        (tx.get("from_address") or "").lower() == address
+        or (tx.get("to_address") or "").lower() == address
+    )
 
 
 class MLRiskPredictor:
@@ -535,25 +518,34 @@ class MultiAgentDetectionEngine:
                                   "ml_reason": "No address provided"},
             }}
         normalized_address = wallet_address.lower()
+        analysed = list(transactions or [])
+        # Transactions that touch this wallet. The pipeline may hand us a bounded
+        # one-hop neighbourhood so relational typologies are visible; per-wallet
+        # signals (age, frequency) must still only look at the wallet's own rows.
+        own_transactions = [tx for tx in analysed if _touches(tx, normalized_address)]
 
-        # Calculate wallet age from transactions only when the caller did not
-        # supply one; an explicit 0 (brand-new wallet) must be preserved.
-        if wallet_age_days is None and transactions:
-            wallet_age_days = self._calculate_wallet_age(transactions)
+        # Calculate wallet age from the wallet's own activity only when the
+        # caller did not supply one; an explicit 0 (brand-new wallet) must be
+        # preserved.
+        if wallet_age_days is None and own_transactions:
+            wallet_age_days = self._calculate_wallet_age(own_transactions)
         if wallet_age_days is None:
             wallet_age_days = 365
 
-        # Run all detection agents
-        laundering_result = self.detect_money_laundering(transactions, normalized_address)
-        wt_result = self.detect_wash_trading(transactions, normalized_address)
+        # Run all detection agents. They receive the whole analysed set so the
+        # relational patterns (fan-in, pass-through, cycles) can see both sides
+        # of each edge, and filter to the target internally.
+        laundering_result = self.detect_money_laundering(analysed, normalized_address)
+        wt_result = self.detect_wash_trading(analysed, normalized_address)
         scam_result = self.detect_scam_behavior(
-            transactions,
+            analysed,
             normalized_address,
             wallet_age_days
         )
 
-        # Run ML-based prediction
-        ml_prediction = self.ml_predictor.predict_risk(normalized_address, transactions)
+        # Run ML-based prediction. The extractor only uses rows that touch the
+        # target, so neighbourhood rows cannot leak into the feature vector.
+        ml_prediction = self.ml_predictor.predict_risk(normalized_address, analysed)
 
         # Aggregate risk score (blend heuristics + ML)
         final_risk = self.aggregate_risk(
@@ -561,65 +553,31 @@ class MultiAgentDetectionEngine:
             wt_result=wt_result,
             scam_result=scam_result,
             ml_prediction=ml_prediction,
-            transactions=transactions
+            transactions=analysed
         )
 
-        # Step 5: Advanced AI Analyst Reasoning (using Cloudflare Workers AI API)
-        final_risk['suggested_actions'] = []
+        # The deep scan is local and cheap, and its cycle/trace-back output is
+        # the evidence for the relational signals. It used to run only when the
+        # score was already >=40 - i.e. only after the pattern it was supposed
+        # to detect had already been missed. A clean-looking wallet in a 4-hop
+        # ring scored 0 and never got scanned at all.
         deep_scan_results = None
-        
-        # Trigger deep scan if risk is significant
-        if final_risk['total_score'] >= 40 or final_risk['detection_count'] > 0:
-            try:
-                from ai.deep_scan_service import DeepScanService
-                deep_scanner = DeepScanService()
-                deep_scan_results = deep_scanner.perform_deep_scan(transactions, normalized_address)
-                final_risk['deep_scan'] = deep_scan_results
-            except Exception as scan_error:
-                logger.warning("Deep scan unavailable: %s", scan_error)
-                final_risk['deep_scan'] = None
+        try:
+            from ai.deep_scan_service import DeepScanService
+            deep_scanner = DeepScanService()
+            deep_scan_results = deep_scanner.perform_deep_scan(analysed, normalized_address)
+        except Exception as scan_error:  # pragma: no cover - never break a scan
+            logger.warning("Deep scan unavailable: %s", scan_error)
+        final_risk['deep_scan'] = deep_scan_results
 
-        if final_risk['total_score'] >= 20 or final_risk['detection_count'] > 0:
-            logger.info(f"Building LOCAL insight for {normalized_address[:10]}... (Cloudflare Workers AI chat-only)")
-            
-            # Tối ưu hóa: Tạo bản tóm tắt giao dịch thay vì gửi JSON thô
-            total_sent = sum(float(tx.get('value', 0)) for tx in transactions if tx.get('from_address', '').lower() == normalized_address)
-            total_received = sum(float(tx.get('value', 0)) for tx in transactions if tx.get('to_address', '').lower() == normalized_address)
-            
-            # Lấy 5 giao dịch lớn nhất để AI chú ý
-            top_txs = sorted(transactions, key=lambda x: float(x.get('value', 0)), reverse=True)[:5]
-            top_txs_summary = "\n".join([f"- Tx {tx.get('tx_hash', 'N/A')[:10]}: {float(tx.get('value', 0))/10**18:.4f} ETH" for tx in top_txs])
-
-            summary_str = f"""
-            - Tổng giao dịch: {len(transactions)}
-            - Tuổi ví: {wallet_age_days} ngày
-            - Tổng gửi: {total_sent/10**18:.4f} ETH
-            - Tổng nhận: {total_received/10**18:.4f} ETH
-            - Top giao dịch giá trị cao:
-            {top_txs_summary}
-            - Kết quả quét sâu: {json.dumps(deep_scan_results, ensure_ascii=False) if deep_scan_results else "Không có"}
-            """
-
-            # LOCAL (offline) insight builder - replaces Cloudflare Workers AI analyze_threat.
-            # Cloudflare Workers AI LLM is now CHAT-only (main.py). Derives ai_insight +
-            # suggested_actions from the LOCAL breakdown + deep_scan (zero external).
-            local_insight, local_actions = self._build_local_insight(
-                final_risk, deep_scan_results, wallet_age_days)
-            final_risk['ai_insight'] = local_insight
-            final_risk['suggested_actions'] = local_actions
-        else:
-            final_risk['ai_insight'] = "Vòng ngoài chưa phát hiện dấu hiệu rủi ro đáng kể. Ví có vẻ an toàn."
-
-        # Always return an actionable recommendation. Previously LOW-risk
-        # wallets came back with suggested_actions=[] because only the insight
-        # branch (score >= 20) populated it.
-        if not final_risk.get('suggested_actions'):
-            _level = str(final_risk.get('risk_level', 'LOW'))
-            final_risk['suggested_actions'] = (
-                ['BLOCK_WALLET'] if _level in ('HIGH', 'CRITICAL')
-                else ['ESCALATE'] if _level == 'MEDIUM'
-                else ['MONITOR']
-            )
+        local_insight, local_actions = self._build_local_insight(
+            final_risk, deep_scan_results, wallet_age_days)
+        final_risk['ai_insight'] = local_insight
+        final_risk['suggested_actions'] = local_actions
+        final_risk['wallet_age_days'] = wallet_age_days
+        final_risk['analysed_transaction_count'] = len(analysed)
+        final_risk['wallet_transaction_count'] = len(own_transactions)
+        final_risk['used_neighbourhood'] = len(analysed) > len(own_transactions)
 
         logger.info(
             f"Risk analysis complete for {normalized_address[:10]}... "
@@ -629,10 +587,13 @@ class MultiAgentDetectionEngine:
         return final_risk
 
     def _build_local_insight(self, final_risk: Dict[str, Any], deep_scan_results, wallet_age_days):
-        """Local (offline) NLG insight builder - replaces Cloudflare Workers AI analyze_threat.
-        Derives a human-readable ai_insight + rule-driven suggested_actions from
-        the local heuristic/ML breakdown + deep_scan. ZERO external requests.
-        Returns (ai_insight: str, suggested_actions: list[str])."""
+        """Local (offline) insight builder. ZERO external requests.
+
+        Returns an English analyst sentence plus the rule-driven action. The
+        insight is rendered directly in the console, so it must not switch
+        language based on the score (a LOW wallet used to come back in
+        Vietnamese while every other result was English).
+        """
         breakdown = final_risk.get('breakdown', {}) or {}
         score = float(final_risk.get('total_score', 0.0) or 0.0)   # 0..100 scale
         level = str(final_risk.get('risk_level', 'LOW'))
@@ -642,26 +603,48 @@ class MultiAgentDetectionEngine:
             if not isinstance(info, dict):
                 continue
             if cat == 'ml_prediction':
-                # ml_score is already a 0-100 score (probability * 100).
-                # The old code multiplied by 100 again -> "3069%".
-                if info.get('ml_available') and _num(info.get('ml_score', 0)) > 0:
+                # A shadow-mode probability is context, not a finding: listing
+                # it under "from N signal(s)" contradicted a 0-score verdict.
+                if (
+                    info.get('ml_available')
+                    and info.get('ml_decision_eligible')
+                    and _num(info.get('ml_score', 0)) > 0
+                ):
                     reasons.append(f"ML fraud probability ({_num(info.get('ml_score', 0)):.1f}%)")
             elif info.get('detected'):
                 conf = float(info.get('confidence', 0) or 0) * 100
                 reasons.append(f"{cat.replace('_', ' ')} ({conf:.0f}%)")
+                for detail in info.get('reasons') or []:
+                    if detail and detail not in reasons:
+                        reasons.append(str(detail))
         if deep_scan_results:
-            reasons.append(str(deep_scan_results.get('summary', 'deep scan flagged anomalies')))
+            indicators = deep_scan_results.get('risk_indicators') or {}
+            cycles = deep_scan_results.get('cycles') or []
+            if cycles:
+                reasons.append(f"{len(cycles)} return cycle(s) through this wallet")
+            if indicators.get('high_frequency_cycles'):
+                reasons.append("rapid cycle trading")
+            if indicators.get('centralized_funding'):
+                reasons.append("single-source funding")
         if reasons:
-            insight = f"Điểm rủi ro {score:.1f}% (Mức {level}) từ {det} tín hiệu; " + "; ".join(reasons)
+            insight = (
+                f"Risk {score:.1f}% ({level}) from {max(det, 1)} signal(s): "
+                + "; ".join(dict.fromkeys(reasons))
+                + "."
+            )
         else:
-            insight = f"Không có tín hiệu rủi ro (score={score:.1f}%, mức {level}). Ví dường như an toàn."
-        if level in ('HIGH', 'CRITICAL') or score >= 80:
+            insight = (
+                f"Risk {score:.1f}% ({level}). No detection agent exceeded its "
+                "threshold in the analysed window."
+            )
+        if level in ('HIGH', 'CRITICAL'):
             actions = ['BLOCK_WALLET']
-        elif level == 'MEDIUM' or score >= 50:
+        elif level == 'MEDIUM':
             actions = ['ESCALATE']
         else:
             actions = ['MONITOR']
         return insight, actions
+
 
     def detect_money_laundering(
         self,
@@ -686,45 +669,90 @@ class MultiAgentDetectionEngine:
         detected = False
         reasons = []
         confidence = 0.0
+        details: Dict[str, Any] = {}
 
-        # Filter outgoing transactions
+        transactions = list(transactions or [])
         outgoing = [
             tx for tx in transactions
-            if tx.get('from_address', '').lower() == target_address
+            if (tx.get('from_address') or '').lower() == target_address
         ]
 
-        if not outgoing:
-            return {
-                'detected': False,
-                'confidence': 0.0,
-                'reasons': []
-            }
-
-        # Pattern 1: Structuring detection
-        structuring_detected = self._detect_structuring(outgoing)
-        if structuring_detected:
+        # Pattern 1: Structuring. Two independent legs, because smurfing can be
+        # observed from either side of the relationship:
+        #  * repeated sends: this wallet splits similar amounts to one recipient;
+        #  * fan-in: many distinct senders pay this wallet near-identical amounts.
+        repeated = graph.repeated_sends(outgoing)
+        if repeated:
             detected = True
-            reasons.append("Structuring: Multiple similar transactions in short timeframe")
+            reasons.append(
+                "Structuring: repeated similar payments to "
+                + ", ".join(graph.short_address(address) for address in list(repeated)[:3])
+            )
             confidence = max(confidence, 0.85)
+            details['structuring_repeated'] = repeated
 
-        # Pattern 2: Mixer interaction
+        fan_in = graph.fan_in_structuring(transactions)
+        if target_address in fan_in:
+            hit = fan_in[target_address]
+            detected = True
+            reasons.append(
+                f"Structuring: {hit['sender_count']} senders paid near-equal amounts "
+                f"within {hit.get('window_minutes', 60) or 60} minutes"
+            )
+            confidence = max(confidence, 0.85)
+            details['structuring_fan_in'] = {target_address: hit}
+
+        # Pattern 2: Mixer usage (outbound to a known mixer).
         mixer_detected = self._detect_mixer_usage(outgoing)
         if mixer_detected:
             detected = True
             reasons.append("Mixer interaction: address category=mixer")
             confidence = max(confidence, 0.95)
+            details['mixer'] = True
 
-        # Pattern 3: Cross-chain hopping (value + time + multiple chains)
+        # Pattern 3: Pass-through gateway — several senders in, one concentrated
+        # outbound. This is what makes a gateway wallet risky even though it only
+        # sent one transaction and matches no repeated-send pattern.
+        gateways = graph.pass_through(transactions)
+        if target_address in gateways:
+            hit = gateways[target_address]
+            detected = True
+            reasons.append(
+                f"Pass-through: {hit['sender_count']} senders in, "
+                f"{hit['forward_ratio'] * 100:.0f}% forwarded"
+            )
+            confidence = max(confidence, 0.85)
+            details['pass_through'] = {target_address: hit}
+
+        # Pattern 4: Structuring-ring participant. A smurf only sends one small
+        # payment, so no per-wallet pattern fires; the risk is that it is one of
+        # several wallets feeding the same hub with near-equal amounts. Limited
+        # to an already-verified fan-in ring so a single payment to a mixer does
+        # not brand an ordinary user.
+        participants = graph.smurf_participants(transactions)
+        if target_address in participants:
+            hit = participants[target_address]
+            detected = True
+            reasons.append(
+                f"Structuring network: one of {hit['sender_count']} senders funding "
+                f"{graph.short_address(hit['hub'])}"
+            )
+            confidence = max(confidence, 0.80)
+            details['structuring_participant'] = {target_address: hit}
+
+        # Pattern 5: Cross-chain hopping (value + time + multiple chains).
         chain_hop_detected = self._detect_chain_hopping(transactions, target_address)
         if chain_hop_detected:
             detected = True
             reasons.append("Chain Hopping: rapid cross-chain movement of funds")
             confidence = max(confidence, 0.75)
+            details['chain_hopping'] = True
 
         return {
             'detected': detected,
             'confidence': confidence,
-            'reasons': reasons
+            'reasons': reasons,
+            'details': details,
         }
 
     def detect_wash_trading(
@@ -749,6 +777,12 @@ class MultiAgentDetectionEngine:
         detected = False
         reasons = []
         confidence = 0.0
+        details: Dict[str, Any] = {}
+
+        transactions = list(transactions or [])
+        # Frequency is a property of the wallet's own activity; neighbourhood
+        # rows would inflate it. Pass only this wallet's rows to that check.
+        own_transactions = [tx for tx in transactions if _touches(tx, target_address)]
 
         if not transactions:
             return {
@@ -757,24 +791,42 @@ class MultiAgentDetectionEngine:
                 'reasons': []
             }
 
-        # Pattern 1: Cycle detection
+        # Pattern 1: Value-preserving cycles through this wallet. A genuine wash
+        # ring moves roughly the same amount around the loop; a refund or a
+        # layering chain changes size at each hop and does not match.
+        cycles = graph.value_preserving_cycles(transactions, target_address)
+        if cycles:
+            detected = True
+            longest = max(cycle["hop_count"] for cycle in cycles)
+            reasons.append(
+                f"Cycle Trading: {len(cycles)} value-preserving cycle(s), "
+                f"up to {longest} hops"
+            )
+            confidence = max(confidence, 0.75)
+            details['cycles'] = cycles
+
+        # Pattern 2: Circular flow — this wallet sends to a counterparty that
+        # pays it back within the hour (the direct A->B->A leg).
         cycle_detected = self._detect_cycles(transactions, target_address)
-        if cycle_detected:
+        if cycle_detected and not cycles:
             detected = True
             reasons.append("Cycle Trading: Reciprocal transactions detected")
             confidence = max(confidence, 0.75)
+            details['reciprocal'] = True
 
-        # Pattern 2: High frequency trading
-        high_freq_detected = self._detect_high_frequency(transactions)
+        # Pattern 3: High frequency trading on the wallet's own transactions.
+        high_freq_detected = self._detect_high_frequency(own_transactions)
         if high_freq_detected:
             detected = True
             reasons.append("Bot Behavior: Extremely high transaction frequency")
             confidence = max(confidence, 0.80)
+            details['high_frequency'] = True
 
         return {
             'detected': detected,
             'confidence': confidence,
-            'reasons': reasons
+            'reasons': reasons,
+            'details': details,
         }
 
     def detect_scam_behavior(
@@ -801,6 +853,7 @@ class MultiAgentDetectionEngine:
         detected = False
         reasons = []
         confidence = 0.0
+        details: Dict[str, Any] = {}
 
         # Pattern 1: Honeypot detection (new wallet + large funds)
         honeypot_detected = self._detect_honeypot(
@@ -819,11 +872,30 @@ class MultiAgentDetectionEngine:
             detected = True
             reasons.append("Blacklist Match: Address flagged in database")
             confidence = 1.0  # Absolute certainty
+            details['blacklist'] = True
+
+        # Pattern 3: Layering one hop past a flagged hub. Money that leaves a
+        # mixer/structuring hub within the hour is tainted even when the
+        # receiving wallet looks otherwise clean. One hop only: chaining the
+        # flag further would mark ordinary downstream counterparties.
+        hubs = list(details.get('hubs') or []) + self._flagged_hubs(transactions, target_address)
+        if hubs:
+            hops = graph.layering_hops(transactions, hubs)
+            if target_address in hops:
+                detected = True
+                reasons.append(
+                    "Layering: received from flagged hub "
+                    + ", ".join(graph.short_address(hub) for hub in hubs[:3])
+                    + " and forwarded within the hour"
+                )
+                confidence = max(confidence, 0.80)
+                details['layering'] = sorted(hops)
 
         return {
             'detected': detected,
             'confidence': confidence,
-            'reasons': reasons
+            'reasons': reasons,
+            'details': details,
         }
 
     def aggregate_risk(
@@ -1160,18 +1232,92 @@ class MultiAgentDetectionEngine:
         )
         return total_received_eth > 10.0
 
+    def _flagged_hubs(
+        self,
+        transactions: List[Dict[str, Any]],
+        target_address: str,
+        *,
+        limit: int = 5,
+    ) -> List[str]:
+        """Hubs *around* this wallet that meet a laundering typology.
+
+        A hub is flagged when it collects from several distinct senders and
+        forwards a large share, or when it is explicitly blacklisted. Used to
+        extend risk one hop past a mixer, not to score the hub itself.
+        """
+        transactions = list(transactions or [])
+        candidates: Set[str] = set()
+        for tx in transactions:
+            source = (tx.get('from_address') or '').lower()
+            target = (tx.get('to_address') or '').lower()
+            if source == target_address and target:
+                candidates.add(target)
+            elif target == target_address and source:
+                candidates.add(source)
+
+        candidates -= graph.BURN_ADDRESSES
+        if not candidates:
+            return []
+
+        gateways = graph.pass_through(transactions)
+        fan_in = graph.fan_in_structuring(transactions)
+        hubs = {address for address in candidates if address in gateways or address in fan_in}
+
+        # Resolve blacklist status in one query rather than one per candidate.
+        remaining = candidates - hubs
+        if remaining and self.db_session:
+            try:
+                from app.models.models import Blacklist, Wallet
+
+                blacklisted = {
+                    row[0]
+                    for row in self.db_session.query(Blacklist.address)
+                    .filter(
+                        Blacklist.address.in_(remaining),
+                        Blacklist.is_active.is_(True),
+                    )
+                    .all()
+                }
+                flagged = {
+                    row[0]
+                    for row in self.db_session.query(Wallet.address)
+                    .filter(
+                        Wallet.address.in_(remaining),
+                        Wallet.is_blacklisted.is_(True),
+                    )
+                    .all()
+                }
+                hubs |= blacklisted | flagged
+            except Exception as error:
+                logger.warning("Hub blacklist lookup failed: %s", error)
+
+        return sorted(hubs)[:limit]
+
     def _check_blacklist(self, target_address: str) -> bool:
-        """Check if address is in database blacklist."""
+        """Check the blacklist table and the wallet's own ``is_blacklisted`` flag.
+
+        Scenario seeds and imports set ``wallets.is_blacklisted`` without
+        inserting a ``blacklist`` row, so reading only the table scored a
+        sanctioned mixer gateway at 78 instead of the CRITICAL override.
+        """
         if not self.db_session:
             return False
 
+        address = (target_address or "").lower()
         try:
-            from app.models.models import Blacklist
-            result = self.db_session.query(Blacklist).filter(
-                Blacklist.address == (target_address or "").lower(),
+            from app.models.models import Blacklist, Wallet
+
+            if self.db_session.query(Blacklist).filter(
+                Blacklist.address == address,
                 Blacklist.is_active.is_(True),
-            ).first()
-            return result is not None
+            ).first() is not None:
+                return True
+            wallet = (
+                self.db_session.query(Wallet)
+                .filter(Wallet.address == address)
+                .first()
+            )
+            return bool(wallet and wallet.is_blacklisted)
         except Exception as e:
             logger.warning(f"Blacklist check failed: {e}")
             return False

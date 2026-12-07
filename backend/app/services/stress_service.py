@@ -217,6 +217,8 @@ def _detect_transaction(db: Session, tx_hash: str, from_addr: str,
         "tx_hash": tx_hash,
         "from_address": from_addr,
         "to_address": to_addr,
+        # Explicit wei: the detector must not infer the unit from magnitude.
+        "value_wei": value_wei,
         "value": value_wei,
         "block_number": 0,
         "timestamp": datetime.now(timezone.utc),

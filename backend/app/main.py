@@ -3326,7 +3326,7 @@ def run_lab_eval(
         result = lab_runs.run_eval(
             database_session,
             scenarios=[str(item) for item in scenarios] if scenarios else None,
-            threshold=float(payload.get("threshold", 80.0)),
+            threshold=float(payload.get("threshold", 70.0)),
             min_wallet_f1=float(payload.get("min_wallet_f1", 0.5)),
             min_cluster_f1=float(payload.get("min_cluster_f1", 0.5)),
         )

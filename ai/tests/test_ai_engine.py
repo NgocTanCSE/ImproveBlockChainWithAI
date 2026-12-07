@@ -437,5 +437,19 @@ def test_pipeline_confidence_is_always_unit_interval(db=None):
 
     assert _confidence({}, 1000) <= 1.0
     assert _confidence({"breakdown": {"money_laundering": {"detected": True}}}, 50) <= 1.0
-    result = {"breakdown": {"ml_prediction": {"ml_available": True, "ml_confidence": 0.42}}}
-    assert _confidence(result, 0) == 0.42
+    # Only an eligible ML verdict contributes its margin; shadow-mode ML is
+    # context, not the basis of the decision.
+    eligible = {
+        "breakdown": {
+            "ml_prediction": {"ml_available": True, "ml_decision_eligible": True,
+                              "ml_confidence": 0.42}
+        }
+    }
+    assert _confidence(eligible, 0) == 0.42
+    shadow = {
+        "breakdown": {
+            "ml_prediction": {"ml_available": True, "ml_decision_eligible": False,
+                              "ml_confidence": 0.42}
+        }
+    }
+    assert _confidence(shadow, 0) != 0.42

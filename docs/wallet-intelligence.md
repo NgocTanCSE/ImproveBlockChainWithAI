@@ -58,12 +58,35 @@ là mức rủi ro thường trực.
 
 `POST /wallets/{address}/scan` tự tạo wallet cho địa chỉ chưa từng thấy (`wallet_created=true`) và ghi evidence event; `GET /wallets/{address}/risk` trả `status=never_scanned` thay vì 404.
 
-Scoring v2.1 trong `ai/ai_engine.py`:
+Scoring trong `ai/ai_engine.py` (một thang 0–99):
 
-- Heuristic: mixer 95, scam 85, structuring 78, wash trading 72; cộng 5 nếu ≥2 tín hiệu (cap 99).
-- ML available: `max(0.55*ML + 0.45*heuristic, 0.9*ML nếu ML ≥ 60, heuristic)`.
+- Heuristic từ agent: mixer 95, pass-through/gateway 85, structuring 85, fan-in participant 80,
+  scam/honeypot 70, wash trading 72; cộng 5 nếu ≥2 tín hiệu (cap 99).
 - Blacklist override 99.
-- `_num()` chuẩn hoá `Decimal`/numpy trước mọi detector; `ML confidence` có floor 0.35.
+- ML: chỉ nâng điểm khi `ML_SCORING_MODE=live` **và** validation non-leak đạt 0.7 **và**
+  probability ≥ threshold; khi đó `total = max(heuristic, probability*100)`. Mặc định
+  `shadow` nên ML chỉ hiển thị, không tham gia điểm/chặn.
+- `_num()` chuẩn hoá `Decimal`/numpy trước mọi detector.
+- Developer/analyst xem chi tiết typology trong `ai/graph_patterns.py`.
+
+### Detector quan hệ (relational)
+
+Scan một ví chỉ thấy các giao dịch chạm ví đó, nên các typology quan hệ vô hình nếu
+chỉ nhìn hàng của chính ví. Pipeline nạp thêm **một hop lân cận** (`_load_neighbourhood`,
+có giới hạn) và các detector thuần trong `ai/graph_patterns.py` đánh giá:
+
+- `fan_in_structuring` — nhiều sender khác nhau trả số tiền gần bằng nhau cho một ví
+  trong cửa sổ ngắn (smurf tập trung). Payroll fan-out không khớp.
+- `smurf_participants` — các sender trong vòng fan-in đó, để cả smurf bị đánh dấu chứ
+  không chỉ hub.
+- `pass_through` — nhiều sender vào, một lượng lớn chuyển ra (mixer/gateway).
+- `value_preserving_cycles` — vòng có giá trị gần như không đổi (wash trading); hoàn tiền
+  hay layering đổi giá trị từng hop nên không khớp.
+- `layering_hops` — ví nhận từ hub đã bị cờ và chuyển tiếp trong vòng một giờ (một hop,
+  không lan vô hạn).
+
+`ai/deep_scan_service.py` dùng cùng detector nên "cycle" trên trang ví nghĩa là vòng
+wash thật, và `trace_back` trả ETH chứ không phải wei thô.
 
 ### Sink / burn address
 
@@ -127,7 +150,7 @@ curl -s "http://localhost:8000/wallet/<addr>/transactions?limit=2" | jq '.data.t
 
 ## Hạn chế đã biết
 
-- Artifact RandomForest train bằng scikit-learn 1.9.1, runtime 1.8.0 → `model_health.version_mismatch=true`; UI hiện badge **MODEL DRIFT**. Cần retrain bằng runtime hiện tại hoặc pin version.
-- 490 địa chỉ blacklist và các entity rủi ro (Smurf Mule, Mixer Gateway, …) hiện **không có giao dịch** trong DB, nên không thể demo blacklist override bằng dữ liệu thật.
+- Artifact RandomForest và runtime đều là scikit-learn 1.9.1 → `model_health.version_mismatch=false`. Vấn đề còn lại là **giá trị**: model train trên dataset tổng hợp, `non_leak_auc=0.4792` dưới ngưỡng 0.7, nên `ml_decision_eligible=false` và ML **không** tham gia quyết định (shadow). Điểm đến từ heuristic + graph.
+- 490 địa chỉ blacklist và các entity rủi ro (Smurf Mule, Mixer Gateway, …) hiện **không có giao dịch** trong DB mặc định, nên muốn thấy blacklist override phải nạp scenario (`/ops/lab/scenarios/mixer-gateway/load`) hoặc seed blacklist.
 - Có một địa chỉ sai định dạng `0x5f4f...` (38 ký tự): graph gắn `invalid_address`, UI không tạo link điều hướng.
 - Frontend bake vào Docker image: đổi UI phải `docker compose build app && docker compose up -d app`; backend/ai mount volume nên chỉ cần restart container.

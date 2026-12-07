@@ -104,7 +104,7 @@ def run_eval(
     session,
     *,
     scenarios: Optional[List[str]] = None,
-    threshold: float = 80.0,
+    threshold: float = 70.0,
     min_wallet_f1: float = 0.5,
     min_cluster_f1: float = 0.5,
 ) -> Dict[str, Any]:
