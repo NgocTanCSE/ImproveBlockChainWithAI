@@ -558,12 +558,14 @@ pub fn ScanConsolePanel() -> impl IntoView {
     let busy = data.scan_busy;
     let result = data.scan_result;
     let error = data.scan_error;
+    let tx_limit = data.scan_tx_limit;
+    let window_days = data.scan_window_days;
 
     let run = Callback::new(move |_: web_sys::MouseEvent| {
         if busy.get_untracked() {
             return;
         }
-        let value = address.get_untracked().trim().to_string();
+        let value = address.get_untracked().trim().to_lowercase();
         if !is_scan_address(&value) {
             error.set(Some(
                 "Wallet address must be 0x + 40 hex characters.".to_string(),
@@ -572,9 +574,14 @@ pub fn ScanConsolePanel() -> impl IntoView {
         }
         busy.set(true);
         error.set(None);
+        // A new attempt must never leave the previous wallet's result on
+        // screen: that reads as "this address scores X" when it does not.
+        result.set(None);
+        let limit = tx_limit.get_untracked();
+        let days = window_days.get_untracked();
         let data = data.clone();
         spawn_local(async move {
-            match api::scan_wallet(&value, true, 50, 30, "ethereum").await {
+            match api::scan_wallet(&value, true, limit, days, "ethereum").await {
                 Ok(scan) => data.scan_result.set(Some(scan)),
                 Err(message) => data.scan_error.set(Some(message)),
             }
@@ -586,7 +593,7 @@ pub fn ScanConsolePanel() -> impl IntoView {
         <Zone label="SCAN CONSOLE">
             <ZoneBody class="flex flex-col gap-4">
                 <p class="text-[12.5px] leading-relaxed text-dim">
-                    "Run the detection pipeline for any wallet. Results come from the live scan API; nothing is simulated in the browser."
+                    "Run the detection pipeline for any wallet address, including one this ledger has never seen. Results come from the live scan API; nothing is simulated in the browser."
                 </p>
                 <div class="flex flex-wrap items-center gap-2">
                     <input
@@ -609,15 +616,59 @@ pub fn ScanConsolePanel() -> impl IntoView {
                         {move || if busy.get() { "Scanning…" } else { "Run scan" }}
                     </button>
                 </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <label class="flex items-center gap-2 text-[11.5px] text-dim">
+                        <span class="font-mono uppercase tracking-[0.08em] text-ghost">"Window"</span>
+                        <select
+                            class="terminal-input"
+                            aria-label="Scan window in days"
+                            prop:value=move || window_days.get().to_string()
+                            on:change=move |ev| {
+                                if let Some(target) = ev.target().and_then(|value| value.dyn_into::<web_sys::HtmlSelectElement>().ok()) {
+                                    if let Ok(days) = target.value().parse::<i64>() {
+                                        window_days.set(days);
+                                    }
+                                }
+                            }
+                        >
+                            <option value="7">"7 days"</option>
+                            <option value="30">"30 days"</option>
+                            <option value="90">"90 days"</option>
+                            <option value="365">"1 year"</option>
+                            <option value="3650">"10 years"</option>
+                        </select>
+                    </label>
+                    <label class="flex items-center gap-2 text-[11.5px] text-dim">
+                        <span class="font-mono uppercase tracking-[0.08em] text-ghost">"Tx limit"</span>
+                        <select
+                            class="terminal-input"
+                            aria-label="Maximum transactions to analyse"
+                            prop:value=move || tx_limit.get().to_string()
+                            on:change=move |ev| {
+                                if let Some(target) = ev.target().and_then(|value| value.dyn_into::<web_sys::HtmlSelectElement>().ok()) {
+                                    if let Ok(limit) = target.value().parse::<i64>() {
+                                        tx_limit.set(limit);
+                                    }
+                                }
+                            }
+                        >
+                            <option value="50">"50"</option>
+                            <option value="200">"200"</option>
+                            <option value="500">"500"</option>
+                            <option value="1000">"1000"</option>
+                        </select>
+                    </label>
+                    <span class="text-[11px] text-ghost">
+                        "The window bounds the transactions analysed; an existing standing risk score is kept separately."
+                    </span>
+                </div>
                 {move || error.get().map(|message| view! {
                     <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12.5px] leading-relaxed text-hazard-text">
                         {message}
                     </p>
                 })}
                 {move || result.get().map(|scan| {
-                    let variant = risk_variant(scan.risk_score);
-                    let actions = scan.suggested_actions.join(" · ");
-                    let show_actions = !actions.is_empty() && actions != scan.recommended_action;
+                    let variant = risk_variant(scan.headline_score);
                     let detected = scan.signals.iter().filter(|signal| signal.detected).count();
                     let model = scan
                         .model_version
@@ -642,18 +693,73 @@ pub fn ScanConsolePanel() -> impl IntoView {
                         evidence.clone()
                     };
                     let policy_short = policy.split('@').next().unwrap_or(&policy).to_string();
+                    let assessment = scan.assessment_score;
+                    let assessment_level = if scan.assessment_level.is_empty() {
+                        scan.risk_level.clone()
+                    } else {
+                        scan.assessment_level.clone()
+                    };
+                    let retained = scan.score_retained;
+                    let retained_source = if scan.score_source.is_empty() {
+                        "standing intelligence".to_string()
+                    } else {
+                        scan.score_source.clone()
+                    };
                     view! {
                         <div class="flex flex-col gap-3 rounded-[20px] border border-frame bg-elev px-4 py-4">
+                            <div class="flex flex-wrap items-baseline gap-2 font-mono text-[0.7rem] text-ghost">
+                                <span class="uppercase tracking-[0.1em]">"Result for"</span>
+                                <a
+                                    class="break-all text-hazard-text hover:underline"
+                                    href=format!("/insights/wallet/{}", scan.address)
+                                >
+                                    {scan.address.clone()}
+                                </a>
+                                {scan.wallet_created.then(|| view! {
+                                    <span class="rounded-full bg-hazard-glass px-2 py-0.5 text-[0.62rem] uppercase tracking-[0.08em] text-hazard-text">
+                                        "Added to ledger"
+                                    </span>
+                                })}
+                            </div>
                             <div class="flex flex-wrap items-center gap-3">
-                                <span class="font-mono text-[0.68rem] uppercase tracking-[0.1em] text-ghost">"Risk score"</span>
-                                <span class="font-mono text-[30px] font-black leading-none tracking-[-0.05em] text-phosphor">{format!("{:.1}%", scan.risk_score)}</span>
-                                <Badge variant=variant>{scan.headline_level.clone()}</Badge>
+                                <div class="flex flex-col gap-1">
+                                    <span class="font-mono text-[0.68rem] uppercase tracking-[0.1em] text-ghost">
+                                        {if retained { "Screening score" } else { "Risk score" }}
+                                    </span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-[30px] font-black leading-none tracking-[-0.05em] text-phosphor">
+                                            {format!("{:.1}%", scan.headline_score)}
+                                        </span>
+                                        <Badge variant=variant>{scan.headline_level.clone()}</Badge>
+                                    </div>
+                                </div>
+                                {retained.then(|| view! {
+                                    <div class="border-l border-frame pl-3">
+                                        <span class="font-mono text-[0.68rem] uppercase tracking-[0.1em] text-ghost">
+                                            "This scan"
+                                        </span>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-mono text-[20px] font-bold leading-none tracking-[-0.04em] text-dim">
+                                                {format!("{assessment:.1}%")}
+                                            </span>
+                                            <Badge variant=risk_variant(assessment)>{assessment_level}</Badge>
+                                        </div>
+                                    </div>
+                                })}
                                 <span class="ml-auto font-mono text-[0.68rem] text-ghost">{model}</span>
                             </div>
+                            {retained.then(|| view! {
+                                <p class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12px] leading-relaxed text-dim">
+                                    {format!(
+                                        "This window scored {assessment:.1}%. The higher standing score of {:.1}% is retained for transfer screening because its source is {retained_source}; a quiet window does not clear a standing flag.",
+                                        scan.retained_score,
+                                    )}
+                                </p>
+                            })}
                             <p class="text-[12.5px] leading-relaxed text-dim">{scan.recommended_action.clone()}</p>
                             <p class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-ghost">
                                 {format!(
-                                    "confidence {:.0}% · {} detections · {} tx · {}",
+                                    "confidence {:.0}% · {} detections · {} tx analysed · {}",
                                     scan.confidence * 100.0,
                                     scan.detection_count,
                                     scan.transaction_count,
@@ -669,9 +775,6 @@ pub fn ScanConsolePanel() -> impl IntoView {
                                     scan.signals.len(),
                                 )}
                             </p>
-                            {show_actions.then(|| view! {
-                                <p class="text-[12px] text-dim">{actions.clone()}</p>
-                            })}
                         </div>
                     }.into_any()
                 })}
@@ -687,6 +790,36 @@ pub fn ScanConsolePanel() -> impl IntoView {
 #[component]
 pub fn AlertQueuePanel() -> impl IntoView {
     let data = expect_context::<DashboardData>();
+    let data_for_ack = data.clone();
+    let ack_busy = RwSignal::new(None::<String>);
+    let ack_error = RwSignal::new(None::<String>);
+
+    let acknowledge = Callback::new(move |alert_id: String| {
+        if ack_busy.get_untracked().is_some() {
+            return;
+        }
+        ack_busy.set(Some(alert_id.clone()));
+        ack_error.set(None);
+        let data = data_for_ack.clone();
+        spawn_local(async move {
+            match api::acknowledge_alert(&alert_id).await {
+                Ok(_) => {
+                    // Reflect the new state immediately instead of waiting for
+                    // the next poll (up to 2s of a stale "open" row).
+                    let mut rows = data.recent_alerts.get_untracked();
+                    for row in rows.iter_mut() {
+                        if row.alert_id == alert_id {
+                            row.acknowledged = true;
+                        }
+                    }
+                    data.recent_alerts.set(rows);
+                }
+                Err(message) => ack_error.set(Some(message)),
+            }
+            ack_busy.set(None);
+        });
+    });
+
     view! {
         <div class="flex flex-col gap-4">
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -698,6 +831,11 @@ pub fn AlertQueuePanel() -> impl IntoView {
                     <Kpi label="Low" value=summary.low.to_string() hint="P4" />
                 })}
             </div>
+            {move || ack_error.get().map(|message| view! {
+                <p role="alert" class="border-l-2 border-hazard bg-hazard-glass px-3 py-2 text-[12px] text-hazard-text">
+                    {message}
+                </p>
+            })}
             <Zone label="ALERT QUEUE">
                 <ZoneBody>
                     {move || {
@@ -711,6 +849,7 @@ pub fn AlertQueuePanel() -> impl IntoView {
                                         <TableHead>"Severity"</TableHead><TableHead>"Wallet"</TableHead>
                                         <TableHead>"Type"</TableHead><TableHead>"Message"</TableHead>
                                         <TableHead>"Risk"</TableHead><TableHead>"Detected"</TableHead>
+                                        <TableHead>"State"</TableHead>
                                     </TableRow></TableHeader>
                                     <TableBody>
                                         {rows.into_iter().map(|alert| {
@@ -719,6 +858,9 @@ pub fn AlertQueuePanel() -> impl IntoView {
                                             // (`risk_score: null`), and defaulting that to 0
                                             // painted a HIGH alert in the "low" colour.
                                             let variant = severity_pill_variant(&alert.severity);
+                                            let alert_id = alert.alert_id.clone();
+                                            let acknowledged = alert.acknowledged;
+                                            let busy_this = ack_busy.get().as_deref() == Some(alert_id.as_str());
                                             view! {
                                                 <TableRow>
                                                     <TableCell><Badge variant=variant>{alert.severity.clone()}</Badge></TableCell>
@@ -735,6 +877,31 @@ pub fn AlertQueuePanel() -> impl IntoView {
                                                         </span>
                                                     </TableCell>
                                                     <TableCell><span class="font-mono text-[0.68rem] text-ghost">{format_date_time(Some(&alert.detected_at))}</span></TableCell>
+                                                    <TableCell>
+                                                        {if acknowledged {
+                                                            let who = alert.acknowledged_by.clone().unwrap_or_else(|| "analyst".to_string());
+                                                            view! {
+                                                                <span
+                                                                    class="font-mono text-[0.66rem] uppercase tracking-[0.06em] text-ghost"
+                                                                    title=format_date_time(alert.acknowledged_at.as_deref())
+                                                                >
+                                                                    {format!("ack · {who}")}
+                                                                </span>
+                                                            }.into_any()
+                                                        } else {
+                                                            let id = alert_id.clone();
+                                                            view! {
+                                                                <button
+                                                                    type="button"
+                                                                    class="btn-ghost btn-sm"
+                                                                    disabled=move || busy_this || ack_busy.get().is_some()
+                                                                    on:click=move |_| acknowledge.run(id.clone())
+                                                                >
+                                                                    {if busy_this { "Saving…" } else { "Acknowledge" }}
+                                                                </button>
+                                                            }.into_any()
+                                                        }}
+                                                    </TableCell>
                                                 </TableRow>
                                             }
                                         }).collect_view()}
@@ -970,18 +1137,36 @@ pub fn BatchUploadPanel() -> impl IntoView {
     let error = data.batch_error;
     let busy = data.batch_busy;
 
+    let parsed = Memo::new(move |_| crate::csv::parse_csv(&csv.get()));
+    let issues = move || parsed.get().issues.clone();
+    let row_count = move || parsed.get().rows.len();
+
     let submit = Callback::new(move |_: web_sys::MouseEvent| {
-        let transfers = parse_csv(&csv.get_untracked());
-        if transfers.is_empty() {
+        let parsed = parsed.get_untracked();
+        if parsed.rows.is_empty() {
             error.set(Some(
                 "No valid rows. Expected from_address, to_address, amount.".to_string(),
             ));
             return;
         }
+        if !parsed.issues.is_empty() {
+            // Submitting would silently drop the rejected rows somewhere else;
+            // make the operator fix them here instead.
+            error.set(Some(format!(
+                "Fix {} invalid row{} before submitting.",
+                parsed.issues.len(),
+                if parsed.issues.len() == 1 { "" } else { "s" },
+            )));
+            return;
+        }
         busy.set(true);
         error.set(None);
+        result.set(serde_json::Value::Null);
         spawn_local(async move {
-            match api::json_init("POST", Some(serde_json::json!({ "transfers": transfers }))) {
+            match api::json_init(
+                "POST",
+                Some(serde_json::json!({ "transfers": parsed.to_payload() })),
+            ) {
                 Ok(init) => match api::fetch_api_mutate("/api/transfers/batch", init).await {
                     Ok(response) => {
                         let status = response.status();
@@ -1003,11 +1188,12 @@ pub fn BatchUploadPanel() -> impl IntoView {
             <Zone label="BATCH INGEST">
                 <ZoneBody class="flex flex-col gap-3">
                     <p class="text-[12.5px] leading-relaxed text-dim">
-                        "Paste CSV rows: from_address, to_address, amount. The backend screens all rows and applies the batch all-or-nothing."
+                        "Paste CSV rows: from_address, to_address, amount. The backend screens every row and applies the batch all-or-nothing."
                     </p>
                     <textarea
                         class="terminal-input min-h-[160px] w-full font-mono text-[11px]"
                         placeholder="from_address,to_address,amount"
+                        aria-label="Batch transfer CSV"
                         prop:value=move || csv.get()
                         on:input=move |ev: web_sys::Event| {
                             if let Some(target) = ev.target().and_then(|value| value.dyn_into::<web_sys::HtmlTextAreaElement>().ok()) {
@@ -1015,19 +1201,52 @@ pub fn BatchUploadPanel() -> impl IntoView {
                             }
                         }
                     ></textarea>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-3">
                         <button
                             type="button"
-                            class="rounded-full bg-hazard px-4 py-2 text-[12px] font-semibold text-phosphor disabled:opacity-50"
-                            disabled=move || busy.get()
+                            class="btn-primary btn-md shrink-0"
+                            disabled=move || busy.get() || !issues().is_empty()
                             on:click=move |ev| submit.run(ev)
                         >
                             {move || if busy.get() { "Uploading…" } else { "Submit batch" }}
                         </button>
+                        <span class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-ghost">
+                            {move || {
+                                let issues = issues().len();
+                                if row_count() == 0 && issues == 0 {
+                                    "No rows yet".to_string()
+                                } else if issues == 0 {
+                                    format!("{} row(s) ready", row_count())
+                                } else {
+                                    format!("{} ready · {issues} need fixing", row_count())
+                                }
+                            }}
+                        </span>
                         {move || error.get().map(|message| view! {
                             <span class="text-[11.5px] text-hazard-text">{message}</span>
                         })}
                     </div>
+                    {move || {
+                        let issues = issues();
+                        if issues.is_empty() {
+                            ().into_any()
+                        } else {
+                            view! {
+                                <div class="rounded-[16px] border border-hazard-hair bg-hazard-glass px-3 py-2">
+                                    <p class="mb-1 font-mono text-[0.66rem] uppercase tracking-[0.08em] text-hazard-text">
+                                        {format!("Invalid rows ({})", issues.len())}
+                                    </p>
+                                    <ul class="flex flex-col gap-1">
+                                        {issues.into_iter().map(|issue| view! {
+                                            <li class="font-mono text-[0.7rem] leading-relaxed text-dim">
+                                                {format!("line {}: {} — {}", issue.line, issue.reason, issue.raw)}
+                                            </li>
+                                        }).collect_view()}
+                                    </ul>
+                                </div>
+                            }.into_any()
+                        }
+                    }}
                 </ZoneBody>
             </Zone>
             <Zone label="RESULT">
@@ -1037,7 +1256,7 @@ pub fn BatchUploadPanel() -> impl IntoView {
                         if value.is_null() {
                             view! { <Empty message="Submit a CSV to see the screening result.".to_string() /> }.into_any()
                         } else {
-                            view! { <pre class="max-h-[420px] overflow-auto text-[11px] text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
+                            batch_result_view(&value)
                         }
                     }}
                 </ZoneBody>
@@ -1046,30 +1265,88 @@ pub fn BatchUploadPanel() -> impl IntoView {
     }
 }
 
-fn parse_csv(text: &str) -> Vec<Value> {
-    let mut rows = Vec::new();
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
+/// Render the batch response as a table. The API returns per-row values and
+/// either `results` or `failures`; dumping raw JSON made operators scan a wall
+/// of text to find the one rejected row.
+pub fn batch_result_view(value: &Value) -> AnyView {
+    let success = value.get("success_count").and_then(|v| v.as_i64()).unwrap_or(0);
+    let failed = value.get("failed_count").and_then(|v| v.as_i64()).unwrap_or(0);
+    let total = value.get("total").and_then(|v| v.as_i64()).unwrap_or(0);
+    let message = value
+        .get("message")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    if let Some(results) = value.get("results").and_then(|v| v.as_array()) {
+        for item in results {
+            rows.push(vec![
+                "applied".to_string(),
+                item.get("from_address")
+                    .or_else(|| item.get("from"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("—")
+                    .to_string(),
+                item.get("to_address")
+                    .or_else(|| item.get("to"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("—")
+                    .to_string(),
+                item.get("amount_eth")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| format!("{v:.4}"))
+                    .unwrap_or_else(|| "—".to_string()),
+                item.get("tx_hash")
+                    .and_then(|v| v.as_str())
+                    .map(|v| format_address_dash(Some(v)))
+                    .unwrap_or_else(|| "—".to_string()),
+                "—".to_string(),
+            ]);
         }
-        let parts: Vec<&str> = line.split(',').map(str::trim).collect();
-        if parts.len() < 3 || parts[0].eq_ignore_ascii_case("from_address") {
-            continue;
-        }
-        let Ok(amount) = parts[2].parse::<f64>() else {
-            continue;
-        };
-        if amount <= 0.0 || parts[0].is_empty() || parts[1].is_empty() {
-            continue;
-        }
-        rows.push(serde_json::json!({
-            "from_address": parts[0],
-            "to_address": parts[1],
-            "amount_eth": amount,
-        }));
     }
-    rows
+    if let Some(failures) = value.get("failures").and_then(|v| v.as_array()) {
+        for item in failures {
+            rows.push(vec![
+                item.get("status")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("rejected")
+                    .to_string(),
+                item.get("from").and_then(|v| v.as_str()).unwrap_or("—").to_string(),
+                item.get("to").and_then(|v| v.as_str()).unwrap_or("—").to_string(),
+                item.get("amount_eth")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| format!("{v:.4}"))
+                    .unwrap_or_else(|| "—".to_string()),
+                "—".to_string(),
+                item.get("error")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("rejected")
+                    .to_string(),
+            ]);
+        }
+    }
+
+    view! {
+        <div class="flex flex-col gap-3">
+            <p class="text-[12.5px] leading-relaxed text-dim">
+                {if message.is_empty() {
+                    format!("{success} applied · {failed} rejected · {total} submitted")
+                } else {
+                    format!("{message} — {success} applied · {failed} rejected of {total}")
+                }}
+            </p>
+            {if rows.is_empty() {
+                view! { <Empty message="The API returned no per-row detail.".to_string() /> }.into_any()
+            } else {
+                simple_table(
+                    vec!["Status", "From", "To", "Amount ETH", "Tx", "Error"],
+                    rows,
+                    true,
+                )
+            }}
+        </div>
+    }.into_any()
 }
 
 // ---------------------------------------------------------------------------

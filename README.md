@@ -223,7 +223,12 @@ Các biến quan trọng:
 - `GET /wallets/{addr}/risk`, `POST /wallets/{addr}/scan` (cache 10 phút),
   `GET /wallets/{addr}/risk/history`.
 - `GET /wallets/{addr}/network?depth=1..3` — BFS, cluster/cycle/hub/bridge/pass-through.
-- Headline score = `max(model, stored)`, có badge `DATA DIVERGENCE`.
+- Quét được **mọi địa chỉ**, kể cả ví chưa có trong ledger: scan tự tạo wallet
+  (`wallet_created`), risk trả `never_scanned` thay vì 404.
+- `assessment_score` là kết quả lần quét này; `headline_score` là điểm sàng lọc =
+  `max(assessment, intel)`. `score_retained`/`score_source` cho biết điểm cao hơn
+  đến từ blacklist / scenario seed / import / analyst override, nên quét lại một ví
+  yên tĩnh không xoá mức rủi ro thường trực.
 - Model trả `ml_probability`, `ml_threshold`, `ml_direction`, `ml_decision_eligible`.
   Confidence là **margin quanh threshold**, không phải "độ tin ví sạch".
 - ML chỉ tham gia quyết định khi `ML_SCORING_MODE=live` **và** validation non-leak đạt

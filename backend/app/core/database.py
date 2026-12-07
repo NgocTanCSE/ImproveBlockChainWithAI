@@ -546,6 +546,36 @@ def ensure_schema() -> None:
                 )
             )
 
+            wallets_intel_exists = connection.execute(
+                text(
+                    """
+                    SELECT 1
+                    FROM information_schema.columns
+                    WHERE table_name = 'wallets'
+                      AND column_name = 'intel_risk_score'
+                    LIMIT 1
+                    """
+                )
+            ).scalar()
+            if not wallets_intel_exists:
+                logger.warning("Applying schema fix: adding wallets.intel_risk_score")
+                connection.execute(
+                    text(
+                        "ALTER TABLE wallets ADD COLUMN intel_risk_score "
+                        "DOUBLE PRECISION"
+                    )
+                )
+                # One-time backfill: every score that predates this column came
+                # from a scenario seed, an import or an analyst override, never
+                # from a scan. Preserve those as durable intelligence so the
+                # first re-scan cannot silently erase a known-bad verdict.
+                connection.execute(
+                    text(
+                        "UPDATE wallets SET intel_risk_score = risk_score "
+                        "WHERE risk_score IS NOT NULL AND risk_score > 0"
+                    )
+                )
+
             tx_chain_id_exists = connection.execute(
                 text(
                     """

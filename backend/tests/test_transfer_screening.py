@@ -208,3 +208,27 @@ def test_send_and_batch_share_the_same_verdict(client, db, wallet_pair, admin):
     assert single.status_code == 403
     assert batch.status_code == 400
     assert "blocked" in str(batch.json()).lower()
+
+
+def test_rescanning_a_flagged_wallet_keeps_screening_it_as_flagged(
+    client, db, wallet_pair, admin
+):
+    """A quiet scan window must not clear a standing external verdict.
+
+    The wallet row carries ``intel_risk_score`` (scenario seed, import or an
+    analyst override). A later scan can legitimately score 0; screening still
+    has to see the standing 99, otherwise re-scanning silently unblocks a known
+    mixer.
+    """
+    from app.main import screen_verdict
+    from app.models.models import Wallet
+
+    sender, receiver = wallet_pair
+    wallet = db.query(Wallet).filter(Wallet.address == receiver).one()
+    wallet.risk_score = 0.0
+    wallet.intel_risk_score = 99.0
+    db.commit()
+
+    verdict = screen_verdict(db, sender, receiver, 1.0, record_blocked=False)
+    assert verdict["risk"] == 99.0
+    assert verdict["action"] == "block"

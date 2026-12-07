@@ -108,6 +108,8 @@ pub struct DashboardData {
     pub scan_result: RwSignal<Option<api::WalletScanResult>>,
     pub scan_error: RwSignal<Option<String>>,
     pub scan_busy: RwSignal<bool>,
+    pub scan_tx_limit: RwSignal<i64>,
+    pub scan_window_days: RwSignal<i64>,
 
     fetching: RwSignal<bool>,
     last_auto_at: RwSignal<f64>,
@@ -160,6 +162,8 @@ impl DashboardData {
             scan_result: RwSignal::new(None),
             scan_error: RwSignal::new(None),
             scan_busy: RwSignal::new(false),
+            scan_tx_limit: RwSignal::new(200),
+            scan_window_days: RwSignal::new(90),
             fetching: RwSignal::new(false),
             last_auto_at: RwSignal::new(0.0),
             chain: chain.to_string(),

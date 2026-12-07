@@ -126,6 +126,10 @@ class Wallet(Base):
     organization_id = Column(SA_UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True, index=True)
     account_status = Column(String(20), default='active') 
     risk_score = Column(Float, default=0.0)
+    # Durable external intelligence (sanctions list, scenario seed, explicit
+    # analyst override). Scans never write here, so re-scanning a known mixer
+    # during a quiet window cannot erase its standing verdict.
+    intel_risk_score = Column(Float, nullable=True)
     risk_category = Column(String(50), nullable=True) 
     total_transactions = Column(BigInteger, default=0)
     total_value_sent = Column(DECIMAL(78, 0), default=0)

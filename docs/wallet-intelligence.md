@@ -33,15 +33,30 @@ Các endpoint cũ được nâng cấp nhưng **giữ key cũ**:
 
 ### Score policy
 
+Hai con số khác nhau, không trộn:
+
 ```
-model_score   = engine.total_score
-stored_score  = wallets.risk_score
-headline      = max(model_score, stored_score)
-score_delta   = stored_score - model_score
-|delta| > 20  → badge DATA DIVERGENCE
+assessment_score = engine.total_score          # lần quét này tìm thấy gì
+assessment_level = band(assessment_score)
+screening_score  = max(assessment_score, intel)  # điểm dùng để chặn giao dịch
+intel            = blacklist / scenario seed / import / analyst override
+                   (wallets.intel_risk_score, không bị scan ghi đè)
+
+headline_score / headline_level = screening_score
+score_retained                  = intel > assessment_score
+score_source                    = "assessment" | "blacklist" | "scenario" | "imported"
+retained_score                  = intel khi score_retained, ngược lại 0
 ```
 
-`recommended_action` tính server-side: blacklist hoặc headline HIGH/CRITICAL → `BLOCK_WALLET`; MEDIUM → `ESCALATE`; LOW → `MONITOR`.
+Điểm do **chính lần quét trước** tạo ra bị thay thế hoàn toàn: quét lại một ví yên
+tĩnh phải trả về điểm thấp thật. Chỉ **trí tuệ bên ngoài** (blacklist, scenario
+seed, import, analyst override) được giữ lại cho sàng lọc chuyển khoản. Vì vậy
+`wallets.risk_score` luôn là kết quả scan gần nhất, còn `wallets.intel_risk_score`
+là mức rủi ro thường trực.
+
+`recommended_action` tính server-side: blacklist hoặc headline HIGH/CRITICAL → `BLOCK_WALLET`; MEDIUM → `ESCALATE`; LOW → `MONITOR`. `suggested_actions` được nâng lên cùng mức với `recommended_action` để hai trường không bao giờ mâu thuẫn.
+
+`POST /wallets/{address}/scan` tự tạo wallet cho địa chỉ chưa từng thấy (`wallet_created=true`) và ghi evidence event; `GET /wallets/{address}/risk` trả `status=never_scanned` thay vì 404.
 
 Scoring v2.1 trong `ai/ai_engine.py`:
 

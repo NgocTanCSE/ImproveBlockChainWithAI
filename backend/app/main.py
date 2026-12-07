@@ -284,7 +284,10 @@ def _validate_transaction_hash(tx_hash: str) -> str:
 def _read_wallet_risk(database_session: Session, wallet_address: str) -> float:
     """Rule-based wallet risk score for a receiver.
 
-    Blacklisted wallets -> 100. Otherwise reuse the persisted ``wallet.risk_score``.
+    Blacklisted wallets -> 100. Otherwise the higher of the latest scan score and
+    durable external intelligence (``intel_risk_score``, seeded by scenarios,
+    imports or an analyst override). A re-scan that finds a quiet window must not
+    downgrade a standing verdict that screening already depends on.
     A missing wallet is legitimate "no data" and returns 0; a query failure is a
     service failure and raises 503 so callers refuse the transfer instead of
     treating an outage as low risk (fail-closed).
@@ -302,7 +305,10 @@ def _read_wallet_risk(database_session: Session, wallet_address: str) -> float:
         ).first()
         if wallet is None:
             return 0.0
-        return float(wallet.risk_score or 0)
+        return max(
+            float(wallet.risk_score or 0),
+            float(wallet.intel_risk_score or 0),
+        )
     except SQLAlchemyError as error:
         logger.error("Risk lookup failed for %s: %s", wallet_address, error)
         raise HTTPException(status_code=503, detail="Risk service unavailable") from error
@@ -1335,7 +1341,11 @@ def get_recent_alerts(
                     "risk_score": alert.risk_score,
                     "context": alert.alert_metadata or {},
                     "detected_at": alert.detected_at.isoformat(),
-                    "acknowledged": bool(alert.acknowledged)
+                    "acknowledged": bool(alert.acknowledged),
+                    "acknowledged_at": (
+                        alert.acknowledged_at.isoformat() if alert.acknowledged_at else None
+                    ),
+                    "acknowledged_by": alert.acknowledged_by,
                 }
                 for alert in recent_alerts
             ],
@@ -1399,6 +1409,73 @@ def get_latest_alerts(
         "count": len(latest_alerts),
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
+
+
+@app.post("/alerts/{alert_id}/acknowledge", tags=["Alerts"])
+def acknowledge_alert(
+    alert_id: str,
+    database_session: Session = Depends(get_db),
+    admin: User = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    """Acknowledge one alert.
+
+    Analysts triage alerts; without this the queue could only ever grow and
+    ``acknowledged``/``acknowledged_at``/``acknowledged_by`` stayed dead. The
+    actor comes from the token, never from the request body, so the trail says
+    who really acted. Acknowledging twice is idempotent and keeps the first
+    acknowledgement.
+    """
+    try:
+        parsed = uuid.UUID(str(alert_id))
+    except (ValueError, AttributeError, TypeError):
+        raise HTTPException(status_code=400, detail="Invalid alert id")
+
+    alert = database_session.query(Alert).filter(Alert.id == parsed).first()
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    if alert.acknowledged:
+        return api_success(
+            data={
+                "alert_id": str(alert.id),
+                "acknowledged": True,
+                "acknowledged_at": (
+                    alert.acknowledged_at.isoformat() if alert.acknowledged_at else None
+                ),
+                "acknowledged_by": alert.acknowledged_by,
+                "already_acknowledged": True,
+            },
+            message="Alert already acknowledged",
+        )
+
+    alert.acknowledged = True
+    alert.acknowledged_at = datetime.now(timezone.utc)
+    alert.acknowledged_by = admin.username
+    append_audit(
+        database_session,
+        action_type="ALERT_ACKNOWLEDGE",
+        entity_type="alert",
+        entity_id=alert.id,
+        actor=admin,
+        details={
+            "wallet_address": alert.wallet_address,
+            "severity": alert.severity,
+            "alert_type": alert.alert_type,
+        },
+    )
+    database_session.commit()
+    database_session.refresh(alert)
+
+    return api_success(
+        data={
+            "alert_id": str(alert.id),
+            "acknowledged": True,
+            "acknowledged_at": alert.acknowledged_at.isoformat(),
+            "acknowledged_by": alert.acknowledged_by,
+            "already_acknowledged": False,
+        },
+        message="Alert acknowledged",
+    )
 
 
 @app.get("/wallet/{wallet_address}/balance", tags=["Wallet"])
@@ -1964,6 +2041,9 @@ def update_wallet_fixture(
         values["risk_score"] = float(values["risk_score"])
         if not 0.0 <= values["risk_score"] <= 100.0:
             raise HTTPException(status_code=400, detail="risk_score must be 0..100")
+        # An explicit analyst override is durable intelligence: the next scan
+        # must not silently erase it by overwriting the cached column.
+        values["intel_risk_score"] = values["risk_score"]
     for field, value in values.items():
         setattr(wallet, field, value)
     wallet.updated_at = datetime.now(timezone.utc)

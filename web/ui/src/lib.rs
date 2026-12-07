@@ -6,6 +6,7 @@ use leptos_router::path;
 
 pub mod api;
 pub mod components;
+pub mod csv;
 pub mod dashboard_data;
 pub mod features;
 pub mod format;

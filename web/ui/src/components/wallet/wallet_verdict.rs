@@ -9,7 +9,15 @@ use crate::components::wallet::wallet_analytics::{build_verdict_factors, recomme
 #[component]
 pub fn WalletVerdict(result: WalletScanResult) -> impl IntoView {
     let factors = build_verdict_factors(&result);
-    let action = recommended_action(&result.headline_level, result.blacklisted);
+    // Prefer the server's policy action: recomputing it here from the level
+    // alone could disagree with what screening actually does (e.g. blacklist).
+    let action = if result.recommended_action.trim().is_empty() {
+        recommended_action(&result.headline_level, result.blacklisted)
+            .as_str()
+            .to_string()
+    } else {
+        result.recommended_action.trim().to_uppercase()
+    };
     let insight = result.ai_insight.clone();
     let action_variant = if action.as_str() == "BLOCK_WALLET" {
         "critical"
@@ -29,7 +37,7 @@ pub fn WalletVerdict(result: WalletScanResult) -> impl IntoView {
                     </h2>
                 </div>
                 <Badge variant=action_variant>
-                    {action.as_str()}
+                    {action.clone()}
                 </Badge>
             </div>
 

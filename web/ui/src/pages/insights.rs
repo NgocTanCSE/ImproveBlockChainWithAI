@@ -213,10 +213,22 @@ fn run_wallet_scan(
     scanning.set(true);
     set_error(errors, "scan", None);
     spawn_local(async move {
-        match api::scan_wallet(&address, force, 50, 30, "ethereum").await {
+        match api::scan_wallet(&address, force, 200, 90, "ethereum").await {
             Ok(result) => {
-                let score = result.headline_score;
-                let level = result.headline_level.clone();
+                // Report the fresh assessment score, not the decision score:
+                // a retained standing score would otherwise look like this
+                // scan's verdict. `assessment_score` falls back to the
+                // decision score for older payloads that only send risk_score.
+                let score = if result.assessment_score > 0.0 {
+                    result.assessment_score
+                } else {
+                    result.risk_score
+                };
+                let level = if result.assessment_level.is_empty() {
+                    result.risk_level.clone()
+                } else {
+                    result.assessment_level.clone()
+                };
                 // Reload the risk assessment (and the rest of the page) from
                 // the server after the scan completes.
                 load_wallet_data(
@@ -229,10 +241,15 @@ fn run_wallet_scan(
                     network,
                     errors,
                 );
-                let label = if force {
-                    format!("Scan complete — {score:.1}% {level}")
+                let retained = if result.score_retained {
+                    format!(" · standing score {:.1}% retained", result.headline_score)
                 } else {
-                    format!("Initial scan complete — {score:.1}% {level}")
+                    String::new()
+                };
+                let label = if force {
+                    format!("Scan complete — this window {score:.1}% {level}{retained}")
+                } else {
+                    format!("Initial scan complete — {score:.1}% {level}{retained}")
                 };
                 let tone = if level == "HIGH" || level == "CRITICAL" {
                     ToastTone::Warning

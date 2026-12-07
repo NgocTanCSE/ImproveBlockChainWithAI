@@ -8,7 +8,9 @@ the safety valve required by the rollout plan:
     python scripts/backfill_wallet_scores.py --apply
 
 Dry-run never writes. Apply writes one RiskAssessment per wallet and updates
-``wallets.risk_score = max(old, new)`` using the same service the API uses.
+``wallets.risk_score = <fresh assessment score>`` using the same service the API
+uses. Durable external intelligence lives in ``wallets.intel_risk_score`` and is
+never overwritten by a scan.
 
 Run it inside the app container (where the DB and model artifacts are):
 
@@ -127,8 +129,12 @@ def apply_score(session, wallet: Wallet, payload: Dict[str, Any]) -> None:
         "engine_actions": payload.get("suggested_actions") or [],
     }
     result = {
-        "total_score": payload.get("risk_score"),
-        "risk_level": payload.get("risk_level") or payload.get("headline_level"),
+        # Use the fresh assessment, never the decision score: the latter can be
+        # a retained external verdict and would re-write the same number forever.
+        "total_score": payload.get("assessment_score", payload.get("risk_score")),
+        "risk_level": payload.get("assessment_level")
+        or payload.get("risk_level")
+        or payload.get("headline_level"),
         "model": payload.get("model"),
     }
     persist_scan_result(
@@ -174,8 +180,8 @@ def main() -> int:
                 if payload.get("skipped"):
                     skipped += 1
                     continue
-                score = float(payload.get("risk_score") or 0.0)
-                level = str(payload.get("risk_level") or payload.get("headline_level") or "LOW")
+                score = float(payload.get("assessment_score") or payload.get("risk_score") or 0.0)
+                level = str(payload.get("assessment_level") or payload.get("risk_level") or "LOW")
                 model = str(payload.get("model") or "unknown")
                 stored = float(wallet.risk_score or 0.0)
                 distribution[level] += 1

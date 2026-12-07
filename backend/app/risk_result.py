@@ -12,6 +12,18 @@ from typing import Any, Mapping, Optional
 from pydantic import BaseModel, Field
 
 
+def _first_number(*values: Any) -> float:
+    """First value that parses as a number. Never treats 0.0 as "missing"."""
+    for value in values:
+        if value is None:
+            continue
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            continue
+    return 0.0
+
+
 class RiskSignal(BaseModel):
     key: str
     label: str
@@ -23,8 +35,15 @@ class RiskSignal(BaseModel):
 class RiskResult(BaseModel):
     schema_version: str = "risk-result/v1"
     wallet: str
+    # Decision score: what screening/blocking acts on (assessment + durable intel).
     risk_score: float
+    # What the model actually returned on this run.
     model_score: float = 0.0
+    assessment_score: float = 0.0
+    assessment_level: str = "LOW"
+    screening_score: float = 0.0
+    score_retained: bool = False
+    score_source: str = "assessment"
     risk_level: str
     confidence: float
     signals: list[RiskSignal] = Field(default_factory=list)
@@ -104,13 +123,31 @@ def build_risk_result(
     )
     result = RiskResult(
         wallet=str(address or payload.get("address") or "").lower(),
-        # `risk_score` is the final headline score used for decisions;
-        # `model_score` keeps the raw model output for evaluation.
+        # `risk_score` is the decision score used for screening;
+        # `model_score`/`assessment_score` keep the raw model output for
+        # evaluation; `score_retained` says whether durable intelligence
+        # outranked this run.
         risk_score=round(
-            float(payload.get("headline_score") or payload.get("risk_score") or 0.0),
+            _first_number(payload.get("headline_score"), payload.get("risk_score")),
             2,
         ),
-        model_score=round(float(payload.get("risk_score") or 0.0), 2),
+        model_score=round(
+            _first_number(payload.get("model_score"), payload.get("risk_score")),
+            2,
+        ),
+        assessment_score=round(
+            _first_number(payload.get("assessment_score"), payload.get("risk_score")),
+            2,
+        ),
+        assessment_level=str(
+            payload.get("assessment_level") or payload.get("risk_level") or "LOW"
+        ),
+        screening_score=round(
+            _first_number(payload.get("screening_score"), payload.get("headline_score")),
+            2,
+        ),
+        score_retained=bool(payload.get("score_retained")),
+        score_source=str(payload.get("score_source") or "assessment"),
         risk_level=str(
             payload.get("headline_level") or payload.get("risk_level") or "LOW"
         ),

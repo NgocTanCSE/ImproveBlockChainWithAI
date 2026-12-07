@@ -897,6 +897,7 @@ pub fn UserApiPage() -> impl IntoView {
 pub fn UserBatchPage() -> impl IntoView {
     let file_name = RwSignal::new(String::new());
     let preview = RwSignal::new(Vec::<serde_json::Value>::new());
+    let issues = RwSignal::new(Vec::<crate::csv::CsvIssue>::new());
     let result = RwSignal::new(serde_json::Value::Null);
     let error = RwSignal::new(None::<String>);
     let busy = RwSignal::new(false);
@@ -915,9 +916,18 @@ pub fn UserBatchPage() -> impl IntoView {
             match wasm_bindgen_futures::JsFuture::from(file.text()).await {
                 Ok(value) => {
                     if let Some(text) = value.as_string() {
-                        let transfers = parse_csv(&text);
-                        preview.set(transfers);
-                        error.set(None);
+                        let parsed = crate::csv::parse_csv(&text);
+                        let problem = !parsed.issues.is_empty() || parsed.rows.is_empty();
+                        preview.set(parsed.to_payload());
+                        issues.set(parsed.issues);
+                        error.set(if problem {
+                            Some(
+                                "This file has rows that cannot be ingested. Fix the file and select it again."
+                                    .to_string(),
+                            )
+                        } else {
+                            None
+                        });
                     }
                 }
                 Err(_) => error.set(Some("Could not read the selected file.".to_string())),
@@ -927,6 +937,12 @@ pub fn UserBatchPage() -> impl IntoView {
 
     let upload = Callback::new(move |_: web_sys::MouseEvent| {
         let transfers = preview.get_untracked();
+        if !issues.get_untracked().is_empty() {
+            error.set(Some(
+                "Fix the invalid rows before uploading; nothing was sent.".to_string(),
+            ));
+            return;
+        }
         if transfers.is_empty() {
             error.set(Some(
                 "No valid rows. Expected from_address, to_address, amount.".to_string(),
@@ -982,11 +998,42 @@ pub fn UserBatchPage() -> impl IntoView {
                         on:change=on_file
                     />
                     <p class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-ghost">
-                        {move || if file_name.get().is_empty() { "No file selected".to_string() } else { format!("{} // {} rows", file_name.get(), preview.get().len()) }}
+                        {move || {
+                            let count = preview.get().len();
+                            let invalid = issues.get().len();
+                            if file_name.get().is_empty() {
+                                "No file selected".to_string()
+                            } else if invalid == 0 {
+                                format!("{} // {} rows ready", file_name.get(), count)
+                            } else {
+                                format!("{} // {} ready · {invalid} need fixing", file_name.get(), count)
+                            }
+                        }}
                     </p>
-                    <Button disabled=busy.get() on_click=upload>
-                        {move || if busy.get() { "Uploading…" } else { "Submit batch" }}
-                    </Button>
+                    {move || {
+                        let rows = issues.get();
+                        if rows.is_empty() {
+                            ().into_any()
+                        } else {
+                            view! {
+                                <ul class="flex flex-col gap-1 rounded-[14px] border border-hazard-hair bg-hazard-glass px-3 py-2">
+                                    {rows.into_iter().map(|issue| view! {
+                                        <li class="font-mono text-[0.7rem] leading-relaxed text-dim">
+                                            {format!("line {}: {} — {}", issue.line, issue.reason, issue.raw)}
+                                        </li>
+                                    }).collect_view()}
+                                </ul>
+                            }.into_any()
+                        }
+                    }}
+                    {move || {
+                        let blocked = busy.get() || !issues.get().is_empty() || preview.get().is_empty();
+                        view! {
+                            <Button disabled=blocked on_click=upload>
+                                {if busy.get() { "Uploading…" } else { "Submit batch" }}
+                            </Button>
+                        }
+                    }}
                 </ZoneBody>
             </Zone>
             <Zone label="RESULT">
@@ -996,39 +1043,13 @@ pub fn UserBatchPage() -> impl IntoView {
                         if value.is_null() {
                             view! { <Empty message="Upload a CSV to see the screening result.".to_string() /> }.into_any()
                         } else {
-                            view! { <pre class="max-h-[420px] overflow-auto whitespace-pre-wrap break-all rounded-[14px] border border-frame bg-deck p-3 text-[12px] leading-relaxed text-dim">{serde_json::to_string_pretty(&value).unwrap_or_default()}</pre> }.into_any()
+                            crate::components::panels::batch_result_view(&value)
                         }
                     }}
                 </ZoneBody>
             </Zone>
         </UserShell>
     }
-}
-
-fn parse_csv(text: &str) -> Vec<serde_json::Value> {
-    let mut rows = Vec::new();
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let parts: Vec<&str> = line.split(',').map(str::trim).collect();
-        if parts.len() < 3 || parts[0].eq_ignore_ascii_case("from_address") {
-            continue;
-        }
-        let Ok(amount) = parts[2].parse::<f64>() else {
-            continue;
-        };
-        if amount <= 0.0 || parts[0].is_empty() || parts[1].is_empty() {
-            continue;
-        }
-        rows.push(json!({
-            "from_address": parts[0],
-            "to_address": parts[1],
-            "amount_eth": amount,
-        }));
-    }
-    rows
 }
 
 #[component]

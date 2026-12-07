@@ -291,6 +291,7 @@ def load_scenario(
         wallet.label = raw.get("label") or wallet.label
         wallet.entity_type = raw.get("entity_type") or wallet.entity_type or "Unknown"
         wallet.risk_score = float(raw.get("risk_score") or 0.0)
+        wallet.intel_risk_score = float(raw.get("risk_score") or 0.0)
         wallet.risk_category = raw.get("risk_category")
         wallet.account_status = raw.get("account_status") or "active"
         wallet.is_blacklisted = bool(raw.get("is_blacklisted"))

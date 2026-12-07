@@ -481,7 +481,24 @@ pub fn build_verdict_factors(result: &WalletScanResult) -> Vec<VerdictFactor> {
     }
 
     let divergence = (result.stored_risk_score - result.risk_score).abs();
-    if divergence > 20.0 {
+    if result.score_retained && result.retained_score > result.assessment_score {
+        factors.push(VerdictFactor {
+            id: "retained".to_string(),
+            label: "Standing intelligence retained".to_string(),
+            source: VerdictFactorSource::Stored,
+            impact: (result.retained_score.round() as i64).min(100),
+            detail: Some(format!(
+                "This scan assessed {:.1}; the higher {:.1} standing score ({}) is kept for screening.",
+                result.assessment_score,
+                result.retained_score,
+                if result.score_source.is_empty() {
+                    "external"
+                } else {
+                    result.score_source.as_str()
+                },
+            )),
+        });
+    } else if divergence > 20.0 {
         factors.push(VerdictFactor {
             id: "divergence".to_string(),
             label: "Stored/model divergence".to_string(),
@@ -505,7 +522,10 @@ pub fn build_verdict_factors(result: &WalletScanResult) -> Vec<VerdictFactor> {
 
 pub fn has_divergence(result: Option<&WalletScanResult>) -> bool {
     result
-        .map(|result| (result.stored_risk_score - result.risk_score).abs() > 20.0)
+        .map(|result| {
+            result.score_retained
+                || (result.stored_risk_score - result.risk_score).abs() > 20.0
+        })
         .unwrap_or(false)
 }
 

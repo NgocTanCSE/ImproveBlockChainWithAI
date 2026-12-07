@@ -419,6 +419,10 @@ pub struct Alert {
     pub context: serde_json::Map<String, serde_json::Value>,
     pub detected_at: String,
     pub acknowledged: bool,
+    #[serde(default)]
+    pub acknowledged_at: Option<String>,
+    #[serde(default)]
+    pub acknowledged_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1375,14 +1379,33 @@ pub struct RiskSignal {
 pub struct WalletScanResult {
     pub address: String,
     pub status: String,
+    /// Fresh assessment from this pipeline run.
+    #[serde(default)]
+    pub assessment_score: f64,
+    #[serde(default)]
+    pub assessment_level: String,
+    /// Decision score used by screening (assessment + retained intel).
     pub risk_score: f64,
+    #[serde(default)]
     pub stored_risk_score: f64,
+    #[serde(default)]
+    pub screening_score: f64,
+    #[serde(default)]
+    pub retained_score: f64,
+    #[serde(default)]
+    pub score_retained: bool,
+    #[serde(default)]
+    pub score_source: String,
     pub headline_score: f64,
     pub headline_level: String,
     pub score_delta: f64,
     pub risk_level: String,
     pub confidence: f64,
     pub blacklisted: bool,
+    #[serde(default)]
+    pub wallet_created: bool,
+    #[serde(default)]
+    pub sink_address: bool,
     #[serde(default)]
     pub model: Option<String>,
     #[serde(default)]
@@ -1782,7 +1805,7 @@ pub async fn update_wallet_status(
         "reason": reason.unwrap_or("Manual status change"),
     });
     let init = post_init(body)?;
-    let res = fetch_api(&format!("{API_BASE}/wallet/{normalized}/status"), init).await?;
+    let res = fetch_api_mutate(&format!("{API_BASE}/wallet/{normalized}/status"), init).await?;
     if !res.ok() {
         let body = try_response_json(&res)
             .await
@@ -1850,6 +1873,32 @@ pub async fn fetch_recent_alerts(
         }
         _ => (Vec::new(), serde_json::Value::Object(Default::default())),
     }
+}
+
+pub async fn acknowledge_alert(alert_id: &str) -> Result<serde_json::Value, String> {
+    let init = api_init_without_body("POST")?;
+    let res = fetch_api_mutate(
+        &format!("{API_BASE}/alerts/{alert_id}/acknowledge"),
+        init,
+    )
+    .await?;
+    if !res.ok() {
+        let body = try_response_json(&res)
+            .await
+            .unwrap_or(serde_json::Value::Null);
+        return Err(extract_error_message(
+            &body,
+            &format!("Failed to acknowledge alert ({})", res.status()),
+        ));
+    }
+    response_json(&res).await
+}
+
+fn api_init_without_body(method: &str) -> Result<RequestInit, String> {
+    let init = RequestInit::new();
+    init.set_method(method);
+    init.set_headers_headers(&json_headers()?);
+    Ok(init)
 }
 
 pub async fn fetch_latest_alerts() -> Result<Vec<Alert>, String> {
@@ -1992,7 +2041,7 @@ pub async fn send_protected_transfer(
         "confirm_risk": confirm_risk,
     });
     let init = post_init(body)?;
-    let res = fetch_api(&format!("{API_BASE}/transfer/protected"), init).await?;
+    let res = fetch_api_mutate(&format!("{API_BASE}/transfer/protected"), init).await?;
     if !res.ok() {
         let status = res.status();
         let body = try_response_json(&res)
@@ -2058,7 +2107,7 @@ pub async fn send_feedback(
 ) -> Result<serde_json::Value, String> {
     let body = serde_json::json!({ "category": category, "message": message, "wallet_address": wallet_address });
     let init = post_init(body)?;
-    let res = fetch_api(&format!("{API_BASE}/feedback"), init).await?;
+    let res = fetch_api_mutate(&format!("{API_BASE}/feedback"), init).await?;
     if !res.ok() {
         return Err("Failed to send feedback".to_string());
     }
@@ -2073,7 +2122,7 @@ pub async fn send_test_notification() -> Result<serde_json::Value, String> {
         "message": "Test notification from Blockchain AI Sentinel"
     });
     let init = post_init(body)?;
-    let res = fetch_api(&format!("{API_BASE}/ops/security/notifications/test"), init).await?;
+    let res = fetch_api_mutate(&format!("{API_BASE}/ops/security/notifications/test"), init).await?;
     if !res.ok() {
         return Err("Failed to send test notification".to_string());
     }
@@ -2221,7 +2270,7 @@ pub struct OrganizationsResponse {
 
 pub async fn control_stress_test(cmd: &StressCommand) -> Result<StressControlResponse, String> {
     let init = post_init(serde_json::to_value(cmd).unwrap_or(serde_json::Value::Null))?;
-    let res = fetch_api(&format!("{API_BASE}/admin/stress"), init).await?;
+    let res = fetch_api_mutate(&format!("{API_BASE}/admin/stress"), init).await?;
     if !res.ok() {
         let body = try_response_json(&res)
             .await
@@ -2343,7 +2392,9 @@ pub async fn scan_wallet(
         "chain": chain,
     });
     let init = post_init(body)?;
-    let res = fetch_api(&format!("{API_BASE}/wallets/{normalized}/scan"), init).await?;
+    // A scan persists an assessment and writes a decision event; a retried
+    // POST would duplicate both, so use the non-retrying mutation helper.
+    let res = fetch_api_mutate(&format!("{API_BASE}/wallets/{normalized}/scan"), init).await?;
     if !res.ok() {
         let body = try_response_json(&res)
             .await

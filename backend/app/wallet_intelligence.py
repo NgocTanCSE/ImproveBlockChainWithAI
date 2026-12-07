@@ -15,9 +15,23 @@ Design notes
   ``/wallet/{addr}/transactions``) keep working and are upgraded separately.
 * Truthful data: every number is traceable to a DB row or a model output.
   ``Decimal`` / numpy values are normalised before they reach JSON.
-* Headline policy (product decision): ``headline_score = max(model, stored)`` so
-  a stale-but-severe stored score is never silently downgraded. A divergence
-  flag is returned for the UI.
+
+Score policy (two different numbers, never mixed)
+-------------------------------------------------
+* ``assessment_score`` / ``assessment_level``: what *this* pipeline run found.
+  It is the number an operator expects after pressing "Run scan".
+* ``screening_score``: the operational score used by transfer screening. It is
+  the higher of the fresh assessment and *prior intelligence* (blacklist,
+  alert history, scenario-seeded entity score) so an externally sourced "this
+  is a mixer" verdict is not erased by one quiet window.
+* ``headline_score``/``headline_level`` and the canonical RiskResult
+  ``risk_score`` are the decision score (``max(assessment, screening)``); they
+  are what transfer policy acts on. ``score_retained`` tells the UI when the
+  decision score is not the fresh scan, and ``score_source`` says why.
+
+Own scan results are *replaced* by newer scans: only external intelligence
+(blacklist / alerts / scenario seed) is retained. An analyst can still lower a
+wallet's score explicitly through ``PATCH /wallets/{address}``.
 """
 from __future__ import annotations
 
@@ -155,6 +169,34 @@ def _recommended_action(headline_level: str, blacklisted: bool) -> str:
     if headline_level == "MEDIUM":
         return "ESCALATE"
     return "MONITOR"
+
+
+_ACTION_ORDER = ("MONITOR", "ESCALATE", "BLOCK_WALLET")
+
+
+def _align_actions(
+    suggested: Sequence[Any], recommended: str
+) -> Tuple[List[str], str]:
+    """Make the engine's suggestion and the policy action one coherent answer.
+
+    The engine ranks the *assessment*; ``recommended_action`` applies policy to
+    the decision score. Surfacing "MONITOR" next to "BLOCK_WALLET" reads like a
+    bug to an analyst. Escalate both to the stronger action instead of showing
+    two contradictory instructions, keeping the original wording available.
+    """
+    cleaned = [
+        str(item).strip().upper()
+        for item in suggested or []
+        if str(item).strip()
+    ]
+    known = [item for item in cleaned if item in _ACTION_ORDER]
+    extra = [item for item in cleaned if item not in _ACTION_ORDER]
+    if not known:
+        return ([recommended] + extra, recommended)
+    engine_action = max(known, key=_ACTION_ORDER.index)
+    final = max(engine_action, recommended, key=_ACTION_ORDER.index)
+    ordered = [final] + [item for item in known if item != final] + extra
+    return (ordered, final)
 
 
 def _lock_for(address: str) -> threading.Lock:
@@ -353,9 +395,14 @@ def persist_scan_result(
     )
     session.add(row)
 
-    # Never downgrade the operational score, but never hide a higher model score.
+    # A fresh assessment REPLACES the previous one. The old `max(old, new)`
+    # rule meant a wallet seeded at 99 could never be re-scored: every later
+    # scan returned "99" with zero detections, because the stale stored value
+    # outranked the fresh model output. External intelligence (blacklist,
+    # alerts, sanctions) is durable and is applied at read time by
+    # ``_prior_intelligence``; it does not need to live in this mutable cache.
     model_score = float(_num(result.get("total_score")))
-    wallet.risk_score = max(float(_num(wallet.risk_score)), model_score)
+    wallet.risk_score = model_score
     wallet.last_scanned_at = now
     wallet.updated_at = now
     session.commit()
@@ -435,12 +482,76 @@ def _latest_assessment(session: Session, wallet_id: Any) -> Optional[RiskAssessm
 
 
 def _is_blacklisted(session: Session, address: str) -> bool:
-    return (
-        session.query(Blacklist.id)
-        .filter(Blacklist.address == address, Blacklist.is_active.is_(True))
-        .first()
-        is not None
-    )
+    """True when either the sanctions table or the wallet row says so.
+
+    Scenario seeds and imports set ``wallets.is_blacklisted`` without inserting a
+    ``blacklist`` row; the UI must not show "not blacklisted" for a wallet the
+    same loader marked as sanctioned.
+    """
+    if session.query(Blacklist.id).filter(
+        Blacklist.address == address, Blacklist.is_active.is_(True)
+    ).first() is not None:
+        return True
+    wallet = session.query(Wallet).filter(Wallet.address == address).first()
+    return bool(wallet and wallet.is_blacklisted)
+
+
+def _prior_intelligence(session: Session, wallet: Wallet) -> Tuple[float, Optional[str]]:
+    """Return the durable external score for this wallet and where it came from.
+
+    Scans are observations; blacklists, sanctions, imported labels and an
+    analyst's explicit override are standing facts. Keeping them in
+    ``wallets.intel_risk_score`` means "scan again" always shows the fresh
+    result while transfer screening keeps honouring the higher standing
+    verdict.
+    """
+    if _is_blacklisted(session, wallet.address):
+        return 100.0, "blacklist"
+    if wallet.intel_risk_score is not None:
+        score = float(_num(wallet.intel_risk_score))
+        if score > 0:
+            return score, "scenario" if wallet.scenario_id else "imported"
+    return 0.0, None
+
+
+def _first_number(*values: Any) -> float:
+    """First value that is actually a number.
+
+    Plain ``or`` chains are wrong here: a legitimate score of 0.0 is falsy and
+    would silently fall through to another field, which is how a zero-scoring
+    scan read back as a retained 99.
+    """
+    for value in values:
+        if value is None:
+            continue
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            continue
+    return 0.0
+
+
+def _score_block(
+    session: Session, wallet: Wallet, assessment_score: float
+) -> Dict[str, Any]:
+    """Combine the fresh assessment with durable intelligence into one score."""
+    stored_score = float(_num(wallet.risk_score))
+    prior_score, prior_source = _prior_intelligence(session, wallet)
+    decision = max(assessment_score, prior_score)
+    retained = decision > assessment_score
+    return {
+        "assessment_score": round(assessment_score, 2),
+        "assessment_level": _risk_level(assessment_score),
+        "screening_score": round(decision, 2),
+        "screening_level": _risk_level(decision),
+        "retained_score": round(prior_score, 2) if retained else 0.0,
+        "score_retained": retained,
+        "score_source": "assessment" if not retained else (prior_source or "assessment"),
+        "stored_risk_score": stored_score,
+        "headline_score": round(decision, 2),
+        "headline_level": _risk_level(decision),
+        "score_delta": round(decision - assessment_score, 2),
+    }
 
 
 def _assessment_payload(
@@ -450,21 +561,16 @@ def _assessment_payload(
     *,
     cached: bool = False,
 ) -> Dict[str, Any]:
-    stored_score = float(_num(wallet.risk_score))
     blacklisted = _is_blacklisted(session, wallet.address)
 
     if row is None:
-        headline = stored_score
-        headline_level = _risk_level(headline)
+        scores = _score_block(session, wallet, 0.0)
         payload = {
             "address": wallet.address,
             "status": "never_scanned",
             "risk_score": 0.0,
-            "stored_risk_score": stored_score,
-            "headline_score": headline,
-            "headline_level": headline_level,
-            "score_delta": round(stored_score - 0.0, 2),
             "risk_level": "LOW",
+            **scores,
             "confidence": 0.0,
             "blacklisted": blacklisted,
             "model": None,
@@ -477,9 +583,12 @@ def _assessment_payload(
             "cached": False,
             "details": {},
             "ai_insight": None,
-            "suggested_actions": [],
-            "recommended_action": _recommended_action(headline_level, blacklisted),
         }
+        suggested, action = _align_actions(
+            [], _recommended_action(scores["headline_level"], blacklisted)
+        )
+        payload["suggested_actions"] = suggested
+        payload["recommended_action"] = action
         evidence = latest_event_for_wallet(session, wallet.address)
         payload.update(
             build_risk_result(
@@ -494,8 +603,8 @@ def _assessment_payload(
     details = row.details or {}
     breakdown = details.get("breakdown") or {}
     model_score = float(_num(row.score))
-    headline = max(model_score, stored_score)
-    headline_level = _risk_level(headline)
+    scores = _score_block(session, wallet, model_score)
+    headline_level = scores["headline_level"]
     assessed_at = row.assessed_at
     stale = bool(
         assessed_at
@@ -509,12 +618,13 @@ def _assessment_payload(
     payload = {
         "address": wallet.address,
         "status": "ok",
-        "risk_score": model_score,
-        "stored_risk_score": stored_score,
-        "headline_score": headline,
-        "headline_level": headline_level,
-        "score_delta": round(stored_score - model_score, 2),
+        # `assessment_score` is this run; `risk_score` is rewritten to the
+        # decision score by ``build_risk_result`` below.
+        "assessment_score": round(model_score, 2),
+        "assessment_level": _risk_level(model_score),
+        "model_score": round(model_score, 2),
         "risk_level": str(row.risk_level or _risk_level(model_score)),
+        **scores,
         "confidence": float(_num(row.confidence_score)),
         "blacklisted": blacklisted,
         "model": row.model_version,
@@ -543,9 +653,12 @@ def _assessment_payload(
             details.get("deep_scan"),
             detection_count,
         ),
-        "suggested_actions": details.get("engine_actions") or [],
-        "recommended_action": _recommended_action(headline_level, blacklisted),
     }
+    suggested, action = _align_actions(
+        details.get("engine_actions") or [], _recommended_action(headline_level, blacklisted)
+    )
+    payload["suggested_actions"] = suggested
+    payload["recommended_action"] = action
     evidence = latest_event_for_wallet(session, wallet.address)
     payload.update(
         build_risk_result(
@@ -562,7 +675,15 @@ def get_risk_payload(session: Session, address: str) -> Dict[str, Any]:
     normalized = _validate_address(address)
     wallet = session.query(Wallet).filter(Wallet.address == normalized).first()
     if wallet is None:
-        raise HTTPException(status_code=404, detail="Wallet not found")
+        # "Never seen" is a valid answer for a risk lookup, not a 404: the
+        # wallet page needs to render an unscanned wallet and offer the scan.
+        wallet = Wallet(
+            address=normalized,
+            account_status="active",
+            risk_score=0.0,
+            total_transactions=0,
+        )
+        return _assessment_payload(session, wallet, None)
     row = _latest_assessment(session, wallet.id)
     return _assessment_payload(session, wallet, row)
 
@@ -596,29 +717,37 @@ def scan_wallet(
     window_days: int = 365,
     chain: str = "ethereum",
 ) -> Dict[str, Any]:
-    """Run the local AI pipeline and (optionally) persist the assessment."""
+    """Run the local AI pipeline and (optionally) persist the assessment.
+
+    The address does not have to exist in the ledger yet: an operator must be
+    able to screen any real-world address before it is known to the system.
+    Unknown addresses get a wallet row (``wallet_created=True``) so the
+    assessment, evidence event and later transfer screening share one record.
+    """
     normalized = _validate_address(address)
     started = time.monotonic()
 
     with _lock_for(normalized):
         wallet = session.query(Wallet).filter(Wallet.address == normalized).first()
+        wallet_created = False
         if wallet is None:
-            raise HTTPException(status_code=404, detail="Wallet not found")
+            wallet = Wallet(address=normalized, account_status="active", risk_score=0.0)
+            session.add(wallet)
+            session.commit()
+            session.refresh(wallet)
+            wallet_created = True
 
         # Burn / zero addresses receive many transfers by design. Scoring them
         # with heuristics produces a false HIGH (observed: 0x...dead -> 85).
         # Keep the graph node (flagged `is_sink`) but do not score or persist.
         if normalized in BURN_ADDRESSES:
-            stored_score = float(_num(wallet.risk_score))
+            scores = _score_block(session, wallet, 0.0)
             payload = {
                 "address": wallet.address,
                 "status": "ok",
                 "risk_score": 0.0,
-                "stored_risk_score": stored_score,
-                "headline_score": max(0.0, stored_score),
-                "headline_level": _risk_level(max(0.0, stored_score)),
-                "score_delta": round(stored_score, 2),
                 "risk_level": "LOW",
+                **scores,
                 "confidence": 0.0,
                 "blacklisted": False,
                 "model": "Sink-Address-Excluded",
@@ -630,6 +759,7 @@ def scan_wallet(
                 "stale": False,
                 "cached": False,
                 "sink_address": True,
+                "wallet_created": wallet_created,
                 "details": {
                     "sink_address": True,
                     "window": {
@@ -642,9 +772,10 @@ def scan_wallet(
                     "Sink address (burn/zero). Incoming transfers are expected, "
                     "so behavioural risk scoring is not applicable."
                 ),
-                "suggested_actions": ["MONITOR"],
-                "recommended_action": "MONITOR",
             }
+            suggested, action = _align_actions([], "MONITOR")
+            payload["suggested_actions"] = suggested
+            payload["recommended_action"] = action
             evidence = latest_event_for_wallet(session, wallet.address)
             payload.update(
                 build_risk_result(
@@ -717,6 +848,7 @@ def scan_wallet(
             )
             payload = _assessment_payload(session, wallet, row)
             payload["cached"] = False
+            payload["wallet_created"] = wallet_created
             policy_version = str(payload.get("policy_version") or "builtin-v1")
             event = append_decision_event(
                 session,
@@ -757,8 +889,7 @@ def scan_wallet(
         # Non-persisting mode (legacy /analyze compatibility)
         payload = _assessment_payload(session, wallet, None)
         model_score = float(_num(result.get("total_score")))
-        stored_score = float(_num(wallet.risk_score))
-        headline = max(model_score, stored_score)
+        scores = _score_block(session, wallet, model_score)
         breakdown = result.get("breakdown") or {}
         detection_count = sum(
             1
@@ -770,11 +901,9 @@ def scan_wallet(
                 {
                     "status": "ok",
                     "risk_score": model_score,
-                    "stored_risk_score": stored_score,
-                    "headline_score": headline,
-                    "headline_level": _risk_level(headline),
-                    "score_delta": round(stored_score - model_score, 2),
+                    "model_score": model_score,
                     "risk_level": result.get("risk_level") or _risk_level(model_score),
+                    **scores,
                     "confidence": confidence,
                     "model": result.get("model"),
                     "model_health": model_health,
@@ -785,6 +914,7 @@ def scan_wallet(
                     "assessed_at": _utcnow().isoformat(),
                     "stale": False,
                     "cached": False,
+                    "wallet_created": wallet_created,
                     "details": {
                         "breakdown": breakdown,
                         "deep_scan": result.get("deep_scan"),
@@ -802,13 +932,15 @@ def scan_wallet(
                         result.get("deep_scan"),
                         detection_count,
                     ),
-                    "suggested_actions": result.get("suggested_actions") or [],
-                    "recommended_action": _recommended_action(
-                        _risk_level(headline), _is_blacklisted(session, normalized)
-                    ),
                 }
             )
         )
+        suggested, action = _align_actions(
+            result.get("suggested_actions") or [],
+            _recommended_action(scores["headline_level"], _is_blacklisted(session, normalized)),
+        )
+        payload["suggested_actions"] = suggested
+        payload["recommended_action"] = action
         payload.update(
             build_risk_result(
                 payload,
