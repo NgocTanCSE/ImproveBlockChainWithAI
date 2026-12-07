@@ -9,9 +9,8 @@ use gloo_timers::callback::Interval;
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
 
-use crate::components::assistant::{AssistantOpen, GlobalAssistantWidget};
-use crate::components::navigation::Sidebar;
 use crate::components::panels::{panel_header, ExternalRoutePanel, HostPanel, PanelSkeleton};
+use crate::components::shell::ConsoleShell;
 use crate::dashboard_data::{DashboardData, LoadMode};
 use crate::features::{get_feature_by_id, resolve_route};
 
@@ -27,11 +26,6 @@ pub fn DashboardPage() -> impl IntoView {
     provide_context(data.clone());
     let query = use_query_map();
     let feature = move || parse_feature(query.with(|params| params.get("feature")));
-    let sidebar_collapsed = RwSignal::new(false);
-    let mobile_nav = RwSignal::new(false);
-    let assistant_open = RwSignal::new(false);
-    provide_context(AssistantOpen(assistant_open));
-
     let data_poll = data.clone();
     Effect::new(move |_| {
         // First paint loads everything.
@@ -53,70 +47,15 @@ pub fn DashboardPage() -> impl IntoView {
         .forget();
     });
 
-    let data_sidebar = data.clone();
     let data_error = data.clone();
     let data_panel = data.clone();
-    let data_refresh = data.clone();
-    let refreshing = data.is_loading;
-    let on_refresh = Callback::new(move |_: ()| data_refresh.load(LoadMode::Manual));
 
     view! {
-        <div
-            class="console-page flex min-h-[100dvh] w-full bg-canvas font-sans text-phosphor"
-            // One source of truth for the rail width: the sidebar, the content
-            // offset and the assistant panel all read this, so collapsing can
-            // never leave the assistant floating in the middle of the page.
-            style=move || format!("--sidebar-w: {}px", if sidebar_collapsed.get() { 78 } else { 264 })
+        <ConsoleShell
+            active_feature=feature()
+            title=panel_header(feature()).0
+            subtitle=panel_header(feature()).1
         >
-            {move || mobile_nav.get().then(|| view! {
-                <button
-                    type="button"
-                    class="app-overlay lg:hidden"
-                    aria-label="Close navigation"
-                    on:click=move |_| mobile_nav.set(false)
-                ></button>
-            })}
-            // No `refresh.get()` here: it is bumped at the end of every poll, so
-            // reading it rebuilt the whole sidebar twice a second (losing hover
-            // and focus). The props below already subscribe to their signals.
-            <Sidebar
-                active_feature=feature()
-                alert_count=data_sidebar.total_alert_count.get()
-                case_count=data_sidebar.total_case_count.get()
-                notification_count=data_sidebar.notification_events.get().len() as i64
-                collapsed=sidebar_collapsed
-                mobile_open=mobile_nav
-                refreshing=refreshing
-                on_refresh=on_refresh
-                assistant_open=assistant_open
-                lab_active=false
-            />
-
-            <div class="flex min-w-0 flex-1 flex-col">
-                // Mobile-only top bar: navigation toggle and the page title. The
-                // desktop header is gone; its controls now live in the sidebar.
-                <div class="mobile-topbar lg:hidden">
-                    <button
-                        type="button"
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-frame bg-white text-[15px] text-dim transition-colors hover:border-hazard-hair hover:bg-elev hover:text-phosphor"
-                        aria-label="Open navigation"
-                        on:click=move |_| mobile_nav.set(true)
-                    >
-                        "☰"
-                    </button>
-                    {move || {
-                        let (title, _) = panel_header(feature());
-                        view! {
-                            <div class="min-w-0">
-                                <p class="truncate font-mono text-[0.65rem] uppercase tracking-[0.12em] text-hazard-text">
-                                    "Sentinel // console"
-                                </p>
-                                <p class="truncate text-[14px] font-bold text-phosphor">{title}</p>
-                            </div>
-                        }
-                    }}
-                </div>
-
                 {move || data_error.error.get().map(|message| view! {
                     <div class="mx-4 mt-4 border-l-2 border-hazard bg-hazard-glass px-4 py-3 text-[12.5px] text-hazard-text md:mx-8">
                         {format!("Live data error: {message}")}
@@ -173,9 +112,6 @@ pub fn DashboardPage() -> impl IntoView {
                         }}
                     </div>
                 </main>
-
-                <GlobalAssistantWidget />
-            </div>
-        </div>
+        </ConsoleShell>
     }
 }

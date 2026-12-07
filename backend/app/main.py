@@ -749,6 +749,17 @@ def health_check() -> Dict[str, str]:
     """API health check endpoint."""
     return {"status": "operational", "service": "Blockchain Risk Assessment API v3.0"}
 
+
+@app.get("/health", tags=["Health"])
+def health_alias() -> Dict[str, str]:
+    """Probe-friendly alias.
+
+    The container healthcheck, load balancers and orchestrators all probe
+    `/health`, which used to 404 every 30s and fill the logs with noise. Same
+    payload as `/`; the web tier keeps its own `/healthz`.
+    """
+    return health_check()
+
 @app.get("/version", tags=["Info"])
 def get_version() -> Dict[str, str]:
     """Return service version."""

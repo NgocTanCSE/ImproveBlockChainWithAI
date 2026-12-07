@@ -235,10 +235,15 @@ pub fn Sidebar(
 
                     <a
                         href="/lab"
+                        // A dark primary button by default so it reads as its own
+                        // action, orange while you are on it — the same "active =
+                        // accent" rule the nav rows follow. It used to be the other
+                        // way round, so /lab was the one page whose own button
+                        // looked inactive while every other row did not.
                         class=if lab_active {
-                            "flex w-full items-center justify-center gap-1.5 rounded-full bg-phosphor px-2 py-2 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-white transition-all hover:-translate-y-0.5"
-                        } else {
                             "flex w-full items-center justify-center gap-1.5 rounded-full bg-hazard px-2 py-2 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-phosphor shadow-[0_10px_22px_-14px_rgba(255,74,28,0.9)] transition-all hover:-translate-y-0.5 hover:bg-hazard-dim"
+                        } else {
+                            "flex w-full items-center justify-center gap-1.5 rounded-full bg-phosphor px-2 py-2 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-white transition-all hover:-translate-y-0.5 hover:bg-dim"
                         }
                         title="Lab: seed scenarios, run eval and load tests"
                     >

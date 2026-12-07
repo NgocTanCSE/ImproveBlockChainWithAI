@@ -19,6 +19,7 @@ pub mod readout;
 pub mod select;
 pub mod separator;
 pub mod sheet;
+pub mod shell;
 pub mod table;
 pub mod tabs;
 pub mod tooltip;

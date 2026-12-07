@@ -17,6 +17,7 @@ use crate::components::button::Button;
 use crate::components::cx;
 use crate::components::input::Input;
 use crate::components::readout::Readout;
+use crate::components::shell::ConsoleShell;
 use crate::components::table::{Table, TableBody, TableCell, TableHead, TableHeader, TableRow};
 use crate::components::zone::{Zone, ZoneBody, ZoneCell, ZoneGrid};
 use crate::format::{format_address_dash, format_eth_value};
@@ -519,7 +520,8 @@ pub fn StressPage() -> impl IntoView {
     };
 
     view! {
-        <main class="console-page app-main min-h-0 min-w-0 bg-canvas p-3 text-phosphor md:p-5">
+        <ConsoleShell active_feature=20 title="Stress Console" subtitle="Adversarial traffic injection and detector accuracy telemetry">
+            <main class="app-main min-h-0 min-w-0 flex-1 p-3 pb-24 text-phosphor md:p-5 md:pb-24">
             <div class="mx-auto flex w-full max-w-[1280px] flex-col gap-4">
                 <Zone label="STRESS CONSOLE">
                     <ZoneBody class="flex flex-wrap items-end justify-between gap-3">
@@ -880,6 +882,7 @@ pub fn StressPage() -> impl IntoView {
                     </ZoneBody>
                 </Zone>
             </div>
-        </main>
+            </main>
+        </ConsoleShell>
     }
 }

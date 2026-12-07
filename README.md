@@ -364,3 +364,14 @@ docker-compose.yml   local stack (gateway, web, backend, postgres, anvil)
 
 PoC nội bộ, dùng cho học tập/đánh giá. Không phải dịch vụ tài chính, không phải lời
 khuyên đầu tư, không thay thế quy trình KYC/AML của tổ chức.
+
+### Chrome dùng chung cho mọi route
+
+Dashboard, Lab và Stress console là ba route nhưng cùng một sản phẩm. Shell
+(sidebar, mobile top bar, assistant dock) nằm trong `components/shell.rs` và cả
+ba route đều mount nó, nên nút Lab ở đáy sidebar và cụm Live / chain / Refresh
+không biến mất khi bạn mở Lab hay Stress. Trên Lab, chính nút Lab chuyển sang màu
+accent để chỉ ra đang đứng ở đâu.
+
+`/health` trên FastAPI là alias của `/` để healthcheck của container, load
+balancer và orchestrator không còn 404 mỗi 30 giây; web tier giữ `/healthz` riêng.

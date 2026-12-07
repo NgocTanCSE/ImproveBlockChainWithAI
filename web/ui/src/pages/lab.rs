@@ -10,6 +10,7 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api;
 use crate::components::button::Button;
+use crate::components::shell::ConsoleShell;
 use crate::components::zone::{Zone, ZoneBody};
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -371,16 +372,16 @@ pub fn LabPage() -> impl IntoView {
     };
 
     view! {
-        <main class="console-page app-main min-h-[100dvh] min-w-0 bg-canvas p-3 text-phosphor md:p-5">
+        <ConsoleShell active_feature=3 title="Lab" subtitle="Seed deterministic scenarios, reset them, and inspect what the engine sees." lab_active=true>
+            <main class="app-main min-h-0 min-w-0 flex-1 p-3 pb-24 text-phosphor md:p-5 md:pb-24">
             <div class="mx-auto flex w-full max-w-[1280px] min-w-0 flex-col gap-4">
-                <header class="flex flex-wrap items-end justify-between gap-3">
+                // The mobile top bar already names the page; repeating the
+                // kicker and the H1 directly under it was pure duplication.
+                <header class="hidden flex-wrap items-end justify-between gap-3 lg:flex">
                     <div class="min-w-0">
-                        <a
-                            href="/reporting/dashboard"
-                            class="-mx-1 inline-flex items-center gap-1.5 px-1 py-1 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-hazard-text transition-colors hover:text-hazard-muted"
-                        >
-                            "← Console"
-                        </a>
+                        <p class="font-mono text-[0.65rem] uppercase tracking-[0.12em] text-hazard-text">
+                            "Sentinel // fixtures"
+                        </p>
                         <h1 class="console-title mt-1">"Lab"</h1>
                         <p class="console-subtitle text-[12.5px]">
                             "Seed deterministic scenarios, reset them, and inspect what the engine sees."
@@ -390,6 +391,9 @@ pub fn LabPage() -> impl IntoView {
                         <a class="btn-ghost btn-sm" href="/reporting/dashboard?feature=22">"Scan console"</a>
                     </div>
                 </header>
+                <div class="flex justify-end lg:hidden">
+                    <a class="btn-ghost btn-sm" href="/reporting/dashboard?feature=22">"Scan console"</a>
+                </div>
 
                 <Zone label="TEST SCENARIOS">
                     <ZoneBody class="flex flex-col gap-4">
@@ -633,6 +637,7 @@ pub fn LabPage() -> impl IntoView {
                     "Scenario seeds and wallet writes are recorded by the API and visible in Diagnostics."
                 </p>
             </div>
-        </main>
+            </main>
+        </ConsoleShell>
     }
 }
