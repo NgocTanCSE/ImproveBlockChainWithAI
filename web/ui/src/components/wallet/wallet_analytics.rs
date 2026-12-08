@@ -523,8 +523,7 @@ pub fn build_verdict_factors(result: &WalletScanResult) -> Vec<VerdictFactor> {
 pub fn has_divergence(result: Option<&WalletScanResult>) -> bool {
     result
         .map(|result| {
-            result.score_retained
-                || (result.stored_risk_score - result.risk_score).abs() > 20.0
+            result.score_retained || (result.stored_risk_score - result.risk_score).abs() > 20.0
         })
         .unwrap_or(false)
 }

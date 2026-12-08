@@ -28,6 +28,12 @@ echo "== public surface =="
 check "healthz" 200 "$(status "$BASE_URL/healthz")"
 check "dashboard" 200 "$(status "$BASE_URL/reporting/dashboard")"
 check "legacy login redirect" 303 "$(status "$BASE_URL/login")"
+# The SPA shell answers with 200 and the client router redirects to Scan, so the
+# old trade bookmarks still resolve even without a server-side redirect.
+check "legacy trade redirect" 200 "$(status "$BASE_URL/user")"
+check "legacy exchange redirect" 200 "$(status "$BASE_URL/user/exchange")"
+check "workspace observe" 200 "$(status "$BASE_URL/reporting/dashboard?feature=0")"
+check "workspace test" 200 "$(status "$BASE_URL/reporting/dashboard?feature=22")"
 
 echo "== static assets =="
 index_html=$(curl -sS "$BASE_URL/reporting/dashboard")
@@ -49,9 +55,8 @@ done
 
 echo "== authenticated (service identity) =="
 for route in \
-  /reporting/dashboard /lab /stress /user /user/dashboard /user/exchange \
-  /user/transactions /user/history /user/profile /user/api /user/batch \
-  /user/wallet /insights/wallet/0x1111111111111111111111111111111111111111 \
+  /reporting/dashboard /lab /stress \
+  /insights/wallet/0x1111111111111111111111111111111111111111 \
   /insights/case/demo-case /insights/policy/1
 do
   check "$route" 200 "$(status "$BASE_URL$route")"

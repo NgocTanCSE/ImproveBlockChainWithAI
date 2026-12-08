@@ -11,8 +11,9 @@ use leptos_router::hooks::use_query_map;
 
 use crate::components::panels::{panel_header, ExternalRoutePanel, HostPanel, PanelSkeleton};
 use crate::components::shell::ConsoleShell;
+use crate::components::test_workspace::TestWorkspacePanel;
 use crate::dashboard_data::{DashboardData, LoadMode};
-use crate::features::{get_feature_by_id, resolve_route};
+use crate::features::{get_feature_by_id, resolve_route, workspace_for, WORKSPACE_TEST};
 
 fn parse_feature(raw: Option<String>) -> i64 {
     raw.and_then(|value| value.parse::<i64>().ok())
@@ -26,6 +27,13 @@ pub fn DashboardPage() -> impl IntoView {
     provide_context(data.clone());
     let query = use_query_map();
     let feature = move || parse_feature(query.with(|params| params.get("feature")));
+    // The shell (sidebar highlight, workspace pills, pinned Lab button)
+    // re-derives from this signal: a plain `i64` prop does not propagate
+    // query changes into component children, so the leaves read a signal.
+    let feature_signal = RwSignal::new(feature());
+    Effect::new(move |_| {
+        feature_signal.set(feature());
+    });
     let data_poll = data.clone();
     Effect::new(move |_| {
         // First paint loads everything.
@@ -52,7 +60,7 @@ pub fn DashboardPage() -> impl IntoView {
 
     view! {
         <ConsoleShell
-            active_feature=feature()
+            active_feature=feature_signal.read_only()
             title=panel_header(feature()).0
             subtitle=panel_header(feature()).1
         >
@@ -101,6 +109,14 @@ pub fn DashboardPage() -> impl IntoView {
                                     // first poll settles would be a lie. Skeleton instead.
                                     if !data_panel.core_settled.get() {
                                         view! { <PanelSkeleton /> }.into_any()
+                                    } else if workspace_for(id) == WORKSPACE_TEST {
+                                        // The Test workspace is one page: the scan
+                                        // console, scenario runner, batch ingest and
+                                        // wallet fixture all in place. Rendering the
+                                        // whole page here (rather than a lone pane)
+                                        // keeps `?feature=22` and `?feature=9` from
+                                        // hiding the actions the operator came for.
+                                        view! { <TestWorkspacePanel /> }.into_any()
                                     } else {
                                         // Absorbed features (`?feature=6`) render
                                         // inside their host with the right tab.

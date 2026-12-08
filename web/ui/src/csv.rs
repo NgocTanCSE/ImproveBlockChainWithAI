@@ -136,7 +136,9 @@ mod tests {
 
     #[test]
     fn header_and_comments_are_not_data() {
-        let parsed = parse_csv(&format!("# note\nfrom_address,to_address,amount\n{A},{B},1.5"));
+        let parsed = parse_csv(&format!(
+            "# note\nfrom_address,to_address,amount\n{A},{B},1.5"
+        ));
         assert_eq!(parsed.data_lines, 1);
         assert!(parsed.issues.is_empty());
         assert_eq!(parsed.rows.len(), 1);

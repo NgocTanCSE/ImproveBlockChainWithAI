@@ -1,13 +1,12 @@
 //! Route pages. The router in `lib.rs` owns the path list; each page module
 //! owns its view. Wave 2 fills these in:
 //!   - R3: reporting dashboard (+ panels)
-//!   - R4: user/*, insights/*, stress (+ wallet components)
+//!   - R4: insights/*, stress (+ wallet components)
 
 pub mod dashboard;
 pub mod insights;
 pub mod lab;
 pub mod stress;
-pub mod user;
 
 use leptos::prelude::*;
 

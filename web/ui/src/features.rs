@@ -349,6 +349,53 @@ pub fn tabs_for(host: i64) -> Vec<(i64, &'static str, &'static str)> {
     tabs
 }
 
+// ---------------------------------------------------------------------------
+// Workspaces — the console has two workspaces and one URL contract. A workspace
+// is a filter over the registry, not a separate route: `?feature=<id>` still
+// selects the panel, and the workspace is derived from the id so a bookmark can
+// never point at a tab that is not on screen.
+// ---------------------------------------------------------------------------
+
+pub const WORKSPACE_OBSERVE: &str = "observe";
+pub const WORKSPACE_TEST: &str = "test";
+
+pub const WORKSPACES: &[(&str, &str)] =
+    &[(WORKSPACE_OBSERVE, "Quan sát"), (WORKSPACE_TEST, "Test")];
+
+/// Test-workspace roots. Manual verification lives here: scan, batch ingest,
+/// the Lab wallet tools and the stress console.
+const TEST_WORKSPACE_IDS: &[i64] = &[22, 3, 20];
+
+/// Which workspace a feature belongs to. Absorbed tabs follow their root host,
+/// so `?feature=9` (Batch, a tab inside Scan) stays in the Test workspace.
+pub fn workspace_for(feature_id: i64) -> &'static str {
+    if TEST_WORKSPACE_IDS.contains(&root_feature_id(feature_id)) {
+        WORKSPACE_TEST
+    } else {
+        WORKSPACE_OBSERVE
+    }
+}
+
+/// First feature of a workspace. Kept as a fixed id rather than "first registry
+/// row" because the Test workspace's registry order starts at the Lab (3), but
+/// the workspace opens on Scan (22), which is the entry point operators expect.
+pub fn workspace_landing(id: i64) -> i64 {
+    match workspace_for(id) {
+        WORKSPACE_TEST => 22,
+        _ => 0,
+    }
+}
+
+/// Sidebar rows for a workspace, in registry order. Pinned routes are included
+/// because they still belong to the workspace; the sidebar filters them out of
+/// the scrolled list and keeps its pinned footer button.
+pub fn features_for_workspace(workspace: &str) -> Vec<&'static FeatureDefinition> {
+    FEATURES
+        .iter()
+        .filter(|feature| feature.parent.is_none() && workspace_for(feature.id) == workspace)
+        .collect()
+}
+
 /// The Lab is a dedicated route rather than an inline panel, so the sidebar
 /// pins it to the bottom instead of listing it with the other groups.
 pub const PINNED_ROUTE_FEATURE_IDS: &[i64] = &[3];

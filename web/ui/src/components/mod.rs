@@ -22,6 +22,7 @@ pub mod sheet;
 pub mod shell;
 pub mod table;
 pub mod tabs;
+pub mod test_workspace;
 pub mod tooltip;
 pub mod wallet;
 pub mod zone;

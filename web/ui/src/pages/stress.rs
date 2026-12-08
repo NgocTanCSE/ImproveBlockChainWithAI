@@ -519,8 +519,11 @@ pub fn StressPage() -> impl IntoView {
         .into_any()
     };
 
+    // Static for this route: the signal type keeps the shell's prop contract
+    // uniform with the dashboard, where the feature id does change.
+    let active_feature = RwSignal::new(20);
     view! {
-        <ConsoleShell active_feature=20 title="Stress Console" subtitle="Adversarial traffic injection and detector accuracy telemetry">
+        <ConsoleShell active_feature=active_feature.read_only() title="Stress Console" subtitle="Adversarial traffic injection and detector accuracy telemetry">
             <main class="app-main min-h-0 min-w-0 flex-1 p-3 pb-24 text-phosphor md:p-5 md:pb-24">
             <div class="mx-auto flex w-full max-w-[1280px] flex-col gap-4">
                 <Zone label="STRESS CONSOLE">

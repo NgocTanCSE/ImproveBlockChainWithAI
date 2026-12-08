@@ -5,9 +5,77 @@
 use leptos::prelude::*;
 
 use crate::features::{
-    feature_group_label, get_feature_by_id, get_features_by_group, is_external_route,
-    is_pinned_route, root_feature_id, FEATURE_GROUP_ORDER,
+    feature_group_label, features_for_workspace, get_feature_by_id, get_features_by_group,
+    is_external_route, is_pinned_route, root_feature_id, workspace_for, workspace_landing,
+    FEATURE_GROUP_ORDER, WORKSPACES, WORKSPACE_TEST,
 };
+
+/// One-click workspace switch. Links, not buttons: the URL stays the source of
+/// truth, so the active tab is derived from `?feature=<id>` and a deep link to
+/// any panel still lands on the right workspace.
+#[component]
+pub fn WorkspaceTabs(
+    /// Feature id on screen; its workspace is the active tab. A signal, so the
+    /// pills re-derive the active workspace when `?feature=<id>` changes.
+    active_feature: ReadSignal<i64>,
+    /// Tighter padding for the mobile top bar, where horizontal room is scarce.
+    #[prop(optional)]
+    compact: bool,
+    /// Whether room exists for full labels. The collapsed 78px rail does not,
+    /// so it falls back to the same two-letter code the nav rows use.
+    #[prop(optional, into)]
+    labels: Option<Signal<bool>>,
+) -> impl IntoView {
+    let active_workspace = move || workspace_for(active_feature.get());
+    let show_labels = move || labels.map(|signal| signal.get()).unwrap_or(true);
+    view! {
+        // Stacked in the collapsed rail: two side-by-side pills cannot fit in
+        // 78px, and clipping one would make the other tab unreachable.
+        <nav
+            aria-label="Workspace"
+            class=move || {
+                let base = "flex items-center gap-1 rounded-full border border-frame bg-white p-0.5";
+                if labels.is_some() && !show_labels() {
+                    format!("{base} flex-col")
+                } else {
+                    base.to_string()
+                }
+            }
+        >
+            {WORKSPACES.iter().map(|(workspace, label)| {
+                let active = move || *workspace == active_workspace();
+                // Landing ids rather than "the workspace's first registry row":
+                // Test must open on Scan, not the Lab; Observe on Overview.
+                let landing = workspace_landing(if *workspace == WORKSPACE_TEST { 22 } else { 0 });
+                let base = if compact {
+                    "rounded-full px-2.5 py-1 font-mono text-[0.62rem] uppercase tracking-[0.06em] transition-colors"
+                } else {
+                    "rounded-full px-3 py-1.5 font-mono text-[0.68rem] uppercase tracking-[0.06em] transition-colors"
+                };
+                view! {
+                    <a
+                        href=format!("/reporting/dashboard?feature={landing}")
+                        class=move || {
+                            if active() {
+                                format!("{base} bg-hazard font-semibold text-phosphor shadow-[0_10px_22px_-14px_rgba(255,74,28,0.9)]")
+                            } else {
+                                format!("{base} font-medium text-dim hover:bg-[rgba(255,74,28,0.06)] hover:text-phosphor")
+                            }
+                        }
+                        title=*label
+                        aria-current=move || if active() { "page" } else { "false" }
+                    >
+                        {move || if compact || show_labels() {
+                            label.to_string()
+                        } else {
+                            rail_code(label)
+                        }}
+                    </a>
+                }
+            }).collect_view()}
+        </nav>
+    }
+}
 
 fn href_for(feature_id: i64) -> String {
     match get_feature_by_id(feature_id).and_then(|feature| feature.href) {
@@ -38,7 +106,9 @@ fn rail_code(label: &str) -> String {
 
 #[component]
 pub fn Sidebar(
-    active_feature: i64,
+    /// Feature id to highlight, as a signal so the rows and the workspace
+    /// pills track `?feature=<id>` (plain `i64` props do not propagate).
+    active_feature: ReadSignal<i64>,
     alert_count: i64,
     case_count: i64,
     notification_count: i64,
@@ -102,35 +172,51 @@ pub fn Sidebar(
                 </div>
             </div>
 
+            <div class="relative z-10 shrink-0 border-b border-hair px-3 py-3">
+                <WorkspaceTabs active_feature=active_feature labels=Signal::derive(show_labels) />
+            </div>
+
             <div class="relative min-h-0 flex-1">
             <nav class="sidebar-nav h-full min-h-0 overflow-y-auto px-3 py-4">
-                {FEATURE_GROUP_ORDER.iter().map(|group| {
+                {move || {
                     // Only top-level surfaces get a row: absorbed features render
-                    // as tabs inside their host.
-                    let items: Vec<_> = get_features_by_group(group)
-                        .into_iter()
-                        .filter(|feature| feature.parent.is_none() && !is_pinned_route(feature.id))
-                        .collect();
-                    if items.is_empty() {
-                        return ().into_any();
-                    }
-                    view! {
-                        <div class=move || {
-                            // Collapsed, group headings are gone; the block gaps that
-                            // separated them only add dead space to the rail.
-                            if show_labels() { "mb-4 last:mb-0" } else { "mb-1.5 last:mb-0" }
-                        }>
-                            {move || show_labels().then(|| view! {
-                                <p class="mb-1.5 px-3 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-ghost">
-                                    {feature_group_label(group)}
-                                </p>
-                            })}
-                            <div class="flex flex-col gap-0.5">
-                                {items.into_iter().map(|feature| {
-                                    // Absorbed routes still highlight their host:
-                                    // `?feature=6` keeps "Alert Queue" selected.
-                                    let active = feature.id == root_feature_id(active_feature);
-                                    let external = is_external_route(feature);
+                    // as tabs inside their host. On top of that the list is
+                    // scoped to the active workspace so Observe never advertises
+                    // the manual-test tools and vice versa. The whole list
+                    // re-derives when the feature changes: the workspace switch
+                    // and every row link land here.
+                    let workspace = workspace_for(active_feature.get());
+                    let in_workspace = features_for_workspace(workspace);
+                    FEATURE_GROUP_ORDER.iter().map(|group| {
+                        let items: Vec<_> = get_features_by_group(group)
+                            .into_iter()
+                            .filter(|feature| {
+                                !is_pinned_route(feature.id)
+                                    && in_workspace
+                                        .iter()
+                                        .any(|candidate| candidate.id == feature.id)
+                            })
+                            .collect();
+                        if items.is_empty() {
+                            return ().into_any();
+                        }
+                        view! {
+                            <div class=move || {
+                                // Collapsed, group headings are gone; the block gaps that
+                                // separated them only add dead space to the rail.
+                                if show_labels() { "mb-4 last:mb-0" } else { "mb-1.5 last:mb-0" }
+                            }>
+                                {move || show_labels().then(|| view! {
+                                    <p class="mb-1.5 px-3 font-mono text-[0.62rem] uppercase tracking-[0.12em] text-ghost">
+                                        {feature_group_label(group)}
+                                    </p>
+                                })}
+                                <div class="flex flex-col gap-0.5">
+                                    {items.into_iter().map(|feature| {
+                                        // Absorbed routes still highlight their host:
+                                        // `?feature=6` keeps "Alert Queue" selected.
+                                        let active = feature.id == root_feature_id(active_feature.get());
+                                        let external = is_external_route(feature);
                                     let badge = match feature.id {
                                         4 if alert_count > 0 => Some(alert_count.to_string()),
                                         5 if case_count > 0 => Some(case_count.to_string()),
@@ -180,6 +266,7 @@ pub fn Sidebar(
                         </div>
                     }.into_any()
                 }).collect_view()}
+                }
             </nav>
             <div class="sidebar-nav-fade" aria-hidden="true"></div>
             </div>
@@ -215,7 +302,16 @@ pub fn Sidebar(
                     </button>
                 </div>
 
-                <div class="sidebar-actions grid grid-cols-2 gap-2">
+                // The Lab is a manual test tool, so its pinned shortcut only
+                // exists in the Test workspace; one button in a two-column grid
+                // would leave a half-width gap, so the grid collapses.
+                <div class=move || {
+                    if workspace_for(active_feature.get()) == WORKSPACE_TEST {
+                        "sidebar-actions grid grid-cols-2 gap-2"
+                    } else {
+                        "sidebar-actions grid grid-cols-1 gap-2"
+                    }
+                }>
                     <button
                         type="button"
                         class=move || {
@@ -233,23 +329,25 @@ pub fn Sidebar(
                         {move || show_labels().then(|| view! { "Chat" })}
                     </button>
 
-                    <a
-                        href="/lab"
-                        // A dark primary button by default so it reads as its own
-                        // action, orange while you are on it — the same "active =
-                        // accent" rule the nav rows follow. It used to be the other
-                        // way round, so /lab was the one page whose own button
-                        // looked inactive while every other row did not.
-                        class=if lab_active {
-                            "flex w-full items-center justify-center gap-1.5 rounded-full bg-hazard px-2 py-2 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-phosphor shadow-[0_10px_22px_-14px_rgba(255,74,28,0.9)] transition-all hover:-translate-y-0.5 hover:bg-hazard-dim"
-                        } else {
-                            "flex w-full items-center justify-center gap-1.5 rounded-full bg-phosphor px-2 py-2 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-white transition-all hover:-translate-y-0.5 hover:bg-dim"
-                        }
-                        title="Lab: seed scenarios, run eval and load tests"
-                    >
-                        <span class="text-[0.8rem] leading-none">"⌗"</span>
-                        {move || show_labels().then(|| view! { "Lab" })}
-                    </a>
+                    {move || (workspace_for(active_feature.get()) == WORKSPACE_TEST).then(|| view! {
+                        <a
+                            href="/lab"
+                            // A dark primary button by default so it reads as its own
+                            // action, orange while you are on it — the same "active =
+                            // accent" rule the nav rows follow. It used to be the other
+                            // way round, so /lab was the one page whose own button
+                            // looked inactive while every other row did not.
+                            class=if lab_active {
+                                "flex w-full items-center justify-center gap-1.5 rounded-full bg-hazard px-2 py-2 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-phosphor shadow-[0_10px_22px_-14px_rgba(255,74,28,0.9)] transition-all hover:-translate-y-0.5 hover:bg-hazard-dim"
+                            } else {
+                                "flex w-full items-center justify-center gap-1.5 rounded-full bg-phosphor px-2 py-2 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-white transition-all hover:-translate-y-0.5 hover:bg-dim"
+                            }
+                            title="Lab: seed scenarios, run eval and load tests"
+                        >
+                            <span class="text-[0.8rem] leading-none">"⌗"</span>
+                            {move || show_labels().then(|| view! { "Lab" })}
+                        </a>
+                    })}
                 </div>
             </div>
         </aside>

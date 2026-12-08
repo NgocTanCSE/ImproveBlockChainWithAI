@@ -1894,11 +1894,7 @@ pub async fn fetch_recent_alerts(
 
 pub async fn acknowledge_alert(alert_id: &str) -> Result<serde_json::Value, String> {
     let init = api_init_without_body("POST")?;
-    let res = fetch_api_mutate(
-        &format!("{API_BASE}/alerts/{alert_id}/acknowledge"),
-        init,
-    )
-    .await?;
+    let res = fetch_api_mutate(&format!("{API_BASE}/alerts/{alert_id}/acknowledge"), init).await?;
     if !res.ok() {
         let body = try_response_json(&res)
             .await
@@ -2139,7 +2135,8 @@ pub async fn send_test_notification() -> Result<serde_json::Value, String> {
         "message": "Test notification from Blockchain AI Sentinel"
     });
     let init = post_init(body)?;
-    let res = fetch_api_mutate(&format!("{API_BASE}/ops/security/notifications/test"), init).await?;
+    let res =
+        fetch_api_mutate(&format!("{API_BASE}/ops/security/notifications/test"), init).await?;
     if !res.ok() {
         return Err("Failed to send test notification".to_string());
     }

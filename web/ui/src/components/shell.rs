@@ -9,13 +9,17 @@
 use leptos::prelude::*;
 
 use super::assistant::{AssistantOpen, GlobalAssistantWidget};
-use super::navigation::Sidebar;
+use super::navigation::{Sidebar, WorkspaceTabs};
 use crate::dashboard_data::{DashboardData, LoadMode};
 
 #[component]
 pub fn ConsoleShell(
-    /// Feature id to highlight in the nav; absorbed ids highlight their host.
-    active_feature: i64,
+    /// Feature id on screen, as a signal: the sidebar highlight, the workspace
+    /// pills and the pinned Lab button all derive from it, and plain `i64`
+    /// props do not propagate router query changes into the shell (the pills
+    /// stayed on the old workspace after a 1-click switch). A signal read in
+    /// the leaf components keeps them in sync with `?feature=<id>`.
+    active_feature: ReadSignal<i64>,
     #[prop(into)] title: String,
     #[prop(into)] subtitle: String,
     /// True on the Lab route, where the pinned bottom button is the current page.
@@ -91,12 +95,15 @@ pub fn ConsoleShell(
                     >
                         "☰"
                     </button>
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                         <p class="truncate font-mono text-[0.65rem] uppercase tracking-[0.12em] text-hazard-text">
                             "Sentinel // console"
                         </p>
                         <p class="truncate text-[14px] font-bold text-phosphor">{title.clone()}</p>
                     </div>
+                    // The workspace switch has to stay reachable on mobile too,
+                    // where the sidebar is off-canvas.
+                    <WorkspaceTabs active_feature=active_feature compact=true />
                 </div>
 
                 {children()}

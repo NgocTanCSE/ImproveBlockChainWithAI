@@ -26,7 +26,14 @@ pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
             "Live Overview",
             "Wallet population, flow, alerts and transfer interventions",
         ),
-        3 => ("Sentinel Wallet", "External wallet application"),
+        22 => (
+            "Test workspace",
+            "Scan any wallet, seed a scenario, evaluate the engine and push a batch",
+        ),
+        3 => (
+            "Wallet / Lab",
+            "Seed scenarios, run the engine evaluation and test a wallet by hand",
+        ),
         4 => (
             "Alert Queue",
             "Real-time threat alarms with risk-level segregation",
@@ -47,7 +54,10 @@ pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
             "Evidence / Audit",
             "Decision evidence, audit completeness and assurance gaps",
         ),
-        9 => ("Batch Upload", "Bulk CSV ingestion for ML scoring"),
+        9 => (
+            "Batch Upload",
+            "Paste a transfer CSV and screen every row before ingest",
+        ),
         23 => (
             "Entity & Sanctions",
             "Attribution coverage and sanctions-list ingestion, reported as gaps",
@@ -80,10 +90,6 @@ pub fn panel_info(feature_id: i64) -> (&'static str, &'static str) {
         21 => (
             "Clusters / Network",
             "Graph-first wallet clustering with behaviour as a secondary signal",
-        ),
-        22 => (
-            "Scan",
-            "Run a wallet scan and inspect the live detection result",
         ),
         _ => ("Dashboard", "Unified operations console"),
     }
@@ -542,7 +548,9 @@ pub fn OverviewPanel() -> impl IntoView {
 // 22 — Scan console
 // ---------------------------------------------------------------------------
 
-fn is_scan_address(value: &str) -> bool {
+/// Shared with the Test workspace's wallet fixture form so both surfaces accept
+/// exactly the same addresses (the CRUD form used to re-implement this check).
+pub fn is_scan_address(value: &str) -> bool {
     let normalized = value.trim().to_lowercase();
     normalized.len() == 42
         && normalized.starts_with("0x")
@@ -551,6 +559,13 @@ fn is_scan_address(value: &str) -> bool {
 
 #[component]
 pub fn ScanConsolePanel() -> impl IntoView {
+    scan_console_zone("SCAN CONSOLE")
+}
+
+/// The scan console's body. Split out from the component so the Test workspace
+/// can embed it under its own group heading without a props struct or a second
+/// copy of the scan state.
+pub fn scan_console_zone(label: &'static str) -> impl IntoView {
     // Panel-local state lives in DashboardData so the 2s poll re-render does
     // not wipe an in-flight scan or its result.
     let data = expect_context::<DashboardData>();
@@ -590,7 +605,7 @@ pub fn ScanConsolePanel() -> impl IntoView {
     });
 
     view! {
-        <Zone label="SCAN CONSOLE">
+        <Zone label=label>
             <ZoneBody class="flex flex-col gap-4">
                 <p class="text-[12.5px] leading-relaxed text-dim">
                     "Run the detection pipeline for any wallet address, including one this ledger has never seen. Results come from the live scan API; nothing is simulated in the browser."
@@ -1161,6 +1176,12 @@ pub fn AuditPanel() -> impl IntoView {
 
 #[component]
 pub fn BatchUploadPanel() -> impl IntoView {
+    batch_upload_zones("BATCH INGEST")
+}
+
+/// Batch ingest + result zones. Split out so the Test workspace can relabel the
+/// ingest group without duplicating the parse/submit state.
+pub fn batch_upload_zones(label: &'static str) -> impl IntoView {
     let data = expect_context::<DashboardData>();
     let csv = data.batch_csv;
     let result = data.batch_result;
@@ -1215,7 +1236,7 @@ pub fn BatchUploadPanel() -> impl IntoView {
 
     view! {
         <div class="flex flex-col gap-4">
-            <Zone label="BATCH INGEST">
+            <Zone label=label>
                 <ZoneBody class="flex flex-col gap-3">
                     <p class="text-[12.5px] leading-relaxed text-dim">
                         "Paste CSV rows: from_address, to_address, amount. The backend screens every row and applies the batch all-or-nothing."
@@ -1299,8 +1320,14 @@ pub fn BatchUploadPanel() -> impl IntoView {
 /// either `results` or `failures`; dumping raw JSON made operators scan a wall
 /// of text to find the one rejected row.
 pub fn batch_result_view(value: &Value) -> AnyView {
-    let success = value.get("success_count").and_then(|v| v.as_i64()).unwrap_or(0);
-    let failed = value.get("failed_count").and_then(|v| v.as_i64()).unwrap_or(0);
+    let success = value
+        .get("success_count")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
+    let failed = value
+        .get("failed_count")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
     let total = value.get("total").and_then(|v| v.as_i64()).unwrap_or(0);
     let message = value
         .get("message")
@@ -1342,8 +1369,14 @@ pub fn batch_result_view(value: &Value) -> AnyView {
                     .and_then(|v| v.as_str())
                     .unwrap_or("rejected")
                     .to_string(),
-                item.get("from").and_then(|v| v.as_str()).unwrap_or("—").to_string(),
-                item.get("to").and_then(|v| v.as_str()).unwrap_or("—").to_string(),
+                item.get("from")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("—")
+                    .to_string(),
+                item.get("to")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("—")
+                    .to_string(),
                 item.get("amount_eth")
                     .and_then(|v| v.as_f64())
                     .map(|v| format!("{v:.4}"))

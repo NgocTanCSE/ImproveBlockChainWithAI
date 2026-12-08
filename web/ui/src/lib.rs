@@ -21,15 +21,19 @@ pub fn App() -> impl IntoView {
                 <Route path=path!("/") view=|| view! { <Redirect path="/reporting/dashboard"/> } />
                 <Route path=path!("/reporting/dashboard") view=pages::dashboard::DashboardPage />
                 <Route path=path!("/lab") view=pages::lab::LabPage />
-                <Route path=path!("/user") view=pages::user::UserIndexPage />
-                <Route path=path!("/user/dashboard") view=pages::user::UserDashboardPage />
-                <Route path=path!("/user/exchange") view=pages::user::UserExchangePage />
-                <Route path=path!("/user/transactions") view=pages::user::UserTransactionsPage />
-                <Route path=path!("/user/history") view=pages::user::UserHistoryPage />
-                <Route path=path!("/user/profile") view=pages::user::UserProfilePage />
-                <Route path=path!("/user/api") view=pages::user::UserApiPage />
-                <Route path=path!("/user/batch") view=pages::user::UserBatchPage />
-                <Route path=path!("/user/wallet") view=pages::user::UserWalletPage />
+                // The trade surface is gone: it only ever existed for manual
+                // verification, which now lives in the Test workspace. Old
+                // bookmarks land on Scan instead of a 404. `*rest` is the
+                // leptos_router 0.7 wildcard (`:rest..` only exists in 0.8);
+                // it covers every nested path, not one segment.
+                <Route
+                    path=path!("/user")
+                    view=|| view! { <Redirect path="/reporting/dashboard?feature=22"/> }
+                />
+                <Route
+                    path=path!("/user/*rest")
+                    view=|| view! { <Redirect path="/reporting/dashboard?feature=22"/> }
+                />
                 <Route path=path!("/insights/wallet/:address") view=pages::insights::WalletInsightPage />
                 <Route path=path!("/insights/case/:txHash") view=pages::insights::CaseInsightPage />
                 <Route path=path!("/insights/policy/:policyId") view=pages::insights::PolicyInsightPage />
