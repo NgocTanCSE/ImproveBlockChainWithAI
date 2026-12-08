@@ -150,6 +150,140 @@ nâng quyền qua payload.
 
 ---
 
+## Thực hành nhanh (Test trước — Quan sát sau)
+
+Dưới đây là hướng dẫn thực hành, **Test trước — Quan sát sau**. Mở `http://localhost:3000` là vào thẳng, không có màn đăng nhập.
+
+---
+
+## 0. Vào đúng chỗ
+
+Ở đầu sidebar có 2 pill: **Quan sát** · **Test**. Click là đổi workspace, URL đổi theo (`?feature=0` ↔ `?feature=22`). Mọi thứ dưới đây chỉ là click chuột, không cần gõ lệnh.
+
+---
+
+# PHẦN 1 — Workspace TEST
+
+Click pill **Test**. Bạn sẽ thấy 4 nhóm xếp dọc, đầu trang có dải link nhảy nhanh: **Manual scan · Scenarios & evaluation · Batch CSV · Wallet fixture**.
+
+## 1.1 Manual scan — quét một ví bằng tay
+
+1. Ô **Address** (`0x…`): dán `0x5200000000000000000000000000000000000001` (ví mẫu có sẵn).
+2. Chọn **Window** (ví dụ 90 days) và **Tx limit** (200).
+3. Bấm **Run scan** (nút đổi thành "Scanning…" trong lúc chạy).
+
+Đọc kết quả hiện ra:
+- **Risk score / Screening score** to + badge mức (LOW/MEDIUM/HIGH/CRITICAL) + tên model `v_behaviour_20261208`.
+- **DECIDED BY** → badge cho biết lớp nào ra điểm: `rules + graph`, `rules + graph + ML`, `ML only`, hay `no signal`; kèm chữ **ML active** hoặc **ML advisory**.
+- Dòng phụ: confidence %, số detections, số tx, fresh/stale.
+
+Muốn thấy trường hợp "ví lạ": dán một địa chỉ bất kỳ kiểu `0x3333…3333` → sẽ ra badge **Added to ledger** (scan tự tạo ví) và **DECIDED BY: no signal** vì ví chưa có giao dịch.
+
+Nếu gõ sai định dạng → hộp đỏ nhắc "0x + 40 hex characters".
+
+## 1.2 Scenarios & evaluation — dựng dữ liệu mẫu rồi chấm điểm engine
+
+1. Ô **Scenario**: chọn `mixer-gateway` (hoặc `structuring-ring`, `normal-payroll`…). Dưới đó hiện mô tả + 5 số: Wallets, Transactions, Expected risky, Clusters, Cycles.
+2. Bấm **Seed scenario** → nạp ví + giao dịch của scenario vào DB. Khung **LAST SCENARIO OPERATION** báo badge *Seeded* và số Wallets/Transfers đã tạo.
+3. Sang **ENGINE REPORTS**:
+   - **Run evaluation** → chấm accuracy, trả verdict **PASS/FAIL**, ghi report.
+   - **Run load test (2k wallets)** → test tải có giới hạn (chạy 30–120s, có đồng hồ đếm giây).
+4. Danh sách report bên trái (mới nhất trước): click 1 file để xem Markdown ở khung phải.
+
+Xong thử thì bấm **Reset scenario** để dọn dữ liệu mẫu.
+
+## 1.3 Batch CSV — quét cả lô
+
+1. Dán vào textarea, mỗi dòng `from_address,to_address,amount` (dòng bắt đầu `#` là chú thích). Ví dụ:
+   ```
+   # thử
+   0x5200000000000000000000000000000000000001,0x5200000000000000000000000000000000000002,0.5
+   ```
+2. Panel tự đếm: *"1 row(s) ready"*. Nếu có dòng sai (amount không phải số, thiếu cột…) → hiện hộp đỏ **Invalid rows** và nút **Submit batch** bị **khoá** cho tới khi sửa hết.
+3. Bấm **Submit batch** → khung **RESULT** tóm tắt "N applied · M rejected" + bảng từng dòng.
+
+Lưu ý: batch là **all-or-nothing** và tối đa 100 dòng — một dòng bị chặn là cả lô không ghi.
+
+## 1.4 Wallet fixture — tạo/sửa/xoá ví để test scan
+
+1. Badge **Attaches to** cho biết ví sẽ gắn vào scenario đang chọn.
+2. Điền **Address**, **Label** (tuỳ chọn), **Risk score** (0–100), **Status** (`active` / `under_review` / `suspended` / `frozen`).
+3. Bấm **Create** / **Update** / **Delete**. Thẻ kết quả hiện badge hành động + thông tin ví; có nút **Load into scan** để đẩy địa chỉ sang ô Manual scan quét ngay.
+
+Mẹo: tạo ví `risk 90, status frozen` rồi thử chuyển tiền / screen → sẽ thấy bị chặn. **Delete bị chặn khi ví còn giao dịch** — khi đó reset scenario thay vì xoá ví.
+
+## 1.5 Stress Console (tuỳ chọn)
+
+Nút **⌗ Lab** dưới sidebar → hoặc `/stress`. Đặt **Tx rate**, **Duration**, **Case mix** (Mixed/Threats/Normal), bấm **Start** / **Stop**. Theo dõi 6 ô Injected/Detected/Blocked/True +/Accuracy/Uptime (tự refresh 5s).
+
+---
+
+# PHẦN 2 — Workspace QUAN SÁT
+
+Click pill **Quan sát** (về `?feature=0`).
+
+## 2.1 Overview (`?feature=0`)
+
+Nhìn từ trên xuống:
+- **Critical share** – % alert mở thuộc mức Critical. `—` = đang tải, không phải 0.
+- **Threat categories** – 3 thanh Money laundering / Manipulation / Scam·honeypot.
+- **8 KPI** – Wallets, Transactions, Clusters, Alerts, Critical, Blocked, Scan p95, Alerts today.
+- **Risk distribution** – số ví theo dải Critical/High/Medium/Low.
+- **Live threat stream** – 8 alert mới nhất (click ví để mở chi tiết).
+- **Blocked transfers** – 8 giao dịch bị chặn gần nhất.
+
+Trang tự làm mới (lõi 2s, phụ 20s). Muốn tải lại ngay: nút **⟳** ở đáy sidebar.
+
+## 2.2 Alert Queue (`?feature=4`)
+
+- 5 KPI: Today / Critical(P1) / High / Medium / Low.
+- Bảng alert: Severity, Wallet, Type, Message, Risk, Detected, **State**.
+- Ở cột **State**, alert chưa xử lý có nút **Acknowledge** → bấm là dòng đổi ngay sang `ack · <người>` (không chờ poll).
+- 2 tab con ngay dưới tiêu đề: **Case Queue** (`?feature=5`) và **Notifications** (`?feature=6`).
+
+## 2.3 Clusters / Network (`?feature=21`)
+
+Bảng cụm ví: Size, Max risk, Blacklisted, Members (link), Value ETH; cột **Open → Graph** mở ví đầu cụm.
+
+## 2.4 Policy Rules / Evidence / Audit
+
+- **Policy Rules** (`?feature=7`): ngưỡng đang áp (Min risk, Block blacklisted/suspended, Priority, Active).
+- **Evidence / Audit** (`?feature=8`): KPI completeness + **Chain valid/broken** (kiểm tra hash chain), 2 nút **Export evidence JSON** / **Export metrics**, bảng DECISION EVIDENCE, COMPLETENESS CHECKS, GAPS. Tab con **Reporting** (`?feature=10`) cho báo cáo 30 ngày.
+
+## 2.5 Phần vận hành còn lại
+
+- **Model Registry** (`?feature=12`) + tab **Feature Store** (`?feature=11`).
+- **Pipeline Ops** (`?feature=15`) + tab **SLO** (`?feature=17`): ingestion lag, throughput, latency, endpoint health.
+- **Diagnostics** (`?feature=16`) + tab **API Access** (`?feature=14`): log + traffic endpoint.
+- **Data Integrity** (`?feature=18`) + tab **Entity & Sanctions** (`?feature=23`): báo cáo 2 năng lực *không có* (attribution, sanctions) dưới dạng gap — badge "fixture labels only" / "no feed".
+- **Settings** (`?feature=19`): ảnh chụp read-only cấu hình đang chạy (model, features, policy, chain, integrity).
+
+---
+
+# PHẦN 3 — Bấm vào một ví (drill-down)
+
+Click bất kỳ địa chỉ ví nào → `/insights/wallet/<addr>`: KPI Net flow / Total in / Total out / Transactions / Detections; tab **Overview / Transactions / Network / Deep scan**; nút **Run scan**, **Block**, **Escalate**.
+
+Click một tx trong Case Queue → `/insights/case/<tx>`: khối **ANALYST ACTIONS** (chọn Approve / Reject / Escalate + ghi chú → **Apply action**) và **CASE TIMELINE**. Policy có trang riêng `/insights/policy/<id>`.
+
+---
+
+## Lỗi hay gặp & cách xử lý
+
+| Hiện tượng | Nguyên nhân / cách xử lý |
+|---|---|
+| "Wallet address must be 0x + 40 hex" | Địa chỉ thiếu/sai ký tự — kiểm tra lại |
+| Nút **Submit batch** xám, không bấm được | Còn dòng lỗi trong CSV — xem hộp **Invalid rows**, sửa hết |
+| **Delete** ví báo lỗi | Ví còn giao dịch — **Reset scenario** thay vì xoá ví |
+| Run load test "quay" lâu | Bình thường 30–120s, xem đồng hồ cạnh trạng thái |
+| Số hiện `—` | Dữ liệu đang tải lần đầu, không phải lỗi |
+| Scan ra **no signal** | Ví chưa có giao dịch — seed scenario hoặc chọn ví khác |
+| Mở bookmark `/user…` cũ | Tự chuyển sang workspace Test — bình thường |
+
+**Thứ tự thử gợi ý trong 5 phút:** Test → Manual scan ví mẫu → Seed `mixer-gateway` → Run evaluation (xem PASS) → Batch CSV 1 dòng → Quan sát → Overview + Acknowledge 1 alert.
+
+---
+
 ## Dùng console (Quan sát / Test)
 
 Mở `http://localhost:3000` (hoặc `/reporting/dashboard`). Console có **đúng hai
