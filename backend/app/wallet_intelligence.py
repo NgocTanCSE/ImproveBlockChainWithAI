@@ -326,14 +326,22 @@ def _confidence(result: Dict[str, Any], tx_count: int) -> float:
     """
     breakdown = result.get("breakdown") or {}
     ml = breakdown.get("ml_prediction") or {}
-    if ml.get("ml_available") and ml.get("ml_decision_eligible"):
-        return round(max(0.0, min(1.0, _num(ml.get("ml_confidence")))), 4)
     detected = sum(
         1
         for key in ("money_laundering", "wash_trading", "scam")
         if (breakdown.get(key) or {}).get("detected")
     )
-    return round(min(0.9, 0.3 + 0.15 * detected + min(tx_count, 50) / 250), 4)
+    # Confidence belongs to whichever layer produced the decision. If rules
+    # fired, report their evidence strength: borrowing the ML margin here made a
+    # rules-based 78% score display "confidence 6%" because the model happened
+    # to sit just under its threshold.
+    if detected:
+        return round(min(0.95, 0.5 + 0.15 * detected + min(tx_count, 50) / 250), 4)
+    # No rule fired and ML is the only possible driver: use its margin, but only
+    # when the model was decision-eligible and says fraud.
+    if ml.get("ml_available") and ml.get("ml_decision_eligible") and ml.get("ml_direction") == "fraud":
+        return round(max(0.0, min(1.0, _num(ml.get("ml_confidence")))), 4)
+    return round(min(0.5, 0.2 + min(tx_count, 50) / 250), 4)
 
 
 def _english_insight(
@@ -625,13 +633,24 @@ def _decision_basis(
     """
     ml = breakdown.get("ml_prediction") or {}
     ml_eligible = bool(ml.get("ml_decision_eligible"))
+    # Eligible is necessary but not sufficient: the model must also have
+    # cleared its operating threshold on this wallet. Otherwise it saw the
+    # wallet and stayed silent, which is not the same as "ML decided".
+    ml_probability = float(_num(ml.get("ml_probability")))
+    ml_threshold = float(_num(ml.get("ml_threshold")))
+    ml_fired = bool(
+        ml_eligible and ml.get("ml_direction") == "fraud"
+        and ml_probability >= ml_threshold
+    )
     detected = [
         key
         for key in ("money_laundering", "wash_trading", "scam")
         if (breakdown.get(key) or {}).get("detected")
     ]
-    if ml_eligible:
+    if ml_fired and detected:
         source = "rules_graph_ml"
+    elif ml_fired:
+        source = "ml_only"
     elif detected:
         source = "rules_graph"
     else:
@@ -639,6 +658,11 @@ def _decision_basis(
 
     validation = (model_health or {}).get("validation") or {}
     reasons: List[str] = []
+    if ml_eligible and not ml_fired:
+        reasons.append(
+            "ML scored %.1f%%, below its %.1f%% operating threshold"
+            % (ml_probability * 100.0, ml_threshold * 100.0)
+        )
     if not ml_eligible:
         if ml.get("ml_available"):
             reason = validation.get("reason") or "ML is advisory in shadow mode"

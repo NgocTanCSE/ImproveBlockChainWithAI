@@ -760,12 +760,15 @@ pub fn ScanConsolePanel() -> impl IntoView {
                             {scan.decision_basis.clone().map(|basis| {
                                 let label = match basis.score_source.as_str() {
                                     "rules_graph_ml" => "rules + graph + ML",
+                                    "ml_only" => "ML only",
                                     "rules_graph" => "rules + graph",
                                     "no_signal" => "no signal",
                                     other => other,
                                 }
                                 .to_string();
-                                let tone = if basis.score_source == "rules_graph_ml" {
+                                let tone = if basis.score_source == "rules_graph_ml"
+                                    || basis.score_source == "ml_only"
+                                {
                                     "low"
                                 } else if basis.score_source == "no_signal" {
                                     "outline"

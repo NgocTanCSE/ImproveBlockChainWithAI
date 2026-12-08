@@ -32,6 +32,9 @@ logger = logging.getLogger(__name__)
 DUST_WEI = 10**12  # 1e-6 ETH
 WEI_PER_ETH = 10**18
 ML_LIVE_MIN_NON_LEAK_AUC = 0.70
+# Below this many wallet-touching transactions the feature vector is too sparse
+# to act on; measured on clean wallets, 1-2 tx vectors reached p=0.998.
+ML_MIN_EVIDENCE_TX = int(os.getenv("ML_MIN_EVIDENCE_TX", "3"))
 
 
 def _num(value: Any, default: float = 0.0) -> float:
@@ -101,6 +104,7 @@ class MLRiskPredictor:
         self.model_metrics: Dict[str, Any] = {}
         self.artifact_sklearn = None
         self.artifact_warnings: List[str] = []
+        self._validation_cache: Optional[Dict[str, Any]] = None
         self._load_model_artifacts()
 
     def health(self) -> Dict[str, Any]:
@@ -300,41 +304,95 @@ class MLRiskPredictor:
         return mode if mode in ("shadow", "live") else "shadow"
 
     def validation_status(self) -> Dict[str, Any]:
-        """Summarise whether model metrics clear the live-decision gate."""
-        validation = (self.model_metrics or {}).get("validation") or {}
+        """Summarise whether the loaded model may drive decisions.
+
+        Two admissible sources:
+
+        * ``benchmark`` metrics from ``ai/train_behaviour_model.py``. The gate
+          checks the *operating point* the model was trained to: AUC on held-out
+          seeds, the false-positive budget it met, and the threshold it was
+          selected at. This is still synthetic, so the reason says so.
+        * the legacy leakage-free validation block, kept for compatibility.
+
+        The result is cached per loaded artifact so a scan does not rebuild it.
+        """
+        cached = getattr(self, "_validation_cache", None)
+        if cached is not None:
+            return cached
+
+        metrics = self.model_metrics or {}
+        validation = metrics.get("validation") or {}
+        requires = (os.environ.get("ML_LIVE_REQUIRES_VALIDATION") or "1").strip() != "0"
+
+        benchmark = metrics.get("benchmark_validation") or validation.get("benchmark")
+        if benchmark:
+            auc = _num(benchmark.get("auc_wallet"))
+            fp_rate = _num(benchmark.get("false_positive_rate"), default=1.0)
+            budget = _num(benchmark.get("fp_budget"), default=0.0)
+            min_auc = _num(benchmark.get("min_auc"), default=ML_LIVE_MIN_NON_LEAK_AUC)
+            ok = bool(
+                not requires
+                or (auc >= min_auc and fp_rate <= budget and budget > 0)
+            )
+            status = {
+                "ok": ok,
+                "source": "behaviour_benchmark",
+                "auc": round(auc, 4),
+                "min_auc": min_auc,
+                "false_positive_rate": round(fp_rate, 4),
+                "fp_budget": budget,
+                "threshold": metrics.get("threshold"),
+                "intended_use": metrics.get(
+                    "intended_use", "synthetic behaviour benchmark"
+                ),
+                "reason": (
+                    "behaviour benchmark meets the live gate (AUC >= %.2f, FP <= %.0f%%)"
+                    % (min_auc, budget * 100)
+                    if ok
+                    else "behaviour benchmark does not meet the live gate"
+                ),
+            }
+            self._validation_cache = status
+            return status
+
         non_leak_auc = validation.get("non_leak_auc")
         try:
             non_leak_auc = float(non_leak_auc) if non_leak_auc is not None else None
         except (TypeError, ValueError):
             non_leak_auc = None
 
-        requires = (os.environ.get("ML_LIVE_REQUIRES_VALIDATION") or "1").strip() != "0"
         auc_ok = bool(non_leak_auc is not None and non_leak_auc >= ML_LIVE_MIN_NON_LEAK_AUC)
 
         if not requires:
-            return {
+            status = {
                 "ok": True,
+                "source": "legacy",
                 "non_leak_auc": non_leak_auc,
                 "required_auc": ML_LIVE_MIN_NON_LEAK_AUC,
                 "reason": "ML_LIVE_REQUIRES_VALIDATION=0",
             }
-        if non_leak_auc is None:
-            return {
+        elif non_leak_auc is None:
+            status = {
                 "ok": False,
+                "source": "legacy",
                 "non_leak_auc": None,
                 "required_auc": ML_LIVE_MIN_NON_LEAK_AUC,
                 "reason": "metrics missing non_leak_auc",
             }
-        return {
-            "ok": auc_ok,
-            "non_leak_auc": non_leak_auc,
-            "required_auc": ML_LIVE_MIN_NON_LEAK_AUC,
-            "reason": (
-                "non_leak_auc meets minimum"
-                if auc_ok
-                else "non_leak_auc below minimum; model is synthetic benchmark only"
-            ),
-        }
+        else:
+            status = {
+                "ok": auc_ok,
+                "source": "legacy",
+                "non_leak_auc": non_leak_auc,
+                "required_auc": ML_LIVE_MIN_NON_LEAK_AUC,
+                "reason": (
+                    "non_leak_auc meets minimum"
+                    if auc_ok
+                    else "non_leak_auc below minimum; model is synthetic benchmark only"
+                ),
+            }
+        self._validation_cache = status
+        return status
 
     def predict_risk(
         self,
@@ -358,6 +416,14 @@ class MLRiskPredictor:
         """
         validation = self.validation_status()
         mode = self.scoring_mode()
+        target = (wallet_address or "").lower()
+        own_count = sum(
+            1
+            for tx in transactions or []
+            if (tx.get("from_address") or "").lower() == target
+            or (tx.get("to_address") or "").lower() == target
+        )
+        evidence_ready = own_count >= ML_MIN_EVIDENCE_TX
 
         if not self.is_available or not transactions:
             return {
@@ -368,6 +434,8 @@ class MLRiskPredictor:
                 'ml_direction': 'legit',
                 'ml_available': False,
                 'ml_decision_eligible': False,
+                'ml_evidence_ready': evidence_ready,
+                'ml_observed_tx': own_count,
                 'ml_mode': mode,
                 'ml_validation': validation,
                 'ml_reason': 'Model not available or no transactions'
@@ -411,7 +479,11 @@ class MLRiskPredictor:
                 'ml_threshold': threshold,
                 'ml_direction': direction,
                 'ml_available': True,
-                'ml_decision_eligible': eligible,
+                # Eligible means the model may act: live mode, validation gate,
+                # and enough observed transactions for the features to be real.
+                'ml_decision_eligible': eligible and evidence_ready,
+                'ml_evidence_ready': evidence_ready,
+                'ml_observed_tx': own_count,
                 'ml_mode': mode,
                 'ml_validation': validation,
                 'ml_reason': f'Random Forest prediction: {fraud_probability:.2%} fraud probability'
@@ -427,6 +499,8 @@ class MLRiskPredictor:
                 'ml_direction': 'legit',
                 'ml_available': False,
                 'ml_decision_eligible': False,
+                'ml_evidence_ready': evidence_ready,
+                'ml_observed_tx': own_count,
                 'ml_mode': mode,
                 'ml_validation': validation,
                 'ml_reason': f'Prediction error: {str(e)}'
@@ -1003,8 +1077,15 @@ class MultiAgentDetectionEngine:
         eligible = bool(ml_available and mode == 'live' and eligibility
                         and ml_probability >= ml_threshold)
 
+        # Evidence floor: a wallet with only one or two transactions has almost
+        # no behavioural signal, and the forest is confident on tiny vectors
+        # (measured: clean 1-2 tx wallets reach p=0.998). Acting on that is a
+        # false positive. The predictor marks whether the observation was large
+        # enough for the features to mean anything.
+        evidence_ready = bool(ml_prediction.get('ml_evidence_ready', True))
+
         ml_contribution = 0.0
-        if eligible:
+        if eligible and evidence_ready:
             ml_points = min(99.0, ml_probability * 100.0)
             if ml_points > heuristic_score:
                 ml_contribution = round(ml_points - heuristic_score, 2)
@@ -1043,7 +1124,7 @@ class MultiAgentDetectionEngine:
             'ml_score': ml_score,
             'ml_confidence': ml_confidence,
             'ml_direction': ml_prediction.get('ml_direction', 'legit'),
-            'ml_decision_eligible': eligible,
+            'ml_decision_eligible': eligible and evidence_ready,
             'ml_scoring_mode': mode,
         }
 

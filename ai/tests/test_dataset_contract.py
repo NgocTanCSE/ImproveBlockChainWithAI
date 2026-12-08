@@ -102,18 +102,34 @@ def test_dataset_columns_have_no_unlisted_role_or_label_leaks():
     assert set(SIGNAL_DERIVED_COLUMNS) <= set(LEAK_COLUMNS)
 
 
-def test_baseline_report_matches_metrics():
+def test_baseline_report_matches_the_legacy_artifact():
+    """`baseline.json` documents the leaky synthetic artifact, not the served one.
+
+    It stays as the honest record of the dataset that could not be gated. The
+    served behaviour model has its own metrics file.
+    """
     with open(BASELINE_PATH, encoding="utf-8") as handle:
         baseline = json.load(handle)
-    with open(os.path.join(AI_DIR, "model_metrics.json"), encoding="utf-8") as handle:
-        metrics = json.load(handle)
+    with open(
+        os.path.join(AI_DIR, "v_20261009_025204", "model_metrics.json"),
+        encoding="utf-8",
+    ) as handle:
+        legacy = json.load(handle)
 
     for key in ("auc_all", "auc_leak13", "auc_rest30", "threshold",
                 "n_train", "n_test", "confusion_matrix"):
-        assert baseline[key] == metrics[key]
+        assert baseline[key] == legacy[key]
     assert baseline["auc_rest30"] < 0.55
     assert baseline["auc_leak13"] > 0.8
     assert "verify_model.py" in baseline["reproduce"]
+
+
+def test_served_metrics_have_an_operating_point():
+    with open(os.path.join(AI_DIR, "model_metrics.json"), encoding="utf-8") as handle:
+        metrics = json.load(handle)
+    assert metrics["intended_use"].startswith("synthetic behaviour")
+    assert metrics["operating_point"]["budget_met"] is True
+    assert metrics["benchmark_validation"]["auc_wallet"] >= 0.85
 
 
 def test_make_dataset_requires_opt_in(tmp_path):

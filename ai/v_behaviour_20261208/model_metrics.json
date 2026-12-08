@@ -1,0 +1,113 @@
+{
+  "generated_at": "2026-12-08T08:33:14.373705+00:00",
+  "dataset": "behaviour archetypes (ai/behaviour_benchmark.py)",
+  "intended_use": "synthetic behaviour benchmark; not production AML evidence",
+  "artifact_dir": "ai/v_behaviour_20261208",
+  "threshold": 0.9925,
+  "operating_point": {
+    "fp_budget": 0.02,
+    "budget_met": true,
+    "recall": 0.7135,
+    "false_positive_rate": 0.02,
+    "precision": 0.9931
+  },
+  "benchmark_validation": {
+    "auc_wallet": 0.951898,
+    "false_positive_rate": 0.02,
+    "fp_budget": 0.02,
+    "min_auc": 0.85
+  },
+  "split": {
+    "train_seeds": 200,
+    "eval_seeds": 80,
+    "train_rows": 4995,
+    "eval_rows": 2009
+  },
+  "metrics": {
+    "auc_wallet": 0.951898,
+    "auc_case": 0.98099,
+    "rule_graph_auc_case": 0.94375,
+    "recall": 0.7135,
+    "false_positive_rate": 0.02,
+    "precision": 0.9931
+  },
+  "per_kind": {
+    "normal": {
+      "threat": false,
+      "category": "clean",
+      "instances": 160,
+      "ml_flag_rate": 0.0187,
+      "rule_flag_rate": 0.0
+    },
+    "normal_flow": {
+      "threat": false,
+      "category": "clean",
+      "instances": 240,
+      "ml_flag_rate": 0.0208,
+      "rule_flag_rate": 0.0
+    },
+    "structuring": {
+      "threat": true,
+      "category": "behaviour",
+      "instances": 437,
+      "ml_flag_rate": 0.6407,
+      "rule_flag_rate": 1.0
+    },
+    "smurf_repeat": {
+      "threat": true,
+      "category": "behaviour",
+      "instances": 160,
+      "ml_flag_rate": 0.9875,
+      "rule_flag_rate": 1.0
+    },
+    "tumbling": {
+      "threat": true,
+      "category": "behaviour",
+      "instances": 409,
+      "ml_flag_rate": 0.4059,
+      "rule_flag_rate": 1.0
+    },
+    "wash_cycle": {
+      "threat": true,
+      "category": "behaviour",
+      "instances": 283,
+      "ml_flag_rate": 0.9329,
+      "rule_flag_rate": 1.0
+    },
+    "blacklisted": {
+      "threat": true,
+      "category": "table",
+      "instances": 160,
+      "ml_flag_rate": 0.75,
+      "rule_flag_rate": 0.55
+    },
+    "round_number": {
+      "threat": true,
+      "category": "weak",
+      "instances": 160,
+      "ml_flag_rate": 1.0,
+      "rule_flag_rate": 0.775
+    }
+  },
+  "parameters": {
+    "n_estimators": 200,
+    "max_depth": 15,
+    "min_samples_split": 10,
+    "min_samples_leaf": 4,
+    "max_features": "sqrt",
+    "class_weight": "balanced_subsample",
+    "n_jobs": -1,
+    "random_state": 42
+  },
+  "versions": {
+    "sklearn": "1.9.1",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6"
+  },
+  "limitations": [
+    "Trained on synthetic archetypes, not mainnet labels.",
+    "Archetype shapes and the detector come from the same team; overlap inflates the score. Treat it as an upper bound.",
+    "Real prevalence is much lower than the benchmark's, so live precision will be lower than measured here.",
+    "Refresh with feedback_labels once real analyst labels exist."
+  ]
+}

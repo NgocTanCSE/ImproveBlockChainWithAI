@@ -74,7 +74,8 @@ DATABASE_URL = _normalize_database_url(DATABASE_URL)
 
 
 
-MODEL_DIRECTORY: str = "v_20261009_025204"
+# Env-overridable so a validated retrain can be served without a code change.
+MODEL_DIRECTORY: str = os.getenv("RISK_MODEL_DIRECTORY", "v_behaviour_20261208")
 RISK_MODEL_FILENAME: str = "risk_model.pkl"
 SCALER_FILENAME: str = "scaler.pkl"
 FEATURES_FILENAME: str = "model_features.pkl"

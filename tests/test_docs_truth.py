@@ -49,15 +49,39 @@ def test_readme_states_the_measured_numbers() -> None:
         assert value in text, f"README must state measured value {value}"
 
 
-def test_readme_matches_model_metrics_file() -> None:
-    """Every headline number in the README must exist in the measured metrics."""
+def test_readme_matches_the_legacy_artifact_numbers() -> None:
+    """The README documents the leaky synthetic artifact's measured numbers.
+
+    That artifact is still on disk (for the leakage diagnostics and for the
+    history of why ML was not gated). The served model is the behaviour one and
+    has its own metrics file, checked separately below.
+    """
     import json
 
     metrics = json.loads(
-        (ROOT / "ai" / "model_metrics.json").read_text(encoding="utf-8")
+        (ROOT / "ai" / "v_20261009_025204" / "model_metrics.json").read_text(
+            encoding="utf-8"
+        )
     )
     text = README.read_text(encoding="utf-8")
     for key in ("auc_all", "auc_leak13", "auc_rest30", "accuracy"):
         value = round(float(metrics[key]), 4)
         formatted = f"{value:.4f}".replace(".", ",")
         assert formatted in text, f"README is missing {key}={formatted}"
+
+
+def test_readme_states_the_served_model_operating_point() -> None:
+    """The README must not claim a leaky model is what scores wallets."""
+    import json
+
+    metrics = json.loads(
+        (ROOT / "ai" / "model_metrics.json").read_text(encoding="utf-8")
+    )
+    text = README.read_text(encoding="utf-8")
+    assert metrics["intended_use"].startswith("synthetic behaviour")
+    operating = metrics["operating_point"]
+    assert operating["budget_met"] is True
+    recall = f"{operating['recall'] * 100:.1f}".replace(".", ",")
+    fp_rate = f"{operating['false_positive_rate'] * 100:.1f}".replace(".", ",")
+    assert recall in text, f"README is missing served recall {recall}"
+    assert fp_rate in text, f"README is missing served FP rate {fp_rate}"

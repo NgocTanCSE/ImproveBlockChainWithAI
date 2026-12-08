@@ -56,3 +56,29 @@ positive 0.47–0.53 on clean wallets. That ML calibration gap is the reason for
 - [x] Scenario eval PASS at threshold 70
 - [x] Playwright: `DECIDED BY` badge, wash ring, mixer, payroll, no overflow
 - [ ] Commit
+
+## Round 4 — run live with a bounded error rate
+- [x] `ai/train_behaviour_model.py` trains on behaviour labels with a
+      recall-maximising **false-positive budget**, not argmax F1
+- [x] Served artifact `ai/v_behaviour_20261208` (39 features, threshold 0.9925)
+- [x] `MODEL_DIRECTORY`/`RISK_MODEL_DIRECTORY` env override; compose defaults to
+      the behaviour artifact and `ML_SCORING_MODE=live`
+- [x] `validation_status()` reads `benchmark_validation` and gates on AUC + FP
+- [x] Evidence floor: ML may not act on a wallet with < 3 observed transactions
+      (1-2 tx clean vectors reached p=0.998 → 17 false positives)
+- [x] `_decision_basis` distinguishes rules_graph / ml_only / rules_graph_ml;
+      ML below its threshold is not counted as having decided
+- [x] `_confidence` reports the deciding layer's confidence (rules verdict no
+      longer borrowed the ML margin: 6% → 67%)
+- [x] Legacy artifact and its numbers kept on disk and in the README as history
+
+### Live numbers
+- Benchmark operating point: threshold 0.9925, FP budget 2%, recall 71.4%,
+  precision 99.3%
+- Demo data (600 wallets with activity): 71 rule/graph hits, 4 effective ML
+  hits, 3 ML-only — down from 17 before the evidence floor
+- Scenario eval: F1 1.0, PASS at threshold 70
+
+### Verification
+- [x] AI 71 tests, backend 79, docs-truth 25, Rust 6 suites, e2e, no-React
+- [ ] Commit

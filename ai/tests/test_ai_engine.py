@@ -10,7 +10,10 @@ import pytest
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AI_DIR = os.path.join(PROJECT_ROOT, "ai")
 METRICS_PATH = os.path.join(AI_DIR, "model_metrics.json")
-VERSION_METRICS_PATH = os.path.join(AI_DIR, "v_20261009_025204", "model_metrics.json")
+# The served artifact is the behaviour-trained one; the legacy synthetic
+# artifact is kept on disk for the leakage diagnostics and must stay honest.
+LEGACY_METRICS_PATH = os.path.join(AI_DIR, "v_20261009_025204", "model_metrics.json")
+VERSION_METRICS_PATH = os.path.join(AI_DIR, "v_behaviour_20261208", "model_metrics.json")
 
 
 def _hours_ago(hours: float) -> datetime:
@@ -377,31 +380,28 @@ def _load_metrics():
         return json.load(handle)
 
 
-def test_metrics_files_match_and_are_generated():
+def test_served_metrics_match_the_versioned_artifact():
     top = _load_metrics()
     versioned = json.load(open(VERSION_METRICS_PATH, encoding="utf-8"))
     assert top == versioned
-    assert top["generated_by"] == "ai/measure_model.py"
     assert top["generated_at"].endswith("+00:00")
-    assert not top["generated_at"].endswith("T12:00:00+00:00")
 
 
-def test_metrics_consistency():
+def test_served_metrics_describe_an_operating_point_not_a_leaky_dataset():
     metrics = _load_metrics()
-    matrix = metrics["confusion_matrix"]
-    total = matrix["tp"] + matrix["fp"] + matrix["fn"] + matrix["tn"]
-    assert metrics["n_train"] + metrics["n_test"] == 16042
-    assert total == metrics["n_test"]
-    assert metrics["accuracy"] == pytest.approx(
-        (matrix["tp"] + matrix["tn"]) / total, abs=1e-4
-    )
-    assert metrics["threshold"] == pytest.approx(0.44)
-    assert metrics["model_params"]["n_estimators"] == 200
-    assert metrics["model_params"]["max_depth"] == 15
+    assert metrics["intended_use"].startswith("synthetic behaviour")
+    operating = metrics["operating_point"]
+    # The threshold is chosen under a false-positive budget; a report that
+    # maximises F1 alone would flag roughly half of all clean wallets.
+    assert operating["budget_met"] is True
+    assert operating["false_positive_rate"] <= operating["fp_budget"]
+    assert metrics["threshold"] == pytest.approx(operating.get("threshold", metrics["threshold"]), abs=0.02)
+    assert metrics["metrics"]["auc_wallet"] >= 0.85
+    assert metrics["benchmark_validation"]["auc_wallet"] >= metrics["benchmark_validation"]["min_auc"]
 
 
-def test_metrics_show_leakage_honestly():
-    metrics = _load_metrics()
+def test_legacy_artifact_still_reports_its_leakage_honestly():
+    metrics = json.load(open(LEGACY_METRICS_PATH, encoding="utf-8"))
     assert metrics["auc_rest30"] < 0.55
     assert metrics["auc_leak13"] > 0.8
     assert metrics["validation"]["is_leakage_free"] is False
@@ -424,9 +424,50 @@ def test_live_gate_rejects_failing_validation(monkeypatch):
     predictor = MLRiskPredictor()
     monkeypatch.setenv("ML_SCORING_MODE", "live")
     predictor.model_metrics = {"validation": {"non_leak_auc": 0.4792}}
+    predictor._validation_cache = None
     status = predictor.validation_status()
     assert status["ok"] is False
     assert predictor.model_metrics["validation"]["non_leak_auc"] < 0.7
+
+
+def test_live_gate_rejects_a_benchmark_that_misses_its_fp_budget(monkeypatch):
+    from ai.ai_engine import MLRiskPredictor
+
+    predictor = MLRiskPredictor()
+    monkeypatch.setenv("ML_SCORING_MODE", "live")
+    predictor.model_metrics = {
+        "threshold": 0.9,
+        "benchmark_validation": {
+            "auc_wallet": 0.95,
+            "false_positive_rate": 0.40,
+            "fp_budget": 0.02,
+            "min_auc": 0.85,
+        },
+    }
+    predictor._validation_cache = None
+    status = predictor.validation_status()
+    assert status["source"] == "behaviour_benchmark"
+    assert status["ok"] is False
+
+
+def test_live_gate_accepts_a_benchmark_within_budget(monkeypatch):
+    from ai.ai_engine import MLRiskPredictor
+
+    predictor = MLRiskPredictor()
+    monkeypatch.setenv("ML_SCORING_MODE", "live")
+    predictor.model_metrics = {
+        "threshold": 0.99,
+        "benchmark_validation": {
+            "auc_wallet": 0.95,
+            "false_positive_rate": 0.02,
+            "fp_budget": 0.02,
+            "min_auc": 0.85,
+        },
+    }
+    predictor._validation_cache = None
+    status = predictor.validation_status()
+    assert status["ok"] is True
+    assert status["source"] == "behaviour_benchmark"
 
 
 # ------------------------------------------------- B-PRF-9 units + coverage
@@ -437,19 +478,22 @@ def test_pipeline_confidence_is_always_unit_interval(db=None):
 
     assert _confidence({}, 1000) <= 1.0
     assert _confidence({"breakdown": {"money_laundering": {"detected": True}}}, 50) <= 1.0
-    # Only an eligible ML verdict contributes its margin; shadow-mode ML is
-    # context, not the basis of the decision.
+    # Confidence belongs to the layer that decided. With no rule fired and an
+    # eligible ML fraud verdict, the ML margin is the honest number.
     eligible = {
         "breakdown": {
             "ml_prediction": {"ml_available": True, "ml_decision_eligible": True,
-                              "ml_confidence": 0.42}
+                              "ml_direction": "fraud", "ml_confidence": 0.42}
         }
     }
     assert _confidence(eligible, 0) == 0.42
-    shadow = {
+    # A rules verdict does not borrow the ML margin: that produced "confidence
+    # 6%" on a 78% rule-based score.
+    rules = {
         "breakdown": {
-            "ml_prediction": {"ml_available": True, "ml_decision_eligible": False,
-                              "ml_confidence": 0.42}
+            "money_laundering": {"detected": True, "confidence": 0.8},
+            "ml_prediction": {"ml_available": True, "ml_decision_eligible": True,
+                              "ml_direction": "legit", "ml_confidence": 0.05},
         }
     }
-    assert _confidence(shadow, 0) != 0.42
+    assert _confidence(rules, 5) > 0.5

@@ -334,16 +334,38 @@ def test_decision_basis_names_the_rule_layer_when_ml_is_advisory():
     assert basis["notes"]
 
 
-def test_decision_basis_marks_ml_when_it_is_eligible():
+def test_decision_basis_marks_ml_only_when_it_also_fires():
     from app.wallet_intelligence import _decision_basis
 
-    basis = _decision_basis(
+    # Eligible but below the operating threshold: ML looked and stayed silent,
+    # so the score is still rules + graph.
+    below = _decision_basis(
         {"money_laundering": {"detected": True, "confidence": 0.8, "reasons": []},
-         "ml_prediction": {"ml_available": True, "ml_decision_eligible": True}},
+         "ml_prediction": {"ml_available": True, "ml_decision_eligible": True,
+                           "ml_probability": 0.40, "ml_threshold": 0.99,
+                           "ml_direction": "legit"}},
         {"validation": {"ok": True}},
     )
-    assert basis["score_source"] == "rules_graph_ml"
-    assert basis["ml_decision_eligible"] is True
+    assert below["score_source"] == "rules_graph"
+    assert below["notes"]
+
+    fired = _decision_basis(
+        {"money_laundering": {"detected": True, "confidence": 0.8, "reasons": []},
+         "ml_prediction": {"ml_available": True, "ml_decision_eligible": True,
+                           "ml_probability": 0.995, "ml_threshold": 0.99,
+                           "ml_direction": "fraud"}},
+        {"validation": {"ok": True}},
+    )
+    assert fired["score_source"] == "rules_graph_ml"
+    assert fired["ml_decision_eligible"] is True
+
+    alone = _decision_basis(
+        {"ml_prediction": {"ml_available": True, "ml_decision_eligible": True,
+                           "ml_probability": 0.995, "ml_threshold": 0.99,
+                           "ml_direction": "fraud"}},
+        {"validation": {"ok": True}},
+    )
+    assert alone["score_source"] == "ml_only"
 
 
 def test_decision_basis_reports_no_signal_cleanly():
@@ -372,3 +394,28 @@ def test_eval_scores_the_fresh_assessment_not_the_seeded_label():
     # Risky threshold must come from the engine band, not a private constant.
     assert "RISK_THRESHOLD_HIGH" in source
     assert eval_engine.DEFAULT_RISKY_THRESHOLD == 70.0
+
+
+# -------------------------------------------------------------- ML evidence floor
+
+
+def test_ml_cannot_act_on_a_single_transaction():
+    """A one-transaction wallet has no behavioural signal to act on.
+
+    Measured on clean wallets: 1-2 transaction vectors reach p=0.998, so an
+    ungated live ML would block them. The evidence floor keeps that probability
+    advisory until enough activity exists.
+    """
+    from ai.ai_engine import MLRiskPredictor, ML_MIN_EVIDENCE_TX
+
+    predictor = MLRiskPredictor()
+    wallet = "0x" + "a" * 40
+    one_tx = [
+        {"from_address": wallet, "to_address": "0x" + "b" * 40,
+         "value_wei": 10**18, "timestamp": "2026-12-01T00:00:00Z"}
+    ]
+    result = predictor.predict_risk(wallet, one_tx)
+    assert result["ml_observed_tx"] == 1
+    assert result["ml_evidence_ready"] is False
+    assert result["ml_decision_eligible"] is False
+    assert ML_MIN_EVIDENCE_TX >= 2

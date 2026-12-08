@@ -25,7 +25,28 @@ không xử lý giao dịch thật (xem ADR-003).
 - **Không phát sóng on-chain.** `POST /send` chỉ ghi một hàng vào PostgreSQL và chạy
   screen cục bộ.
 
-Số đo thật của artifact đang ship (tái lập bằng `scripts/verify_model.py`):
+### Hai model, hai mục đích
+
+Artifact **đang phục vụ** là model huấn luyện trên dữ liệu hành vi
+(`ai/v_behaviour_20261208`), tái lập bằng
+`backend/.venv_verify/bin/python ai/train_behaviour_model.py`:
+
+| Hạng mục | Giá trị |
+|---|---|
+| Dataset | archetype hành vi (pool tách rời, chia theo seed) |
+| Operating point | ngưỡng 0,9925 chọn theo **ngân sách false-positive 2%** |
+| Recall / Precision | **71,4% / 99,3%** |
+| False-positive trên ví sạch | **2,0%** (benchmark), ~1,2% trên dữ liệu demo |
+| AUC case (ví) | 0,981 (0,952) |
+| Rule + graph cùng bộ eval | AUC case 0,944 |
+
+Ngưỡng được chọn theo ràng buộc FP, không phải argmax F1: tối đa hoá F1 trên
+benchmark 47%-threat sẽ gắn cờ khoảng một nửa số ví sạch. ML `live` chỉ được nâng
+điểm khi (a) model đạt gate AUC ≥ 0,85 và FP ≤ 2%, (b) ví có ≥ 3 giao dịch quan sát
+được — vector 1–2 giao dịch từng cho p = 0,998 trên ví sạch.
+
+Artifact **cũ** (`ai/v_20261009_025204`, dataset synthetic leak) vẫn giữ trên đĩa làm
+bằng chứng lịch sử và cho chẩn đoán leakage. Số đo thật của nó:
 
 | Hạng mục | Giá trị |
 |---|---|
