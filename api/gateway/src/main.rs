@@ -142,27 +142,48 @@ async fn handle_connection(mut stream: TcpStream) -> Result<(), Box<dyn std::err
 /// Remove any `Accept-Encoding` header from a raw request so the upstream
 /// returns an uncompressed response. The gateway decodes chunked framing as
 /// text, so compressed bodies must never reach it.
+///
+/// The rewrite must keep exactly one header terminator (`CRLFCRLF`). The last
+/// header line has no trailing `CRLF` in `head` (it ends where the terminator
+/// starts), so rebuilding by concatenating the surviving lines and then
+/// re-appending the original terminator used to add a second blank line — a
+/// two-byte body shift that corrupted every browser POST when `Accept-Encoding`
+/// was the final header.
 fn strip_accept_encoding(request: &mut Vec<u8>) {
     let Some(pos) = request.windows(4).position(|w| w == &HEAD_TERM) else {
         return;
     };
     let head = &request[..pos];
-    let has_accept_encoding = head
-        .split_inclusive(|b| *b == b'\n')
-        .any(|line| line.to_ascii_lowercase().starts_with(b"accept-encoding:"));
-    if !has_accept_encoding {
-        return;
-    }
-    let mut out = Vec::with_capacity(request.len());
+    let body = &request[pos + HEAD_TERM.len()..];
+
+    let mut kept_lines: Vec<&[u8]> = Vec::new();
+    let mut saw_accept_encoding = false;
     for line in head.split_inclusive(|b| *b == b'\n') {
-        if !line.to_ascii_lowercase().starts_with(b"accept-encoding:") {
-            out.extend_from_slice(line);
+        if line.to_ascii_lowercase().starts_with(b"accept-encoding:") {
+            saw_accept_encoding = true;
+        } else {
+            kept_lines.push(line);
         }
     }
-    // `head` ends just before the terminator's first CRLF, so the last header
-    // line has no line ending yet. Appending `request[pos..]` (the full
-    // `\r\n\r\n` + body) restores exactly one terminator.
-    out.extend_from_slice(&request[pos..]);
+    if !saw_accept_encoding {
+        return;
+    }
+
+    let mut out = Vec::with_capacity(request.len());
+    for line in kept_lines.iter() {
+        // Re-emit each line's content with exactly one CRLF. Normalizing the
+        // ending means the last kept line no longer contributes an extra blank
+        // line when the final terminator is re-added below.
+        let trimmed = line
+            .strip_suffix(b"\r\n")
+            .or_else(|| line.strip_suffix(b"\n"))
+            .unwrap_or(line);
+        out.extend_from_slice(trimmed);
+        out.extend_from_slice(b"\r\n");
+    }
+    // One blank line ends the header block: `CRLF` (last line) + `CRLF` (blank).
+    out.extend_from_slice(b"\r\n");
+    out.extend_from_slice(body);
     *request = out;
 }
 
@@ -527,4 +548,51 @@ fn patch_transfer_encoding(res_raw: &[u8], body_length: usize) -> Vec<u8> {
     }
     out.extend_from_slice(b"\r\n");
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strip(raw: &[u8]) -> Vec<u8> {
+        let mut request = raw.to_vec();
+        strip_accept_encoding(&mut request);
+        request
+    }
+
+    #[test]
+    fn keeps_a_single_header_terminator_when_accept_encoding_is_last() {
+        // The browser sends Accept-Encoding last; this used to leave `\r\n\r\n\r\n`
+        // and shift the body by two bytes.
+        let out = strip(
+            b"POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\nAccept-Encoding: gzip, zstd\r\n\r\nabc",
+        );
+        assert_eq!(
+            out,
+            b"POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabc".to_vec()
+        );
+    }
+
+    #[test]
+    fn keeps_the_body_byte_for_byte_when_accept_encoding_is_in_the_middle() {
+        let out = strip(
+            b"POST /x HTTP/1.1\r\nHost: a\r\nAccept-Encoding: gzip\r\nContent-Length: 3\r\n\r\nabc",
+        );
+        assert_eq!(
+            out,
+            b"POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabc".to_vec()
+        );
+    }
+
+    #[test]
+    fn request_without_accept_encoding_is_untouched() {
+        let raw = b"POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabc";
+        assert_eq!(strip(raw), raw.to_vec());
+    }
+
+    #[test]
+    fn header_match_is_case_insensitive() {
+        let out = strip(b"GET / HTTP/1.1\r\nACCEPT-ENCODING: br\r\nHost: a\r\n\r\n");
+        assert_eq!(out, b"GET / HTTP/1.1\r\nHost: a\r\n\r\n".to_vec());
+    }
 }
