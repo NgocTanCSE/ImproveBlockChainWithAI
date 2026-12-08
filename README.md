@@ -3,9 +3,15 @@
 Một **wallet risk engine chạy local bằng Docker** — scan → detect → cluster → wallet
 analysis, cộng thêm **evidence layer** biến phát hiện thành bằng chứng kiểm chứng được
 (audit hash chain, signature, export + STR draft). Giao diện admin chỉ là surface mỏng;
-CRUD ví trong `/lab` chỉ là fixture cho test độ chính xác, load/endurance và demo.
+CRUD ví và scenario trong workspace **Test** chỉ là fixture cho test độ chính xác,
+load/endurance và demo.
+
 Đây là **PoC / synthetic benchmark**, **không phải sản phẩm KYT/AML** production và
 không xử lý giao dịch thật (xem ADR-003).
+
+> **Bản này dành cho người dùng cuối.** Mục
+> [Dùng console](#dùng-console-quan-sát--test) mô tả từng tab, từng nút. Nếu bạn chỉ
+> muốn mở lên xem và bấm thử, đọc [Chạy local](#chạy-local) rồi nhảy thẳng xuống đó.
 
 ---
 
@@ -64,11 +70,6 @@ bằng chứng lịch sử và cho chẩn đoán leakage. Số đo thật của 
 Không có XGBoost, không có cascade, không có 5-fold CV, không có 500 cây. Bản cũ của
 README ghi 0,94 / 0,77 / 0,75 — đó là claim sai và đã được xoá.
 
-Một lỗi số liệu nữa được tìm thấy khi đo lại: `ai/model_metrics.json` cũ ghi
-accuracy 0,9177 nhưng lại lưu threshold 0,44. Ở threshold 0,44, accuracy thật là
-**0,9113**; 0,9177 chỉ đúng nếu threshold là 0,50. File metrics đã được sinh lại từ
-artifact thật và mọi con số giờ khớp confusion matrix.
-
 Chi tiết model card: [`ai/model_card.md`](ai/model_card.md); baseline đo được:
 [`ai/reports/baseline.json`](ai/reports/baseline.json).
 
@@ -114,7 +115,28 @@ mật khẩu ngẫu nhiên cho mỗi lần khởi động và tạo/cập nhật
 (role `admin`) trong DB. Muốn dùng user riêng thì đặt `SERVICE_USERNAME` /
 `SERVICE_PASSWORD` trong `.env`.
 
-Nếu cần gọi API trực tiếp (debug, script), dùng Basic/token flow của FastAPI:
+### Kiểm tra build đang chạy
+
+```bash
+docker ps --filter name=blockchain-ai --format '{{.Names}} {{.Status}}'
+curl -sS http://localhost:3000/healthz
+# {"service":"sentinel-web","status":"operational"}
+```
+
+Nếu bạn vừa sửa code, rebuild rồi thay container (compose sẽ dùng đúng image mới):
+
+```bash
+docker compose build app && docker compose up -d app
+```
+
+Nếu cần gọi API trực tiếp (debug, script), dùng token flow của FastAPI. Tầng axum
+proxy `/api/*` và tự gắn service token, nên cách nhanh nhất là gọi qua `:3000`:
+
+```bash
+curl -sS http://localhost:3000/api/statistics/dashboard?chain=ethereum | head -c 200
+```
+
+Hoặc xin token trực tiếp ở FastAPI:
 
 ```bash
 TOKEN=$(curl -sS -X POST http://localhost:8000/auth/login \
@@ -126,22 +148,279 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/statistics/dashboar
 Đăng ký công khai (`POST /auth/register`) luôn tạo role `user`; không có cách nào tự
 nâng quyền qua payload.
 
-### Demo fixture + evidence
+---
 
-`/lab` là fixture manager cho test/demo (không phải ví production): chọn scenario,
-seed/reset, CRUD ví, chạy **accuracy evaluation** và **load test** ngay trên UI rồi
-xem report Markdown, và liệt kê các report cũ. Scenario JSON nằm trong `scenarios/`.
-Report ghi vào `REPORT_DIR` (mặc định `/data/reports` trong container, cùng chỗ với
-CLI), nên chạy UI hay CLI đều ra cùng một loại file.
+## Dùng console (Quan sát / Test)
+
+Mở `http://localhost:3000` (hoặc `/reporting/dashboard`). Console có **đúng hai
+workspace**, đổi bằng một cú click ở đầu sidebar (và ở thanh trên cùng trên mobile):
+
+| Nút | Bạn thấy gì |
+|---|---|
+| **Quan sát** | Các bảng theo dõi vận hành: Overview, Alert Queue, Clusters/Network, Policy Rules, Evidence/Audit, Model Registry, Pipeline Ops, Diagnostics, Data Integrity, Settings |
+| **Test** | Trang thử engine bằng tay: Manual scan, Scenarios & evaluation, Batch CSV, Wallet fixture |
+
+Địa chỉ vẫn là nguồn sự thật duy nhất: URL luôn có dạng
+`/reporting/dashboard?feature=<id>`. Bookmark cũ vẫn mở đúng panel; link `/user...`
+cũ tự chuyển sang workspace Test. Nút **Quan sát** đưa về `?feature=0`, **Test** về
+`?feature=22`.
+
+### Khung chung: sidebar, thanh trên, assistant
+
+**Sidebar (trái, desktop):**
+
+- **Logo "S" / Sentinel** — bấm để về Overview.
+- **Hai pill Quan sát · Test** — đổi workspace (mục trên).
+- **Danh sách mục theo nhóm** (Overview, Security, Compliance, AI/ML, System,
+  Settings) — mỗi dòng là một panel; dòng đang mở tô màu accent. Các mục có badge
+  số (Alert Queue, Case Queue, Notifications) hiện số việc đang mở.
+- **Nút `«` / `»`** (chỉ desktop) — thu gọn sidebar thành rail 78px. Ở rail, mỗi mục
+  hiện mã 2–3 ký tự; rê chuột để xem tên đầy đủ.
+- **Đáy sidebar:** chip **Live** (poll đang chạy), chip **ethereum** (chain đang index),
+  nút **⟳ Refresh** (tải lại dữ liệu ngay, không chờ nhịp poll), nút **✦ Chat**
+  (mở/đóng assistant), và ở workspace Test có thêm nút **⌗ Lab** (mở `/lab`, tô accent
+  khi bạn đang ở đó).
+
+**Thanh trên (mobile):** nút **☰** mở sidebar dạng trượt; tiêu đề trang; hai pill
+Quan sát · Test.
+
+**Assistant (nút Chat):** khung chat bên phải, trả lời dựa trên dữ liệu live của
+console (mặc định rule-based, local, không gọi LLM ra ngoài). Gõ câu hỏi vào ô
+"Ask the console…", Enter hoặc nút gửi; **×** để đóng.
+
+**Nút back/forward và URL:** mọi thao tác chuyển panel đều đổi `?feature=<id>`, nên
+nút Back của trình duyệt hoạt động như mong đợi.
+
+### Workspace Quan sát
+
+#### Overview (`?feature=0`)
+
+Panel mặc định khi mở console. Đọc từ trên xuống:
+
+1. **Risk posture / Live exposure** — vòng tròn **critical share**: phần trăm alert
+   đang mở thuộc mức Critical. Số `—` nghĩa là chưa tải xong (không phải 0 giả).
+2. **Threat categories** — ba thanh **Money laundering / Manipulation / Scam ·
+   honeypot**, độ dài tỉ lệ với số ví nhiều nhất, kèm số ví.
+3. **Dải KPI** (8 ô): **Wallets** (địa chỉ đang theo dõi), **Transactions** (dòng đã
+   index), **Clusters** (thành phần đồ thị), **Alerts** (tổng tín hiệu mở), **Critical**
+   (cần xử lý ngay), **Blocked** (giao dịch bị giữ), **Scan p95** (độ trễ 200 quyết
+   định gần nhất, ms), **Alerts today** (từ 00:00 UTC).
+4. **Risk distribution** — số ví theo dải **Critical (≥85) / High (70–84) /
+   Medium (50–69) / Low (<50)**.
+5. **Live threat stream** — 8 alert mới nhất: Severity, Wallet (bấm để mở
+   drill-down), Type, Detected.
+6. **Blocked transfers** — 8 giao dịch bị chặn gần nhất: Sender, Receiver, ETH, Risk.
+
+Toàn bộ panel tự làm mới: 4 endpoint lõi mỗi 2s, phần phụ mỗi 20s. Nút **⟳** ở đáy
+sidebar ép tải lại ngay.
+
+#### Alert Queue (`?feature=4`)
+
+- **5 KPI đầu trang:** Today (alert mới), Critical (P1), High (P2), Medium (P3),
+  Low (P4).
+- **Bảng ALERT QUEUE:** Severity, Wallet (link), Type, Message, Risk, Detected, State.
+- **Cột State:** nếu alert chưa xử lý có nút **Acknowledge** — bấm để đánh dấu đã xem
+  (gọi `POST /alerts/{id}/acknowledge`); dòng đổi ngay sang `ack · <người>` kèm thời
+  điểm, không phải chờ nhịp poll. Lỗi hiện hộp đỏ ngay trên bảng.
+- **Hai tab con** nằm ngay dưới tiêu đề (dải tab `?feature=`):
+  - **Case Queue** (`?feature=5`): 4 KPI (Matching, Unassigned, High-risk,
+    Statuses) + bảng case: Tx (link sang drill-down), Status, Risk, Assigned, Reason.
+  - **Notifications** (`?feature=6`): bảng nhật ký gửi thông báo: Channel, Recipient,
+    Severity, Status, Message, Created.
+
+#### Clusters / Network (`?feature=21`)
+
+Bảng **CLUSTERS / NETWORK** — cụm ví dựng theo đồ thị giao dịch (behaviour chỉ là tín
+hiệu phụ, có giải thích): Cluster (id rút gọn), Size, Max risk (badge), Blacklisted,
+Members (tối đa 3 link ví), Value (ETH), Open (**Graph** — mở ví đầu cụm).
+
+#### Policy Rules (`?feature=7`)
+
+Bảng **POLICY RULES**: Rule, Min risk, Blacklist, Suspended, Priority, Active. Đây là
+các ngưỡng đang được backend áp khi screen giao dịch.
+
+#### Evidence / Audit (`?feature=8`)
+
+- **5 KPI:** Completeness %, Present, Required, Period (ngày lookback), Chain
+  (valid/broken — kiểm tra toàn chuỗi hash).
+- **Hai nút export:** **Export evidence JSON** và **Export metrics** — tải file 30
+  ngày qua (gọi `/api/ops/compliance/reporting/export`).
+- **DECISION EVIDENCE** — 20 sự kiện gần nhất: Event, Wallet (link), Decision, Risk,
+  Policy, Chain (valid/broken cho từng dòng).
+- **COMPLETENESS CHECKS** — Action, Count, Present.
+- **GAPS** — Action, Owner, Reason, Next step (việc còn thiếu và cách xử lý).
+- **Tab con Reporting** (`?feature=10`): KPI 30 ngày (Alerts, Critical, Blocked,
+  Blocked value ETH), Operations (Active policy, Audit events, Notifications,
+  Notify failures), Control effectiveness (Block ratio ×, Precision proxy,
+  Decision coverage), Case outcomes và Audit gaps.
+
+#### Model Registry (`?feature=12`)
+
+Bảng **MODEL REGISTRY**: Model, Version, Framework, Active, Promoted. Bảng **Feature
+Store** (`?feature=11`, tab con) liệt kê Feature, Enabled, Expression, Updated.
+
+#### Pipeline Ops (`?feature=15`)
+
+- **4 KPI:** Points (mẫu block), Avg throughput (TPS), Avg ingest (ms/block), Avg
+  decode (ms/block).
+- **INGESTION LAG:** badge trạng thái (caught up / N blocks behind / RPC down / not
+  comparable) + Chain head, Indexed head, Lag (blocks), Lag time (giây). Đây là khoảng
+  cách tới đầu chuỗi, khác với độ trễ xử lý ở trên.
+- **PIPELINE METRICS:** Chain, Block, Kind, Throughput, Ingest ms, Decode ms, Inserted.
+- **Tab con SLO** (`?feature=17`): Endpoints, Availability %, Ingest p95, Decode p95
+  + danh sách endpoint với health badge.
+
+#### Diagnostics (`?feature=16`)
+
+Bảng **DIAGNOSTICS LOGS**: Time, Type, Message, Status, Endpoint. Tab con **API Access**
+(`?feature=14`) — 4 KPI (Endpoints, Calls, Errors, Last seen) + bảng **ENDPOINT
+TRAFFIC**: Endpoint, Calls, OK, Errors, Last status, Last called.
+
+#### Data Integrity (`?feature=18`)
+
+- **3 KPI:** Overall (OK/GAPS), Checks, Missing.
+- **INTEGRITY CHECKS:** Key, Required, Actual, OK, Owner.
+- **Tab con Entity & Sanctions** (`?feature=23`): báo cáo **hai năng lực không có**
+  thành gap đo được — *Entity attribution* (Wallets, Labeled, Unknown, Coverage %,
+  badge "licensed source" / "fixture labels only") và *Sanctions ingestion* (Entries,
+  Active, Fixture, Last sync, badge "feed configured" / "no feed"). Không có lời gọi
+  OFAC/EU/UN nào trong code.
+
+#### Settings (`?feature=19`)
+
+Ảnh chụp read-only cấu hình đang chạy:
+
+- **4 KPI:** Active model (tên + version), Features (enabled/tổng), Policy rules
+  (enforced/tổng), Ingestion (verdict).
+- **ACTIVE MODEL:** Model, Version, Framework, Artifact (đường dẫn), Promoted.
+- **ENFORCED POLICY:** chỉ các rule đang bật — Rule, Min score, Block blacklist,
+  Block suspended, Priority.
+- **RUNTIME:** Chain, Lag (blocks), Indexed head, Integrity (OK / N controls below
+  min).
+
+Mọi nút chỉnh sửa nằm ở panel sở hữu (ví dụ policy ở Policy Rules, model ở Model
+Registry); Settings chỉ để kiểm tra chéo.
+
+### Workspace Test (`?feature=22`)
+
+Một trang duy nhất, chia 4 nhóm bằng dải anchor (**Manual scan · Scenarios &
+evaluation · Batch CSV · Wallet fixture**) — bấm tên nhóm để nhảy tới. Tất cả kết quả
+đều từ API live, không mô phỏng trên trình duyệt.
+
+#### 1. Manual scan
+
+- Ô **Address** (`0x…`) — dán địa chỉ ví bất kỳ (kể cả ví chưa có trong ledger; scan
+  sẽ tự tạo wallet).
+- Nút **Run scan** — chạy pipeline detect. Trong lúc chạy nút đổi thành
+  "Scanning…" và bị khoá.
+- **Window** — cửa sổ giao dịch phân tích: 7 / 30 / 90 ngày, 1 năm, 10 năm.
+- **Tx limit** — số giao dịch tối đa phân tích: 50 / 200 / 500 / 1000.
+- Kết quả hiện ngay dưới form:
+  - **RESULT FOR** địa chỉ (link mở drill-down) + badge "Added to ledger" nếu scan
+    vừa tạo ví.
+  - **Risk score** (hoặc **Screening score** khi có điểm thường trực cao hơn) màu
+    theo mức, kèm badge mức (LOW/MEDIUM/HIGH/CRITICAL) và tên model (ví dụ
+    `v_behaviour_20261208`). Nếu điểm thường trực được giữ lại, có thêm ô "This scan"
+    và dòng giải thích vì sao giữ điểm cao hơn.
+  - **Câu khuyến nghị** (recommended action).
+  - **DECIDED BY** — badge cho biết lớp nào ra điểm: *rules + graph*, *rules + graph +
+    ML*, *ML only*, hoặc *no signal*, kèm nhãn **ML active** / **ML advisory**.
+  - Dòng phụ: confidence %, số detections, số tx phân tích, fresh/stale.
+  - Dòng cuối: schema (risk-result/v1), signals x/y, policy, evidence id.
+- Nếu địa chỉ sai định dạng: hộp đỏ "Wallet address must be 0x + 40 hex characters."
+  Nếu API lỗi (ví dụ 422/5xx): hộp đỏ "Wallet scan failed (…)" hiện đúng mã lỗi.
+
+#### 2. Scenarios & evaluation
+
+- Ô **Scenario** — chọn bộ fixture dựng sẵn (`mixer-gateway`, `normal-payroll`,
+  `structuring-ring`, …). Ngay dưới là mô tả + 5 số: Wallets, Transactions, Expected
+  risky, Clusters, Cycles.
+- Nút **Seed scenario** — nạp ví + giao dịch của scenario vào DB (gọi
+  `/api/ops/lab/scenarios/{id}/load?reset=true`).
+- Nút **Reset scenario** — xoá các hàng của scenario đó.
+- Nút **Refresh reports** — tải lại danh sách report trên server.
+- **LAST SCENARIO OPERATION** — đọc kết quả lần seed/reset gần nhất: badge
+  "Seeded"/"Reset" và các số Wallets created/updated, Transfers created/skipped,
+  hoặc Wallets/Transfers/Alerts/Blocked đã xoá. Trước khi seed, dòng này nhắc rằng
+  seed nạp dữ liệu, reset gỡ đi.
+- **ENGINE REPORTS:**
+  - **Run evaluation** — chạy accuracy evaluation trên scenario đang chọn (dùng chung
+    engine với `scripts/eval_engine.py`), trả verdict PASS/FAIL và ghi report.
+  - **Run load test (2k wallets)** — chạy bounded load test (2000 ví × 5 tx, sample 20,
+    cleanup) và ghi report.
+  - Trong lúc chạy, dòng trạng thái hiện "Running evaluation… / Running load test…"
+    kèm đồng hồ giây để không tưởng là treo.
+  - **Danh sách report bên trái** (mới nhất trước, tối đa 12): tên file + kind + dung
+    lượng. Bấm một report để xem Markdown ở khung bên phải. Chưa có report thì khung
+    ghi "Run a test or pick a report."
+
+#### 3. Batch CSV
+
+- Ô **textarea** dán CSV, mỗi dòng `from_address,to_address,amount`. Dòng bắt đầu
+  bằng `#` là chú thích.
+- Khi gõ, panel tự parse và báo trạng thái bên cạnh nút: "No rows yet", "N row(s)
+  ready", hoặc "N ready · M need fixing".
+- Nếu có dòng lỗi: hộp đỏ **Invalid rows (M)** liệt kê từng dòng `line X: lý do — nội
+  dung`, và nút **Submit batch** bị **khoá** cho tới khi sửa hết.
+- Nút **Submit batch** — gửi `POST /transfers/batch`. Backend screen từng dòng và áp
+  dụng **all-or-nothing** (100 dòng tối đa, không ghi một nửa).
+- **RESULT** — tóm tắt "N applied · M rejected · K submitted" + bảng chi tiết:
+  Status, From, To, Amount ETH, Tx, Error.
+
+#### 4. Wallet fixture
+
+- Badge **Attaches to** — scenario đang chọn (wallet fixture gắn vào scenario đó).
+- Ô **Address** (`0x…`), **Label** (tuỳ chọn), **Risk score** (0–100), **Status**
+  (`active` / `under_review` / `suspended` / `frozen`).
+- Nút **Create** — tạo ví với các giá trị trên; **Update** — cập nhật ví đã có;
+  **Delete** — xoá ví.
+- Sau thao tác, thẻ kết quả hiện badge Created/Updated/Deleted, địa chỉ, label, risk,
+  status. Với ví chưa xoá có thêm nút **Load into scan** — đẩy địa chỉ sang ô Manual
+  scan để quét ngay.
+- Xoá bị chặn khi ví còn giao dịch (thông báo lỗi hướng dẫn reset scenario thay vì
+  xoá ví).
+
+#### Stress Console (`/stress`, ghim trong sidebar Test)
+
+Trang riêng cho traffic đối kháng và độ chính xác detector:
+
+- **Traffic Injection Control** — badge trạng thái Running/Idle, phụ đề "Adversarial
+  load // detector accuracy telemetry"; các ô **Tx rate**, **Duration (s)**, **Case
+  mix** (Mixed / Threats / Normal); ba nút **Start** (bắt đầu bơm tải), **Stop**
+  (dừng), **Refresh** (cập nhật tay). Có thêm nút **Inject on-chain TX** để đẩy một
+  giao dịch thật lên Anvil.
+- **6 ô telemetry:** Injected, Detected, Blocked, True +, Accuracy, Uptime; dòng phụ
+  hiện Mix và "Poll: 5s" (trang tự làm mới mỗi 5 giây).
+- **SEED ACCOUNTS:** Address, Type, Risk, Balance, Txs.
+- **INJECTED EVENTS:** Tx, Case, Risk, … (các sự kiện vừa bơm).
+
+### Drill-down: `/insights/*`
+
+Bấm một địa chỉ ví ở bất kỳ bảng nào để mở **Wallet intelligence**
+(`/insights/wallet/<addr>`): KPI Net flow, Total in, Total out, Transactions,
+Detections; các tab **Overview / Transactions / Network / Deep scan**; nút **Run scan**,
+**Block**, **Escalate**. Bấm một tx trong Case Queue để mở **Case drill-down**
+(`/insights/case/<tx hash>`): TRANSACTION OVERVIEW, CASE, **ANALYST ACTIONS** (chọn
+Approve / Reject / Escalate + ghi chú rồi **Apply action**), CASE TIMELINE. Policy có
+trang riêng `/insights/policy/<id>` (POLICY, SUMMARY, CONTROL SWITCHES).
+
+---
+
+## Demo fixture + evidence
+
+Workspace **Test** là fixture manager cho test/demo (không phải ví production): chọn
+scenario, seed/reset, CRUD ví, chạy **accuracy evaluation** và **load test** ngay trên
+UI rồi xem report Markdown, và liệt kê các report cũ. Scenario JSON nằm trong
+`scenarios/`. Report ghi vào `REPORT_DIR` (mặc định `/data/reports` trong container,
+cùng chỗ với CLI), nên chạy UI hay CLI đều ra cùng một loại file.
 Mọi ghi chú demo/synthetic được giữ ở README, không hiển thị trên giao diện.
 
 `scripts/demo.sh` và `scripts/e2e_web.sh` không đăng nhập: chúng gọi qua gateway
 `:3000`, tầng axum tự dùng service identity. Không còn credential demo nào trong
 repo hay trong UI.
 
-Các surface cũ vẫn còn route, nhưng sidebar chỉ còn 12 mục. Những cái trùng chủ đề
-được gom thành tab bên trong tính năng chủ, URL vẫn là `?feature=<id>` nên link cũ
-mở đúng panel:
+Một số surface được gom thành tab bên trong tính năng chủ; URL vẫn là `?feature=<id>`
+nên link cũ mở đúng panel:
 
 | Tab | Nằm trong | `?feature` |
 | --- | --- | --- |
@@ -156,14 +435,15 @@ mở đúng panel:
 | Entity & Sanctions | Data Integrity | 23 |
 
 Host cũng render đúng panel của nó: mở `?feature=4` ra Alert Queue, không nhảy sang
-tab con. Các surface này dùng fixture local, không phải dữ liệu production; UI không
-còn banner demo. Lab là route riêng (`/lab`) nên được ghim thành nút dưới cùng
-sidebar thay vì nằm trong danh sách nhóm.
+tab con. Hai workspace gom các mục theo mục đích: **Quan sát** để theo dõi vận hành,
+**Test** (Scan + Batch + Lab + Stress) để kiểm thử bằng tay. Cùng một `?feature=<id>`
+URL, workspace suy ra từ id, nên bookmark không bao giờ trỏ sang tab không có trên
+màn hình.
 
 Mọi request đi qua gateway axum. Read (`GET`) được retry một lần; mutation
 (`POST/PATCH/DELETE`) không retry để tránh chạy trùng load test. Timeout theo từng
 loại: lab 180s, assistant 60s, còn lại 30s. Poll dashboard chia hai nhịp: 4 endpoint
-lõi mỗi 2s, 22 endpoint phụ mỗi 20s, nên endpoint chậm không giữ trang ở trạng thái
+lõi mỗi 2s, các endpoint phụ mỗi 20s, nên endpoint chậm không giữ trang ở trạng thái
 loading.
 
 Hai năng lực **không có** được báo cáo thành gap đo được, không phải feature. Panel
@@ -187,7 +467,7 @@ SCENARIO=mixer-gateway WALLET=0x5200000000000000000000000000000000000001 \
   SKIP_UP=1 ./scripts/demo.sh
 ```
 
-Eval và load test chạy được từ Lab UI, hoặc CLI như cũ (`--output-dir docs/reports`):
+Eval và load test chạy được từ workspace Test, hoặc CLI như cũ (`--output-dir docs/reports`):
 
 ```bash
 PYTHONPATH=backend:. python scripts/eval_engine.py --scenario structuring-ring
@@ -227,6 +507,31 @@ Các biến quan trọng:
 | `WALLET_HISTORY_RETENTION_DAYS` | `1825` | Lưu assessment 5 năm; không xoá cứng mặc định |
 | `AUDIT_SIGNING_KEY` | (tuỳ chọn) | Bật HMAC-SHA256 cho audit/export evidence |
 | `ALLOW_EXTERNAL_LLM` | `0` | Chỉ khi `1` mới cho phép gọi Cloudflare; mặc định offline hoàn toàn |
+| `RETRAIN_MIN_LABELS` | `5` | Số nhãn analyst chờ tối thiểu trước khi worker retrain model |
+
+---
+
+## Vòng analyst label → retrain → promote
+
+Nhãn analyst (fraud/safe) không tự sửa model. Một worker nền đọc bảng
+`feedback_labels`:
+
+1. Analyst ghi nhãn qua `POST /feedback/decision` (idempotent theo ví+nhãn, actor lấy
+   từ token, ghi một dòng audit) hoặc form feedback cũ.
+2. Worker chỉ retrain khi có **≥ `RETRAIN_MIN_LABELS`** nhãn chưa dùng (mặc định 5), nên
+   một nhãn lẻ không làm model nhảy loạn.
+3. Retrain train trên **archetype hành vi + các dòng feedback**, dùng đúng extractor
+   của scanner, chia seed train/eval rời nhau.
+4. **Gate trước khi promote:** chỉ phục vụ model mới khi AUC ≥ 0,85 **và**
+   false-positive ≤ 0,02 tại operating point. Fail → model cũ tiếp tục phục vụ.
+5. Promote ghi thư mục version phẳng + đổi symlink `ai/current` atomically; nếu commit
+   registry lỗi thì khôi phục model cũ. Nhãn chỉ được đánh dấu `used_for_training`
+   sau khi promote thành công.
+6. Metrics của model mới luôn có `benchmark_validation`, nên model đã promote vẫn đủ
+   điều kiện ra quyết định thay vì âm thầm rơi về advisory.
+
+Endpoint liên quan: `POST /feedback/decision`, `GET /feedback/labels`,
+`POST /ops/model/retrain` (chỉ admin).
 
 ---
 
@@ -265,7 +570,7 @@ Các biến quan trọng:
   `ml_advisory`, `signals_detected`, `notes`) và console hiện badge **DECIDED BY**
   (rules + graph / rules + graph + ML / no signal) để không ai phải đoán lớp nào ra điểm.
 - Vì sao ML chưa đủ điều kiện: dataset synthetic có nhãn và 13 cột leak cùng một
-  tín hiệu ẩn; 30 cột sạch chỉ đạt AUC 0.519 (ngẫu nhiên = 0.5). Đo lại bằng
+  tín hiệu ẩn; 30 cột sạch chỉ đạt AUC ~0.5. Đo lại bằng
   `ai/behaviour_benchmark.py`: cùng pipeline trên dữ liệu gắn nhãn **hành vi** đạt
   AUC ~0.95+ cho cả rules+graph và ML, xác nhận vấn đề nằm ở dataset chứ không ở code.
 - Detector đã sửa: structuring theo cùng người nhận + cửa sổ trượt, cycle so giá trị,
@@ -345,13 +650,19 @@ PYTHONPATH=backend:. backend/.venv_verify/bin/python scripts/verify_model.py
 # AI tests (không cần Postgres)
 backend/.venv_verify/bin/python -m pytest ai/tests -q
 
-# Backend tests (cần PostgreSQL)
-DATABASE_URL=postgresql://blockchain:blockchain_main@localhost:5432/blockchain_main \
-AUTH_DISABLED=false JWT_SECRET_KEY=test-only ENVIRONMENT=test \
-  backend/.venv_verify/bin/python -m pytest backend/tests -q
+# Backend tests (cần PostgreSQL) — dùng DB dùng một lần, không trỏ vào demo DB
+PYTHONPATH=.:.. backend/.venv_verify/bin/python -m pytest backend/tests -q
 
 # Repo + docs truth checks
 backend/.venv_verify/bin/python -m pytest tests -q
+
+# Rust: console + server + gateway
+(cd web && cargo test)
+(cd api/gateway && cargo test)
+
+# E2E route/proxy (container đang chạy), và chặn Next.js/React quay lại
+scripts/e2e_web.sh
+scripts/check_no_nextjs.sh
 ```
 
 `scripts/verify_model.py` fail nếu artifact lệch model card, nếu AUC non-leak vượt
@@ -407,7 +718,7 @@ khuyên đầu tư, không thay thế quy trình KYC/AML của tổ chức.
 
 ### Chrome dùng chung cho mọi route
 
-Dashboard, Lab và Stress console là ba route nhưng cùng một sản phẩm. Shell
+Dashboard, Test (`/lab`) và Stress console là ba route nhưng cùng một sản phẩm. Shell
 (sidebar, mobile top bar, assistant dock) nằm trong `components/shell.rs` và cả
 ba route đều mount nó, nên nút Lab ở đáy sidebar và cụm Live / chain / Refresh
 không biến mất khi bạn mở Lab hay Stress. Trên Lab, chính nút Lab chuyển sang màu
