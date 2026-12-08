@@ -8,9 +8,12 @@ is configured.
 """
 
 import html
+import json
 import logging
+import os
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -18,13 +21,26 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.auth import admin_or_analyst, optional_auth, require_admin
+from app.audit import append_audit
 from app.core.database import get_db
-from app.models.models import Alert, Feedback, Wallet, BlockedTransfer
-from app.auth import optional_auth
+from app.models.models import (
+    Alert,
+    BlockedTransfer,
+    Feedback,
+    FeedbackLabel,
+    ModelRegistry,
+    RiskAssessment,
+    Wallet,
+)
+from app.utils.api_response import api_success
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_WALLET_ADDRESS_RE = re.compile(r"^0x[a-f0-9]{40}$")
+_FEEDBACK_LABELS = ("fraud", "safe")
 
 # ---------------------------------------------------------------------------
 # Schemas
@@ -55,6 +71,15 @@ class FeedbackCreateRequest(BaseModel):
     def normalized_category(self) -> str:
         cat = self.category.strip().lower()
         return cat if cat in _VALID_CATEGORIES else "other"
+
+
+class FeedbackDecisionRequest(BaseModel):
+    """Analyst verdict on a wallet; the actor always comes from the token."""
+
+    wallet_address: str = Field(..., min_length=1, max_length=255)
+    label: str = Field(..., min_length=1, max_length=20)
+    category: Optional[str] = Field(default=None, max_length=50)
+    notes: Optional[str] = Field(default=None, max_length=2000)
 
 
 # ---------------------------------------------------------------------------
@@ -269,3 +294,232 @@ def feedback_stats(
         "total_feedback": total,
         "categories": {category: count for category, count in rows},
     }
+
+
+# ---------------------------------------------------------------------------
+# Analyst decisions + retrain control
+# ---------------------------------------------------------------------------
+
+def _pending_labels(database_session: Session) -> int:
+    return (
+        database_session.query(FeedbackLabel)
+        .filter(
+            FeedbackLabel.admin_label.in_(_FEEDBACK_LABELS),
+            FeedbackLabel.used_for_training.is_(False),
+        )
+        .count()
+    )
+
+
+def _latest_assessment(
+    database_session: Session, address: str
+) -> Optional[RiskAssessment]:
+    """Most recent persisted assessment for a wallet address, if any."""
+    wallet = (
+        database_session.query(Wallet)
+        .filter(Wallet.address == address)
+        .first()
+    )
+    if wallet is None:
+        return None
+    return (
+        database_session.query(RiskAssessment)
+        .filter(RiskAssessment.wallet_id == wallet.id)
+        .order_by(RiskAssessment.assessed_at.desc().nullslast())
+        .first()
+    )
+
+
+def _served_artifact_dir() -> Optional[Path]:
+    """Locate the artifact ``MLRiskPredictor`` would load right now."""
+    from app.core.config import MODEL_DIRECTORY
+
+    base = Path(__file__).resolve().parents[2] / "ai"
+    for candidate in (base / "current", base / MODEL_DIRECTORY):
+        if os.path.islink(candidate) or candidate.is_dir():
+            return Path(os.path.realpath(candidate))
+    return None
+
+
+def _artifact_validation() -> Optional[Dict[str, Any]]:
+    directory = _served_artifact_dir()
+    if directory is None:
+        return None
+    path = directory / "model_metrics.json"
+    try:
+        metrics = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return {
+        "artifact_dir": str(directory),
+        "threshold": metrics.get("threshold"),
+        "intended_use": metrics.get("intended_use"),
+        "benchmark_validation": metrics.get("benchmark_validation"),
+    }
+
+
+@router.post("/feedback/decision")
+def record_feedback_decision(
+    payload: FeedbackDecisionRequest,
+    database_session: Session = Depends(get_db),
+    current_user: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    """Upsert an analyst fraud/safe decision on a wallet for retraining."""
+    address = payload.wallet_address.strip().lower()
+    if not _WALLET_ADDRESS_RE.match(address):
+        raise HTTPException(status_code=400, detail="Invalid wallet address format")
+
+    label = payload.label.strip().lower()
+    if label not in _FEEDBACK_LABELS:
+        raise HTTPException(
+            status_code=400, detail="label must be 'fraud' or 'safe'"
+        )
+
+    category = payload.category.strip() if payload.category else None
+    notes = html.escape(payload.notes.strip(), quote=True) if payload.notes else None
+
+    # Idempotent: the same open (unused) label is updated, never stacked.
+    record = (
+        database_session.query(FeedbackLabel)
+        .filter(
+            FeedbackLabel.wallet_address == address,
+            FeedbackLabel.admin_label == label,
+            FeedbackLabel.used_for_training.is_(False),
+        )
+        .order_by(FeedbackLabel.created_at.desc().nullslast())
+        .first()
+    )
+    created = record is None
+
+    assessment = _latest_assessment(database_session, address)
+    ai_score = float(assessment.score) if assessment else 0.0
+    ai_risk_level = (assessment.risk_level if assessment else None) or "LOW"
+    ai_model_version = assessment.model_version if assessment else None
+
+    if created:
+        record = FeedbackLabel(
+            wallet_address=address,
+            admin_label=label,
+            admin_username=current_user.username,
+        )
+        database_session.add(record)
+    record.ai_score = ai_score
+    record.ai_risk_level = ai_risk_level
+    record.ai_model_version = ai_model_version
+    record.admin_category = category
+    record.admin_notes = notes
+    record.admin_username = current_user.username
+
+    append_audit(
+        database_session,
+        action_type="FEEDBACK_DECISION",
+        entity_type="wallet",
+        entity_id=None,
+        actor=current_user,
+        details={
+            "wallet_address": address,
+            "label": label,
+            "category": category,
+            "created": created,
+            "ai_score": ai_score,
+            "ai_risk_level": ai_risk_level,
+        },
+    )
+    database_session.commit()
+
+    return {
+        "success": True,
+        "pending": _pending_labels(database_session),
+        "label_id": str(record.id),
+        "created": created,
+    }
+
+
+@router.get("/feedback/labels")
+def list_feedback_labels(
+    database_session: Session = Depends(get_db),
+    current_user: Any = Depends(admin_or_analyst),
+) -> Dict[str, Any]:
+    """Pending/used label counts, the latest labels, and the last retrain."""
+    pending = _pending_labels(database_session)
+    used = (
+        database_session.query(FeedbackLabel)
+        .filter(
+            FeedbackLabel.admin_label.in_(_FEEDBACK_LABELS),
+            FeedbackLabel.used_for_training.is_(True),
+        )
+        .count()
+    )
+    rows = (
+        database_session.query(FeedbackLabel)
+        .order_by(FeedbackLabel.created_at.desc().nullslast())
+        .limit(20)
+        .all()
+    )
+    latest = [
+        {
+            "id": str(row.id),
+            "wallet_address": row.wallet_address,
+            "label": row.admin_label,
+            "category": row.admin_category,
+            "notes": row.admin_notes,
+            "actor": row.admin_username,
+            "ai_score": row.ai_score,
+            "ai_risk_level": row.ai_risk_level,
+            "ai_model_version": row.ai_model_version,
+            "used_for_training": bool(row.used_for_training),
+            "training_batch_id": row.training_batch_id,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        }
+        for row in rows
+    ]
+
+    active = (
+        database_session.query(ModelRegistry)
+        .filter(
+            ModelRegistry.model_name == "risk_predictor",
+            ModelRegistry.is_active.is_(True),
+        )
+        .order_by(ModelRegistry.promoted_at.desc().nullslast())
+        .first()
+    )
+    last_retrain = None
+    if active is not None:
+        last_retrain = {
+            "version": active.version,
+            "artifact_uri": active.artifact_uri,
+            "promoted_at": (
+                active.promoted_at.isoformat() if active.promoted_at else None
+            ),
+            "promoted_by": str(active.promoted_by) if active.promoted_by else None,
+        }
+    served = _artifact_validation()
+    if served is not None:
+        last_retrain = {**(last_retrain or {}), **served}
+    elif last_retrain is not None:
+        last_retrain["benchmark_validation"] = None
+
+    return {
+        "pending": pending,
+        "used": used,
+        "total": pending + used,
+        "labels": latest,
+        "last_retrain": last_retrain,
+    }
+
+
+# Mounted at /ops/ in app.main; kept in its own router so the prefix is explicit.
+ops_router = APIRouter(prefix="/ops", tags=["AI / ML"])
+
+
+@ops_router.post("/model/retrain")
+def trigger_model_retrain(
+    database_session: Session = Depends(get_db),
+    current_user: Any = Depends(require_admin),
+) -> Dict[str, Any]:
+    """Manually run the gated feedback retrain; returns its structured result."""
+    from ai.retrain_from_feedback import retrain
+
+    result = retrain(session=database_session, actor=current_user)
+    return api_success(data=result, message=result.get("reason", "retrain finished"))
+

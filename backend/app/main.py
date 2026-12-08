@@ -741,8 +741,15 @@ app.include_router(trace_router)
 
 # Mount assistant + user-feedback router (consumed by the frontend assistant
 # widget and feedback form; restored after the routes were lost).
-from app.assistant_feedback import router as assistant_feedback_router
+from app.assistant_feedback import (
+    ops_router as model_ops_router,
+    router as assistant_feedback_router,
+)
 app.include_router(assistant_feedback_router)
+# Manual retrain trigger for the gated feedback loop; mounted at the root and
+# under /api like the other /ops routers.
+app.include_router(model_ops_router)
+app.include_router(model_ops_router, prefix="/api")
 
 # Mount wallet-intelligence router (AI risk scan + multi-hop network graph).
 # Mounted at the root and under /api, matching the other routers.

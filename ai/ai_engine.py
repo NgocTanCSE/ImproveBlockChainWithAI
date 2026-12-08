@@ -168,10 +168,22 @@ class MLRiskPredictor:
             # ai_engine.py now lives in the top-level `ai/` package; model
             # artifacts (.pkl) co-locate in the same directory.
             base_dir = os.path.dirname(os.path.abspath(__file__))
+            # Promotion writes `ai/current` (a sibling of the version dirs).
+            # Precedence: the promotion pointer first, then the optional
+            # `ai/<MODEL_DIRECTORY>/current`, then the pinned directory. Deleting
+            # `ai/current` therefore rolls back to RISK_MODEL_DIRECTORY.
+            promoted_link = os.path.join(base_dir, "current")
             model_dir = os.path.join(base_dir, MODEL_DIRECTORY)
-            active_link = os.path.join(model_dir, "current")
-            if os.path.isdir(active_link) or os.path.islink(active_link):
-                model_dir = os.path.realpath(active_link)
+            if os.path.isdir(promoted_link) or os.path.islink(promoted_link):
+                model_dir = os.path.realpath(promoted_link)
+            else:
+                active_link = os.path.join(model_dir, "current")
+                if os.path.isdir(active_link) or os.path.islink(active_link):
+                    model_dir = os.path.realpath(active_link)
+                else:
+                    # An explicit RISK_MODEL_DIRECTORY can itself be a symlink to
+                    # a version directory (e.g. pins managed outside this code).
+                    model_dir = os.path.realpath(model_dir)
 
             model_path = os.path.join(model_dir, RISK_MODEL_FILENAME)
             scaler_path = os.path.join(model_dir, SCALER_FILENAME)
