@@ -1375,6 +1375,21 @@ pub struct RiskSignal {
     pub source: String,
 }
 
+/// Which layer produced the score, and whether ML was allowed to contribute.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DecisionBasis {
+    #[serde(default)]
+    pub score_source: String,
+    #[serde(default)]
+    pub ml_decision_eligible: bool,
+    #[serde(default)]
+    pub ml_advisory: bool,
+    #[serde(default)]
+    pub signals_detected: Vec<String>,
+    #[serde(default)]
+    pub notes: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WalletScanResult {
     pub address: String,
@@ -1421,6 +1436,8 @@ pub struct WalletScanResult {
     pub details: Option<WalletScanDetails>,
     #[serde(default)]
     pub ai_insight: Option<String>,
+    #[serde(default)]
+    pub decision_basis: Option<DecisionBasis>,
     pub suggested_actions: Vec<String>,
     pub recommended_action: String,
     // Canonical RiskResult fields (risk-result/v1).

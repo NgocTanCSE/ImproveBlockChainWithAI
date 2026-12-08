@@ -88,6 +88,52 @@ có giới hạn) và các detector thuần trong `ai/graph_patterns.py` đánh 
 `ai/deep_scan_service.py` dùng cùng detector nên "cycle" trên trang ví nghĩa là vòng
 wash thật, và `trace_back` trả ETH chứ không phải wei thô.
 
+### Nguồn điểm & benchmark hành vi
+
+Mỗi scan trả `decision_basis`:
+
+```
+score_source          = "rules_graph_ml" | "rules_graph" | "no_signal"
+ml_decision_eligible  = ML có được tham gia quyết định không
+ml_advisory           = model có sẵn nhưng chỉ để tham khảo
+signals_detected      = các agent đã vượt ngưỡng
+notes                 = lý do ML bị loại (ví dụ non_leak_auc dưới 0.7)
+```
+
+Console hiển thị badge **DECIDED BY**. Đây là "C": ML là cố vấn, rules + graph
+là căn cứ quyết định, và điều đó hiện rõ trong sản phẩm chứ không chỉ trong tài liệu.
+
+"B" là `ai/behaviour_benchmark.py`: dataset sinh từ archetype hành vi, **pool địa chỉ
+tách rời** giữa các case và **chia theo seed** (train/eval không giao nhau), nhãn lấy
+từ ground truth của archetype. Kết quả (100 seed train / 50 seed eval, 1258 ví eval):
+
+| Tầng | AUC | CI 95% |
+|---|---:|---|
+| ML trên feature giao dịch (case) | 0.984 | 0.972–0.993 |
+| Rules + graph (case) | 0.948 | 0.932–0.966 |
+
+Theo archetype (flag rate = recall nếu threat, false-positive nếu clean):
+
+| Archetype | Loại | Rules+graph | ML |
+|---|---|---:|---:|
+| normal / normal_flow | clean | 0.0 | 0.46–0.48 |
+| structuring / smurf_repeat / tumbling / wash_cycle | behaviour | 1.0 | 1.0 |
+| blacklisted | table (cần DB) | 0.62 | 0.96 |
+| round_number | weak | 0.76 | 1.0 |
+
+Đọc bảng này cho đúng:
+
+- Với `behaviour`, rules + graph đạt 1.0 — đây là kết quả thật, không phải nhãn seed.
+- ML bắt nhầm ~46–48% ví sạch: AUC cao nhưng calibration kém, nên **không** dùng ML
+  để chặn. Đó là lý do C.
+- `blacklisted` phụ thuộc bảng blacklist; chạy không có DB thì tất nhiên bắt 0.
+- `round_number` (một giao dịch lớn duy nhất) **không phải** bằng chứng rửa tiền. ML
+  bắt 1.0 ở đây vì nó ghi nhớ độ lớn trong vector, không phải vì hiểu nghiệp vụ.
+
+Dataset cũ (`transaction_dataset.csv`) không thể dùng cho gate live: 30 cột sạch
+AUC 0.519 so với 0.506 khi đảo nhãn. Muốn ML thực sự đủ điều kiện thì cần nhãn vận
+hành thật (`feedback_labels`) hoặc dataset hành vi tách pool như benchmark này.
+
 ### Sink / burn address
 
 `0x000...000` và `0x000...dead` nhận giao dịch rất nhiều theo thiết kế. Chúng **không được chấm điểm** (tránh false HIGH) và **không được persist**; API trả `sink_address=true`, score 0, action MONITOR. Trong graph chúng vẫn là node `is_sink=true` và có toggle ẩn.

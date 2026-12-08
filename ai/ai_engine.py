@@ -740,7 +740,21 @@ class MultiAgentDetectionEngine:
             confidence = max(confidence, 0.80)
             details['structuring_participant'] = {target_address: hit}
 
-        # Pattern 5: Cross-chain hopping (value + time + multiple chains).
+        # Pattern 5: Layering chain. Funds forwarded through several wallets,
+        # each hop keeping most of the value. The subject is often in the middle
+        # of the chain, so this reconstructs the whole chain around it.
+        chains = graph.layering_chain(transactions, target_address)
+        if chains:
+            chain = chains[0]
+            detected = True
+            reasons.append(
+                f"Layering chain: {chain['hop_count']} hops forwarding value "
+                f"through intermediate wallets"
+            )
+            confidence = max(confidence, 0.80)
+            details['layering_chain'] = chains
+
+        # Pattern 6: Cross-chain hopping (value + time + multiple chains).
         chain_hop_detected = self._detect_chain_hopping(transactions, target_address)
         if chain_hop_detected:
             detected = True

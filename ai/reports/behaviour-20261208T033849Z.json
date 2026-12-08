@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-12-08T03:38:45.767725+00:00",
+  "data": "synthetic behaviour archetypes; not production AML evidence",
+  "split": {
+    "train_seeds": 120,
+    "eval_seeds": 60,
+    "seed_ranges": [
+      0,
+      119,
+      100000,
+      100059
+    ],
+    "train_rows": 2996,
+    "eval_rows": 1508,
+    "train_positives": 2396,
+    "eval_positives": 1208
+  },
+  "layers": {
+    "wallet": {
+      "ml_feature_auc": 0.9545,
+      "rule_graph_auc": 0.9694,
+      "rows": 1508
+    },
+    "case": {
+      "ml_feature_auc": 0.9858,
+      "ml_feature_auc_ci": [
+        0.9765,
+        0.9941
+      ],
+      "rule_graph_auc": 0.9486,
+      "rule_graph_auc_ci": [
+        0.9342,
+        0.9634
+      ],
+      "rows": 480
+    }
+  },
+  "per_kind": {
+    "normal": {
+      "threat": false,
+      "category": "clean",
+      "instances": 60,
+      "engine_flagged": 0,
+      "ml_flagged": 32,
+      "engine_flag_rate": 0.0,
+      "ml_flag_rate": 0.5333
+    },
+    "normal_flow": {
+      "threat": false,
+      "category": "clean",
+      "instances": 60,
+      "engine_flagged": 0,
+      "ml_flagged": 28,
+      "engine_flag_rate": 0.0,
+      "ml_flag_rate": 0.4667
+    },
+    "structuring": {
+      "threat": true,
+      "category": "behaviour",
+      "instances": 60,
+      "engine_flagged": 60,
+      "ml_flagged": 60,
+      "engine_flag_rate": 1.0,
+      "ml_flag_rate": 1.0
+    },
+    "smurf_repeat": {
+      "threat": true,
+      "category": "behaviour",
+      "instances": 60,
+      "engine_flagged": 60,
+      "ml_flagged": 60,
+      "engine_flag_rate": 1.0,
+      "ml_flag_rate": 1.0
+    },
+    "tumbling": {
+      "threat": true,
+      "category": "behaviour",
+      "instances": 60,
+      "engine_flagged": 60,
+      "ml_flagged": 60,
+      "engine_flag_rate": 1.0,
+      "ml_flag_rate": 1.0
+    },
+    "wash_cycle": {
+      "threat": true,
+      "category": "behaviour",
+      "instances": 60,
+      "engine_flagged": 60,
+      "ml_flagged": 60,
+      "engine_flag_rate": 1.0,
+      "ml_flag_rate": 1.0
+    },
+    "blacklisted": {
+      "threat": true,
+      "category": "table",
+      "instances": 60,
+      "engine_flagged": 37,
+      "ml_flagged": 57,
+      "engine_flag_rate": 0.6167,
+      "ml_flag_rate": 0.95
+    },
+    "round_number": {
+      "threat": true,
+      "category": "weak",
+      "instances": 60,
+      "engine_flagged": 46,
+      "ml_flagged": 60,
+      "engine_flag_rate": 0.7667,
+      "ml_flag_rate": 1.0
+    }
+  }
+}

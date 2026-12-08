@@ -613,6 +613,47 @@ def _score_block(
     }
 
 
+def _decision_basis(
+    breakdown: Dict[str, Any], model_health: Optional[Dict[str, Any]]
+) -> Dict[str, Any]:
+    """State which layer produced the score, so the UI never implies the ML did.
+
+    The model is advisory: its probability is only decision-eligible when the
+    runtime is in ``live`` mode *and* validation clears the non-leak AUC gate.
+    Until then the score is rules + graph, and the payload says so explicitly
+    instead of leaving an operator to infer it from a model name string.
+    """
+    ml = breakdown.get("ml_prediction") or {}
+    ml_eligible = bool(ml.get("ml_decision_eligible"))
+    detected = [
+        key
+        for key in ("money_laundering", "wash_trading", "scam")
+        if (breakdown.get(key) or {}).get("detected")
+    ]
+    if ml_eligible:
+        source = "rules_graph_ml"
+    elif detected:
+        source = "rules_graph"
+    else:
+        source = "no_signal"
+
+    validation = (model_health or {}).get("validation") or {}
+    reasons: List[str] = []
+    if not ml_eligible:
+        if ml.get("ml_available"):
+            reason = validation.get("reason") or "ML is advisory in shadow mode"
+            reasons.append(f"ML not decision-eligible: {reason}")
+        else:
+            reasons.append("ML unavailable; score from rules and graph only")
+    return {
+        "score_source": source,
+        "ml_decision_eligible": ml_eligible,
+        "ml_advisory": bool(ml.get("ml_available")),
+        "signals_detected": detected,
+        "notes": reasons,
+    }
+
+
 def _assessment_payload(
     session: Session,
     wallet: Wallet,
@@ -642,6 +683,7 @@ def _assessment_payload(
             "cached": False,
             "details": {},
             "ai_insight": None,
+            "decision_basis": _decision_basis({}, None),
         }
         suggested, action = _align_actions(
             [], _recommended_action(scores["headline_level"], blacklisted)
@@ -712,6 +754,7 @@ def _assessment_payload(
             details.get("deep_scan"),
             detection_count,
         ),
+        "decision_basis": _decision_basis(breakdown, details.get("model_health")),
     }
     suggested, action = _align_actions(
         details.get("engine_actions") or [], _recommended_action(headline_level, blacklisted)
@@ -1000,6 +1043,7 @@ def scan_wallet(
                         result.get("deep_scan"),
                         detection_count,
                     ),
+                    "decision_basis": _decision_basis(breakdown, model_health),
                 }
             )
         )

@@ -192,3 +192,39 @@ def test_alert_acknowledge_rejects_a_missing_alert(client, db, cleanup):
         f"/alerts/{uuid.uuid4()}/acknowledge", headers=auth_headers(admin)
     )
     assert response.status_code == 404
+
+
+def test_eval_fails_a_detector_that_returns_zero(monkeypatch, db, cleanup):
+    """Eval must measure the detector, not read back the seeded fixture label.
+
+    Before this, a scenario wallet's curated `risk_score` (near its label) was
+    compared, so a detector returning 0 for every ring still produced PASS.
+    Breaking the engine must now produce a FAIL.
+    """
+    from scripts import eval_engine
+
+    class BrokenEngine:
+        def __init__(self, *args, **kwargs):
+            self.ml_predictor = type("P", (), {"health": staticmethod(lambda: {})})()
+
+        def analyze_wallet(self, wallet_address, transactions, wallet_age_days=None):
+            return {
+                "total_score": 0.0,
+                "risk_level": "LOW",
+                "detection_count": 0,
+                "breakdown": {},
+                "model": "broken",
+            }
+
+    import ai.ai_engine
+
+    monkeypatch.setattr(ai.ai_engine, "MultiAgentDetectionEngine", BrokenEngine)
+    report = eval_engine.evaluate_scenario(
+        db, "structuring-ring", threshold=70.0, reset=True
+    )
+    assert report["wallet_metrics"]["recall"] == 0.0
+    assert report["wallet_metrics"]["f1"] < 0.5
+    # The seeded label is still visible, which is exactly why comparing it was
+    # wrong: the seeded scores are high while the fresh assessment is zero.
+    assert any(row["seeded_score"] >= 70 for row in report["wallets"])
+    assert all(row["model_score"] == 0.0 for row in report["wallets"])

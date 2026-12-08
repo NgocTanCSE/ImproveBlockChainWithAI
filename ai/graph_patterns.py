@@ -386,12 +386,123 @@ def layering_hops(
     return hops
 
 
+def layering_chain(
+    transactions: Optional[Iterable[Dict[str, Any]]],
+    target_address: str,
+    *,
+    min_hops: int = 3,
+    window_hours: int = 24,
+    min_eth: float = 0.05,
+    dust_eth: float = 0.01,
+) -> List[Dict[str, Any]]:
+    """The full funnel chain that ``target`` sits inside, if it is long enough.
+
+    Peeling-chain layering moves funds A -> B -> C -> D through wallets that
+    only forward. The subject of a scan is often a *middle* wallet, so counting
+    legs from the subject alone misses most chains. This reconstructs the whole
+    chain (back to the root, then forward) and reports it once the total leg
+    count reaches ``min_hops``.
+
+    Distinct from:
+
+    * a pass-through gateway, which fans *in* from several senders then sends
+      one large leg out;
+    * a value-preserving cycle (wash trading), where the amount returns;
+    * an ordinary two-hop payment, which is one chain leg too short.
+    """
+    target = str(target_address or "").lower()
+    edges = aggregate_edges(transactions)
+    outgoing: Dict[str, List[Tuple[str, Dict[str, Any]]]] = defaultdict(list)
+    incoming: Dict[str, List[Tuple[str, Dict[str, Any]]]] = defaultdict(list)
+    for (source, node), record in edges.items():
+        outgoing[source].append((node, record))
+        incoming[node].append((source, record))
+
+    def best_leg(
+        candidates: List[Tuple[str, Dict[str, Any]]],
+        visited: Set[str],
+        previous_eth: float | None = None,
+    ):
+        usable = []
+        for node, record in candidates:
+            if node in visited or record["avg_eth"] <= dust_eth:
+                continue
+            if previous_eth is not None:
+                # A peeling hop keeps most of the value (a fee is skimmed) and
+                # never grows. Growth means a fan-in gateway or a refund, whose
+                # legs are not part of one layering chain.
+                ratio = record["avg_eth"] / previous_eth if previous_eth else 0.0
+                if not (0.5 <= ratio <= 1.05):
+                    continue
+            usable.append((node, record))
+        if not usable:
+            return None
+        return max(usable, key=lambda item: item[1]["avg_eth"])
+
+    # Walk back to the chain root, then forward to its end.
+    root = target
+    visited: Set[str] = {target}
+    while True:
+        step = best_leg(incoming.get(root, []), visited)
+        if step is None:
+            break
+        root = step[0]
+        visited.add(root)
+
+    path = [root]
+    legs: List[Dict[str, Any]] = []
+    current = root
+    seen: Set[str] = {root}
+    while True:
+        previous_eth = legs[-1]["avg_eth"] if legs else None
+        step = best_leg(outgoing.get(current, []), seen, previous_eth)
+        if step is None:
+            break
+        node, record = step
+        legs.append(record)
+        path.append(node)
+        seen.add(node)
+        current = node
+
+    if target not in path or len(legs) < min_hops:
+        return []
+    # A ring that closes back onto the chain is a wash cycle, not a peeling
+    # chain: the terminal wallet pays an earlier wallet, so the value returns
+    # instead of being forwarded onward to a fresh counterparty.
+    terminal = path[-1]
+    path_set = set(path[:-1])
+    if any(node in path_set for node, _ in outgoing.get(terminal, [])):
+        return []
+    total = sum(record["avg_eth"] for record in legs)
+    if total < min_eth:
+        return []
+    timestamps = [record["first"] for record in legs] + [
+        record["last"] for record in legs
+    ]
+    span = (max(timestamps) - min(timestamps)).total_seconds() / 3600.0
+    if span > window_hours:
+        return []
+
+    return [
+        {
+            "hop_count": len(legs),
+            "total_value_eth": round(total, 8),
+            "window_hours": round(span, 4),
+            "path": path,
+            "subject_index": path.index(target),
+        }
+    ]
+
+
 def value_preserving_cycles(
     transactions: Optional[Iterable[Dict[str, Any]]],
     target_address: str,
     *,
     max_hops: int = 5,
-    window_hours: int = 6,
+    # A wash ring can run over a day: the loop is a topology, not a burst. A 6h
+    # window missed most multi-hop rings; a day is still bounded enough that
+    # unrelated transfers months apart cannot chain.
+    window_hours: int = 24,
     tolerance: float = 0.05,
     dust_eth: float = 0.01,
     limit: int = 20,

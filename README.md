@@ -173,6 +173,13 @@ PYTHONPATH=backend:. python scripts/eval_engine.py --scenario structuring-ring
 PYTHONPATH=backend:. python scripts/load_engine.py --wallets 10000 --tx-per-wallet 10 --cleanup
 ```
 
+Benchmark hành vi (trung thực hơn eval fixture: pool địa chỉ tách rời, chia theo seed):
+
+```bash
+backend/.venv_verify/bin/python ai/behaviour_benchmark.py
+# --with-db để tính cả cờ blacklist từ DB
+```
+
 Gọi API trực tiếp (giới hạn cứng để không biến API thành máy sinh tải):
 
 ```bash
@@ -232,7 +239,14 @@ Các biến quan trọng:
 - Model trả `ml_probability`, `ml_threshold`, `ml_direction`, `ml_decision_eligible`.
   Confidence là **margin quanh threshold**, không phải "độ tin ví sạch".
 - ML chỉ tham gia quyết định khi `ML_SCORING_MODE=live` **và** validation non-leak đạt
-  ngưỡng; mặc định `shadow` nên điểm đến từ heuristic.
+  ngưỡng; mặc định `shadow` nên điểm đến từ **rules + graph**, ML là cố vấn.
+- Payload scan trả `decision_basis` (`score_source`, `ml_decision_eligible`,
+  `ml_advisory`, `signals_detected`, `notes`) và console hiện badge **DECIDED BY**
+  (rules + graph / rules + graph + ML / no signal) để không ai phải đoán lớp nào ra điểm.
+- Vì sao ML chưa đủ điều kiện: dataset synthetic có nhãn và 13 cột leak cùng một
+  tín hiệu ẩn; 30 cột sạch chỉ đạt AUC 0.519 (ngẫu nhiên = 0.5). Đo lại bằng
+  `ai/behaviour_benchmark.py`: cùng pipeline trên dữ liệu gắn nhãn **hành vi** đạt
+  AUC ~0.95+ cho cả rules+graph và ML, xác nhận vấn đề nằm ở dataset chứ không ở code.
 - Detector đã sửa: structuring theo cùng người nhận + cửa sổ trượt, cycle so giá trị,
   honeypot chuẩn hoá wei/ETH, wallet age 0 không bị đổi thành 365, chain hopping theo
   giá trị/thời gian, mixer lấy DB category trước.

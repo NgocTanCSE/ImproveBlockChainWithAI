@@ -757,6 +757,33 @@ pub fn ScanConsolePanel() -> impl IntoView {
                                 </p>
                             })}
                             <p class="text-[12.5px] leading-relaxed text-dim">{scan.recommended_action.clone()}</p>
+                            {scan.decision_basis.clone().map(|basis| {
+                                let label = match basis.score_source.as_str() {
+                                    "rules_graph_ml" => "rules + graph + ML",
+                                    "rules_graph" => "rules + graph",
+                                    "no_signal" => "no signal",
+                                    other => other,
+                                }
+                                .to_string();
+                                let tone = if basis.score_source == "rules_graph_ml" {
+                                    "low"
+                                } else if basis.score_source == "no_signal" {
+                                    "outline"
+                                } else {
+                                    "medium"
+                                };
+                                view! {
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-mono text-[0.66rem] uppercase tracking-[0.08em] text-ghost">"Decided by"</span>
+                                        <Badge variant=tone>{label.clone()}</Badge>
+                                        {basis.ml_advisory.then(|| view! {
+                                            <span class="font-mono text-[0.64rem] uppercase tracking-[0.06em] text-ghost">
+                                                {if basis.ml_decision_eligible { "ML active" } else { "ML advisory" }}
+                                            </span>
+                                        })}
+                                    </div>
+                                }.into_any()
+                            })}
                             <p class="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-ghost">
                                 {format!(
                                     "confidence {:.0}% · {} detections · {} tx analysed · {}",

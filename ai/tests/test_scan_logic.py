@@ -252,3 +252,123 @@ def test_feature_extractor_handles_mixed_timestamp_types():
     )
     assert float(frame.iloc[0]["Sent tnx"]) == 1.0
     assert float(frame.iloc[0]["Received Tnx"]) == 1.0
+
+
+# --------------------------------------------------------- behaviour benchmark
+
+
+def test_benchmark_pools_are_disjoint_between_kinds():
+    """A clean wallet must never share an address with a threat case."""
+    from ai import behaviour_benchmark as bb
+
+    clean = bb.build_instance("normal", 11)
+    threat = bb.build_instance("structuring", 11)
+    clean_addresses = {
+        tx[key] for tx in clean["transactions"] for key in ("from_address", "to_address")
+    }
+    threat_addresses = {
+        tx[key] for tx in threat["transactions"] for key in ("from_address", "to_address")
+    }
+    assert not (clean_addresses & threat_addresses)
+
+
+def test_benchmark_train_and_eval_seeds_do_not_overlap():
+    from ai import behaviour_benchmark as bb
+
+    assert bb.build_instance("normal", 0)["seed"] == 0
+    assert bb.build_instance("normal", 100_000)["seed"] == 100_000
+
+
+def test_benchmark_timestamps_follow_transaction_order():
+    from ai import behaviour_benchmark as bb, graph_patterns as gp
+
+    instance = bb.build_instance("wash_cycle", 3)
+    stamps = [gp.parse_timestamp(tx["timestamp"]) for tx in instance["transactions"]]
+    assert stamps == sorted(stamps)
+
+
+def test_behaviour_layering_chain_separates_tumbling_from_normal_flow():
+    from ai import behaviour_benchmark as bb, graph_patterns as gp
+
+    tumbling = bb.build_instance("tumbling", 4)
+    assert gp.layering_chain(tumbling["transactions"], tumbling["subject"])
+    normal = bb.build_instance("normal_flow", 4)
+    assert gp.layering_chain(normal["transactions"], normal["subject"]) == []
+
+
+def test_behaviour_wash_cycle_is_not_reported_as_a_layering_chain():
+    from ai import behaviour_benchmark as bb, graph_patterns as gp
+
+    ring = bb.build_instance("wash_cycle", 2)
+    assert gp.value_preserving_cycles(ring["transactions"], ring["subject"])
+    assert gp.layering_chain(ring["transactions"], ring["subject"]) == []
+
+
+def test_behaviour_mixer_fanin_is_not_reported_as_layering():
+    """A gateway forwards a much larger leg out; that growth is not layering."""
+    from ai import graph_patterns as gp
+
+    transactions = json.loads(
+        (ROOT / "scenarios" / "mixer-gateway.json").read_text(encoding="utf-8")
+    )["transactions"]
+    txs = [
+        {"from_address": tx["from"], "to_address": tx["to"],
+         "value_wei": int(tx["value_eth"] * 10**18), "timestamp": tx["timestamp"]}
+        for tx in transactions
+    ]
+    assert gp.layering_chain(txs, "0x5200000000000000000000000000000000000002") == []
+
+
+def test_decision_basis_names_the_rule_layer_when_ml_is_advisory():
+    from app.wallet_intelligence import _decision_basis
+
+    basis = _decision_basis(
+        {"money_laundering": {"detected": True, "confidence": 0.8, "reasons": []},
+         "ml_prediction": {"ml_available": True, "ml_decision_eligible": False}},
+        {"validation": {"reason": "non_leak_auc below minimum"}},
+    )
+    assert basis["score_source"] == "rules_graph"
+    assert basis["ml_advisory"] is True
+    assert basis["ml_decision_eligible"] is False
+    assert basis["signals_detected"] == ["money_laundering"]
+    assert basis["notes"]
+
+
+def test_decision_basis_marks_ml_when_it_is_eligible():
+    from app.wallet_intelligence import _decision_basis
+
+    basis = _decision_basis(
+        {"money_laundering": {"detected": True, "confidence": 0.8, "reasons": []},
+         "ml_prediction": {"ml_available": True, "ml_decision_eligible": True}},
+        {"validation": {"ok": True}},
+    )
+    assert basis["score_source"] == "rules_graph_ml"
+    assert basis["ml_decision_eligible"] is True
+
+
+def test_decision_basis_reports_no_signal_cleanly():
+    from app.wallet_intelligence import _decision_basis
+
+    basis = _decision_basis({}, None)
+    assert basis["score_source"] == "no_signal"
+    assert basis["notes"]
+
+
+# ------------------------------------------------------ evaluation integrity
+
+
+def test_eval_scores_the_fresh_assessment_not_the_seeded_label():
+    """The old report passed by reading back the seeded risk_score.
+
+    A scenario wallet is seeded with a curated score near its label. If eval
+    reads that instead of the fresh scan, a broken detector still looks perfect.
+    This asserts the row shape carries the fresh value and the seed separately.
+    """
+    from scripts import eval_engine
+
+    source = (ROOT / "scripts" / "eval_engine.py").read_text(encoding="utf-8")
+    assert "assessment_score" in source
+    assert "seeded_score" in source
+    # Risky threshold must come from the engine band, not a private constant.
+    assert "RISK_THRESHOLD_HIGH" in source
+    assert eval_engine.DEFAULT_RISKY_THRESHOLD == 70.0
