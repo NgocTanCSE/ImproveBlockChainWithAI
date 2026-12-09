@@ -108,16 +108,27 @@ fn state(backend: String) -> AppState {
 }
 
 /// Minimal `web/dist` so static-serving paths can be asserted without trunk.
+///
+/// Initialized exactly once per process. Every test reaches this through
+/// `state()`, and the tests run in parallel: if each call rewrote the files,
+/// `std::fs::write` would truncate `index.html` while another test was reading
+/// it through the SPA fallback, yielding a 200 with an empty body. That race
+/// made `dashboard_is_served_without_a_login` flake. `OnceLock` serializes the
+/// one-time write and every later caller reuses it untouched.
 fn test_dist_dir() -> String {
-    let dir = std::env::temp_dir().join(format!("sentinel-test-dist-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("index.html"),
-        "<!doctype html><html><body><div id=\"app\"></div></body></html>",
-    )
-    .unwrap();
-    std::fs::write(dir.join("app.css"), "body{color:#fff}").unwrap();
-    dir.display().to_string()
+    static DIR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = std::env::temp_dir().join(format!("sentinel-test-dist-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("index.html"),
+            "<!doctype html><html><body><div id=\"app\"></div></body></html>",
+        )
+        .unwrap();
+        std::fs::write(dir.join("app.css"), "body{color:#fff}").unwrap();
+        dir.display().to_string()
+    })
+    .clone()
 }
 
 fn request(method: &str, path: &str, cookie: Option<&str>) -> Request<Body> {

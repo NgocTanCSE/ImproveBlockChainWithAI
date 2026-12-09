@@ -14,8 +14,7 @@
 
 use leptos::prelude::*;
 
-use super::cx;
-use super::dialog::{Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle};
+use super::dialog::{Dialog, DialogContent};
 
 /// DetailDialog — inline content popup. Keeps the user on the current screen
 /// instead of navigating to a route. Monochrome / hazard only, 0-radius, no

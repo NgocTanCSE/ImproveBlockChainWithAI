@@ -31,6 +31,7 @@ jobs:
   backend:
     name: Backend (compile + pytest)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -53,6 +54,10 @@ jobs:
       JWT_SECRET_KEY: ci-only-secret-not-for-production
       ENVIRONMENT: test
       PYTHONUNBUFFERED: "1"
+      # Belt-and-braces: the app seeds 10k wallets at import time. The test
+      # conftest also sets this, but pinning it here keeps any import that
+      # happens during collection from kicking off a full seed.
+      SKIP_SEEDING: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -77,6 +82,12 @@ jobs:
         # root `tests/` directory are both importable as `tests`, so collecting
         # them together makes pytest treat them as the same package. Failing
         # loudly when a suite is empty keeps a missing directory from passing.
+        #
+        # Output goes to a file and only a bounded tail is echoed. A single
+        # failing assertion that dumps a huge payload can otherwise push the
+        # step past GitHub's log-size limit ("This step has been truncated due
+        # to its large size"). `timeout` turns a hung suite into a fast, visible
+        # failure instead of burning the runner until the job timeout.
         run: |
           status=0
           for dir in backend/tests ai/tests tests; do
@@ -85,8 +96,19 @@ jobs:
               status=1
               continue
             fi
+            log="/tmp/pytest-$(echo "$dir" | tr '/' '_').log"
             echo "::group::pytest $dir"
-            python -m pytest "$dir" -q || status=1
+            if timeout --signal=TERM 900 python -m pytest "$dir" -q --durations=10 >"$log" 2>&1; then
+              tail -n 15 "$log"
+            else
+              code=$?
+              status=1
+              if [ "$code" -eq 124 ]; then
+                echo "::error::pytest $dir timed out after 900s"
+              fi
+              echo "pytest $dir failed (exit $code); last 200 lines:"
+              tail -n 200 "$log"
+            fi
             echo "::endgroup::"
           done
           exit $status
