@@ -27,19 +27,19 @@ runtime.
   - HTML routes: serve the SPA shell. `/` and the retired `/login` redirect to
     `/reporting/dashboard`.
   - `/healthz` and static assets (including `application/wasm`).
-- The existing Rust gateway still owns the public `:3000`; it forwards HTTP to
-  the axum service on `:3001` and `/socket.io/*` to event-service on `:3007`.
+- The Rust gateway is the only public port: `:3000` forwards every HTTP request to
+  the axum service on `:3001`. Nothing else is exposed to the host.
 - Tailwind is compiled by the **standalone** CLI in `web/build_css.sh`; there is
   no Node/npm in the runtime or build image.
-- Socket.io is not ported. Dashboard polling (2s) is retained as the live-update
-  path; the trade-off is already recorded in the README.
+- Socket.io is not ported and the event-service has been deleted. Dashboard
+  polling (2s) is the live-update path.
 - The old `frontend/` tree is deleted in this change. `scripts/check_no_nextjs.sh`
   is the acceptance gate: no `.tsx/.jsx`, no Next imports/manifests, no React
   packages, and the Rust route surface must exist.
 
 ## Consequences
-- One Rust build produces the gateway, event-service, axum web server and the
-  WASM/JS/CSS bundle; the runtime image no longer installs Node/npm.
+- One Rust build produces the gateway, axum web server and the WASM/JS/CSS
+  bundle; the runtime image no longer installs Node/npm.
 - `cargo test` covers the server contract (no login page, service Bearer
   injection, identity-override refusal, fail-closed misconfiguration, 502 on
   backend outage) and the UI library (golden fixtures, formatters, wallet

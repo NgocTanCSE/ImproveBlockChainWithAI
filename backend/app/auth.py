@@ -1,3 +1,17 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """JWT Authentication module for blockchain risk assessment API."""
 
 import logging
@@ -19,7 +33,7 @@ from jose import JWTError, jwt
 import bcrypt 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_, text
+from sqlalchemy import func, or_
 
 from app.core.database import get_db
 from app.models.models import Organization, User, Wallet, Transaction, Alert, BlockedTransfer, UserProfile
@@ -277,11 +291,6 @@ registration_limiter = RegistrationRateLimiter()
 
 
 
-
-
-import re
-
-
 DISPOSABLE_EMAIL_DOMAINS = {
     'tempmail.com', 'guerrillamail.com', 'mailinator.com', 'yopmail.com',
     'throwaway.email', '10minutemail.com', 'temp-mail.org', 'fakeinbox.com',
@@ -317,7 +326,7 @@ class SpamAccountDetector:
        
         for pattern in BOT_USERNAME_PATTERNS:
             if re.match(pattern, username_lower):
-                return (True, f"Username matches suspicious pattern")
+                return (True, "Username matches suspicious pattern")
 
        
         if re.search(r'\d{6,}', username):
@@ -349,7 +358,7 @@ class SpamAccountDetector:
        
         for disposable in DISPOSABLE_EMAIL_DOMAINS:
             if disposable in domain:
-                return (True, f"Email domain contains known disposable service")
+                return (True, "Email domain contains known disposable service")
 
        
         local_part = email_lower.split('@')[0] if '@' in email else ''

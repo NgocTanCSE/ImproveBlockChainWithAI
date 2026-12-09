@@ -1,3 +1,17 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """
 On-chain transaction tracer for the TRESS stress site.
 
@@ -35,7 +49,7 @@ _FALLBACK_SENDERS = [
 def _rpc_url() -> str:
     """Find an active Anvil RPC endpoint."""
     candidates = [
-        os.getenv("BLOCKCHAIN_RPC_URL", "http://blockchain-node:8545"),
+        os.getenv("BLOCKCHAIN_RPC_URL", "http://127.0.0.1:8545"),
         "http://127.0.0.1:8545",
         "http://localhost:8545",
     ]
@@ -51,7 +65,7 @@ def _rpc_url() -> str:
         except Exception:
             continue
    
-    return os.getenv("BLOCKCHAIN_RPC_URL", "http://blockchain-node:8545")
+    return os.getenv("BLOCKCHAIN_RPC_URL", "http://127.0.0.1:8545")
 
 
 def _rpc(method: str, params: List[Any], timeout: int = 12) -> Any:
@@ -170,6 +184,7 @@ def trace_status(tx_hash: str) -> Dict[str, Any]:
         if not tx:
             raise HTTPException(status_code=404, detail="Transaction not found on chain")
         block = int(tx.get("blockNumber", "0x0"), 16) if tx.get("blockNumber") else 0
+        receipt_status = "0x1" == receipt.get("status") if receipt else "pending"
         return {
             "status": "mined" if receipt else "pending",
             "tx_hash": normalized,
@@ -177,7 +192,7 @@ def trace_status(tx_hash: str) -> Dict[str, Any]:
             "from": tx.get("from"),
             "to": tx.get("to"),
             "gas_used": int(receipt.get("gasUsed", "0x0"), 16) if receipt.get("gasUsed") else 0,
-            "status": "0x1" == receipt.get("status") if receipt else "pending",
+            "receipt_status": receipt_status,
         }
     except HTTPException:
         raise

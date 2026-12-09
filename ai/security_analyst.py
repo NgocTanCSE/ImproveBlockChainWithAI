@@ -1,6 +1,19 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import json
 import logging
-import time
 import requests
 from typing import Dict, List, Any, Optional
 
@@ -313,7 +326,7 @@ PHẠM VI KIẾN THỨC VÀ KHẢ NĂNG:
 1. Phân tích blockchain: Hiểu sâu về Ethereum, cấu trúc giao dịch, smart contract patterns
 2. Kỹ thuật phát hiện: Mixer detection, phishing patterns, money laundering techniques, multi-hop attacks
 3. Điểm rủi ro: Công thức scoring (Random Forest, Multi-Agent, Heuristics), cách đọc và diễn giải
-4. Kiến trúc hệ thống: Frontend React, Backend FastAPI, AI Engine, Database architecture, RBAC
+4. Kiến trúc hệ thống: Frontend Rust + Leptos, Backend FastAPI, AI Engine, Database architecture, RBAC
 5. Quy trình vận hành: Cách xử lý cases, policies, compliance, audit
 6. Câu hỏi ngoài hệ thống: Vẫn trả lời theo kiến thức chung nếu câu hỏi không liên quan trực tiếp đến dashboard
 
@@ -585,7 +598,7 @@ HÃY TRẢ LỜI TỰ NHIÊN, NGẮN GỌN, CÓ ÍCH, TỐI ĐA 5 GẠCH ĐẦU 
         if any(term in q_lower for term in ["thành phần", "architecture", "cấu trúc hệ thống", "frontend", "backend"]):
             return (
                 "Kiến trúc hệ thống gồm:\n"
-                "- Frontend: Next.js + React (UI trực quan cho dashboard)\n"
+                "- Frontend: Rust + Leptos (UI trực quan cho dashboard)\n"
                 "- Backend: FastAPI + Python (xử lý logic, AI scoring)\n"
                 "- Database: PostgreSQL/Supabase (lưu trữ dữ liệu blockchain)\n"
                 "- AI Engine: Multi-agent detection (phát hiện rủi ro)\n\n"
@@ -628,8 +641,6 @@ HÃY TRẢ LỜI TỰ NHIÊN, NGẮN GỌN, CÓ ÍCH, TỐI ĐA 5 GẠCH ĐẦU 
         reasons_text = "\n- ".join(reasons) if reasons else "Không phát hiện mẫu hành vi bất thường cụ thể."
 
         ml_score = detections.get('ml_prediction', {}).get('ml_score', 0)
-        ml_reason = detections.get('ml_prediction', {}).get('ml_reason', 'N/A')
-        heuristic_score = risk_score # Simplified for explanation
 
         return f"""<|begin_of_text|><|start_header_id|>system<|end_header_id|>
 

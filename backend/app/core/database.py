@@ -1,3 +1,17 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Database connection and session management.
 
 The application only supports PostgreSQL.  SQLite has been removed as a
@@ -12,7 +26,7 @@ read/write scaling.
 """
 
 import logging
-from typing import Generator, Optional
+from typing import Generator
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
@@ -112,11 +126,10 @@ def ensure_schema() -> None:
     - `blacklist.expires_at` exists (TIMESTAMPTZ)
     """
    
-    from app.models import models
+    from app.models import models as orm_models
 
-   
     try:
-        Base.metadata.create_all(bind=engine)
+        orm_models.Base.metadata.create_all(bind=engine)
     except Exception as error:
         logger.warning("Database metadata create_all skipped or failed: %s", error)
 

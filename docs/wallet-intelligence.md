@@ -185,13 +185,13 @@ cd backend
 PYTHONPATH=.:.. .venv_verify/bin/python -m pytest tests/test_wallet_intelligence.py -q
 ```
 
-Kiểm tra hợp đồng API:
+Kiểm tra hợp đồng API (chỉ cổng 3000 được expose; web tier gắn service token):
 
 ```bash
-curl -s "http://localhost:8000/wallets/<addr>/risk" | jq '.data | {headline_score,headline_level,model}'
-curl -s -X POST "http://localhost:8000/wallets/<addr>/scan" -H 'content-type: application/json' -d '{"force":true}' | jq '.data | {risk_score,risk_level,model}'
-curl -s "http://localhost:8000/wallets/<addr>/network?depth=2" | jq '.data.stats'
-curl -s "http://localhost:8000/wallet/<addr>/transactions?limit=2" | jq '.data.transactions[0] | {direction,counterparty}'
+curl -s "http://localhost:3000/api/wallets/<addr>/risk" | jq '.data | {headline_score,headline_level,model}'
+curl -s -X POST "http://localhost:3000/api/wallets/<addr>/scan" -H 'content-type: application/json' -d '{"force":true}' | jq '.data | {risk_score,risk_level,model}'
+curl -s "http://localhost:3000/api/wallets/<addr>/network?depth=2" | jq '.data.stats'
+curl -s "http://localhost:3000/api/wallet/<addr>/transactions?limit=2" | jq '.data.transactions[0] | {direction,counterparty}'
 ```
 
 ## Hạn chế đã biết
@@ -199,4 +199,4 @@ curl -s "http://localhost:8000/wallet/<addr>/transactions?limit=2" | jq '.data.t
 - Artifact RandomForest và runtime đều là scikit-learn 1.9.1 → `model_health.version_mismatch=false`. Vấn đề còn lại là **giá trị**: model train trên dataset tổng hợp, `non_leak_auc=0.4792` dưới ngưỡng 0.7, nên `ml_decision_eligible=false` và ML **không** tham gia quyết định (shadow). Điểm đến từ heuristic + graph.
 - 490 địa chỉ blacklist và các entity rủi ro (Smurf Mule, Mixer Gateway, …) hiện **không có giao dịch** trong DB mặc định, nên muốn thấy blacklist override phải nạp scenario (`/ops/lab/scenarios/mixer-gateway/load`) hoặc seed blacklist.
 - Có một địa chỉ sai định dạng `0x5f4f...` (38 ký tự): graph gắn `invalid_address`, UI không tạo link điều hướng.
-- Frontend bake vào Docker image: đổi UI phải `docker compose build app && docker compose up -d app`; backend/ai mount volume nên chỉ cần restart container.
+- Frontend bake vào Docker image: đổi UI phải `docker compose up --build` (compose dựng lại image); backend/ai mount volume nên chỉ cần restart container.

@@ -1,3 +1,17 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Background auto-assign worker: assigns *flagged* (high-risk) pending cases to
 an analyst pool WITHOUT auto-resolving case_status.
 
@@ -74,8 +88,7 @@ def assign_flagged_cases(session: Session, batch: int, min_risk: float) -> int:
             "No analyst users (role in %s) found; skipping assignment. "
             "Seed an analyst user or set the no-auth admin user's role.", ANALYST_ROLES)
         return 0
-   
-    global _rotation
+
     _rotation["i"] = (_rotation["i"] + 1) % len(pool)
     analyst = pool[_rotation["i"]]
 

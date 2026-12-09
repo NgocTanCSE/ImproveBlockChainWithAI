@@ -1,3 +1,17 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Configuration constants for the backend application."""
 
 import logging
@@ -18,9 +32,9 @@ def _default_database_url() -> str:
    
    
     if os.name == "nt" and not os.getenv("DATABASE_URL"):
-        return "postgresql://user:password@localhost:5432/blockchain_db"
+        return "postgresql://blockchain:blockchain_main@localhost:5432/blockchain_main"
 
-    return "postgresql://user:password@db:5432/blockchain_db"
+    return "postgresql://blockchain:blockchain_main@postgres:5432/blockchain_main"
 
 
 def _normalize_database_url(raw_url: str) -> str:
@@ -60,13 +74,10 @@ def _normalize_database_url(raw_url: str) -> str:
 
 
 
-BLOCKCHAIN_RPC_URL: str = os.getenv("BLOCKCHAIN_RPC_URL", "http://blockchain-node:8545")
+BLOCKCHAIN_RPC_URL: str = os.getenv("BLOCKCHAIN_RPC_URL", "http://127.0.0.1:8545")
 
 
-DATABASE_URL: str = os.getenv(
-    "DATABASE_URL",
-    _default_database_url()
-)
+DATABASE_URL: str = os.getenv("DATABASE_URL", "").strip() or _default_database_url()
 DATABASE_URL = _normalize_database_url(DATABASE_URL)
 
 

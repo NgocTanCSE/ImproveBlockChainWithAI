@@ -1,12 +1,9 @@
 # Exclude build artifacts and caches from the docker build context.
-# target/: cargo release+debug artifacts (hundreds of MB), compiled in the
-#          rust-builder stage itself.
 target/
 web/target/
 web/dist/
 node_modules/
 api/gateway/target/
-api/event-service/target/
 *.iml
 .git/
 .hg/
@@ -17,3 +14,9 @@ backend/.venv_verify/
 .DS_Store
 web/.tailwindcss
 web/styles.generated.css
+.env
+.env.*
+*.env
+__pycache__/
+*.pyc
+backend/.venv/

@@ -1,12 +1,30 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 services:
   node:
     image: ghcr.io/foundry-rs/foundry:latest
     container_name: blockchain-node
     entrypoint: ["anvil"]
     command: ["--host", "0.0.0.0", "--port", "8545", "--accounts", "10000", "--balance", "10000", "-q"]
-    ports:
-      - "8545:8545"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "cast block-number --rpc-url http://127.0.0.1:8545"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
 
   app:
     build:
@@ -15,22 +33,25 @@ services:
     image: blockchain-ai-project-app:latest
     container_name: blockchain-ai
     depends_on:
-      - node
-      - postgres
+      node:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
     ports:
       - "3000:3000"
-      - "8000:8000"
     env_file:
       - path: .env
         required: false
       - path: .env.local
         required: false
     environment:
-      - DATABASE_URL=${DATABASE_URL:-postgresql://blockchain:blockchain_main@postgres:5432/blockchain_main}
-      - BLOCKCHAIN_RPC_URL=${BLOCKCHAIN_RPC_URL:-http://blockchain-node:8545}
+      - POSTGRES_USER=${POSTGRES_USER:-blockchain}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-blockchain_main}
+      - POSTGRES_DB=${POSTGRES_DB:-blockchain_main}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - BLOCKCHAIN_RPC_URL=${BLOCKCHAIN_RPC_URL:-http://node:8545}
       - BACKEND_URL=http://127.0.0.1:8000
       - PORT=3000
-      - ENABLE_DEMO_THREATS=${ENABLE_DEMO_THREATS:-1}
       - AUTH_DISABLED=${AUTH_DISABLED:-false}
       - ENVIRONMENT=${ENVIRONMENT:-local}
       - ENABLE_BOOTSTRAP_ADMIN=${ENABLE_BOOTSTRAP_ADMIN:-false}
@@ -38,51 +59,38 @@ services:
       - SERVICE_PASSWORD=${SERVICE_PASSWORD:-}
       - REPORT_DIR=${REPORT_DIR:-/data/reports}
       - SKIP_SEEDING=${SKIP_SEEDING:-0}
-      - FORCE_SEED=${FORCE_SEED:-0}
-      - RESET_DB=${RESET_DB:-0}
       - ONCHAIN_INJECTOR_STARTUP=${ONCHAIN_INJECTOR_STARTUP:-1}
       - SCANNER_WRITE_ENABLED=${SCANNER_WRITE_ENABLED:-false}
-      # ML is decision-eligible only when the loaded artifact's benchmark
-      # validation meets the gate (see /wallets/{addr}/scan decision_basis).
       - ML_SCORING_MODE=${ML_SCORING_MODE:-live}
       - RISK_MODEL_DIRECTORY=${RISK_MODEL_DIRECTORY:-v_behaviour_20261208}
       - AUTO_STATUS_ENABLED=${AUTO_STATUS_ENABLED:-false}
     volumes:
       - blockchain_data:/data
-      - blockchain_logs:/app/logs
-      - ./backend/:/app/backend/
-      - ./scenarios:/app/scenarios
-      - ./scripts:/app/scripts
-      - ./entrypoint.sh:/app/entrypoint.sh
-      - ./ai:/app/ai
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/health || exit 1"]
       interval: 30s
       timeout: 10s
-      start_period: 90s
+      start_period: 600s
       retries: 6
 
   postgres:
     image: postgres:16-alpine
     container_name: blockchain-postgres
-    depends_on:
-      - node
     restart: unless-stopped
-    ports: ["5432:5432"]
     environment:
-      POSTGRES_USER: blockchain
-      POSTGRES_PASSWORD: blockchain_main
-      POSTGRES_DB: blockchain_main
+      POSTGRES_USER: ${POSTGRES_USER:-blockchain}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blockchain_main}
+      POSTGRES_DB: ${POSTGRES_DB:-blockchain_main}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U blockchain -d blockchain_main"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-blockchain} -d ${POSTGRES_DB:-blockchain_main}"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 30
+      start_period: 10s
 
 volumes:
   blockchain_data:
-  blockchain_logs:
   postgres_data:

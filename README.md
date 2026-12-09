@@ -81,11 +81,11 @@ Một lớp (layer) chạy trên một máy:
 
 | Thành phần | Cổng | Vai trò |
 |---|---|---|
-| Frontend (Rust + Leptos/axum) | 3000 (gateway) / 3001 (nội bộ) | Console vận hành, wallet drill-down |
-| Backend (FastAPI) | 8000 | API, screening, case, audit, báo cáo |
-| Rust gateway + event-service | 3000 / 3007 | Proxy HTTP + WebSocket |
-| PostgreSQL 16 | 5432 | Ledger giả lập, audit, case |
-| Anvil | 8545 | Chuỗi local cho injector (tuỳ chọn) |
+| Rust gateway (public) | 3000 | Cổng duy nhất expose ra host, relay HTTP |
+| Web tier (Rust + Leptos/axum) | 3001 (nội bộ) | Console vận hành, wallet drill-down, proxy `/api` |
+| Backend (FastAPI) | 8000 (nội bộ) | API, screening, case, audit, báo cáo |
+| PostgreSQL 16 | 5432 (nội bộ) | Ledger giả lập, audit, case |
+| Anvil | 8545 (nội bộ) | Chuỗi local cho ingester/injector |
 
 Luồng engine: **scan → detect → cluster → wallet analysis → evidence**.
 Luồng điều tra (demo cũ): **alert → case → analyst review → 4-eyes cho FRAUD → audit → báo cáo**.
@@ -104,16 +104,18 @@ vẫn fail-closed (401 nếu không có token), nhưng người dùng vào thẳ
 ## Chạy local
 
 ```bash
-cp .env.example .env
-# bắt buộc: đặt JWT_SECRET_KEY (xem lệnh trong .env.example)
 docker compose up --build
 # mở http://localhost:3000
 ```
 
-Không cần tạo user hay đăng nhập. Nếu `SERVICE_PASSWORD` để trống, entrypoint sinh
-mật khẩu ngẫu nhiên cho mỗi lần khởi động và tạo/cập nhật user `sentinel_service`
-(role `admin`) trong DB. Muốn dùng user riêng thì đặt `SERVICE_USERNAME` /
-`SERVICE_PASSWORD` trong `.env`.
+Một lệnh duy nhất. `postgres` và `anvil` có healthcheck nên `app` chỉ khởi động sau
+khi DB sẵn sàng nhận kết nối và Anvil đã derive xong tài khoản; entrypoint còn tự chờ
+DB và tự dựng `DATABASE_URL` từ `POSTGRES_*` nếu để trống. Không cần tạo user hay
+đăng nhập.
+
+Nếu `SERVICE_PASSWORD` để trống, entrypoint sinh mật khẩu ngẫu nhiên cho mỗi lần khởi
+động và tạo/cập nhật user `sentinel_service` (role `admin`) trong DB. Muốn dùng user
+riêng thì đặt `SERVICE_USERNAME` / `SERVICE_PASSWORD` trong `.env`.
 
 ### Kiểm tra build đang chạy
 
@@ -126,24 +128,17 @@ curl -sS http://localhost:3000/healthz
 Nếu bạn vừa sửa code, rebuild rồi thay container (compose sẽ dùng đúng image mới):
 
 ```bash
-docker compose build app && docker compose up -d app
+docker compose up --build
 ```
 
-Nếu cần gọi API trực tiếp (debug, script), dùng token flow của FastAPI. Tầng axum
-proxy `/api/*` và tự gắn service token, nên cách nhanh nhất là gọi qua `:3000`:
+Backend và DB chỉ mở trong mạng nội bộ của compose, nên mọi lời gọi API đều đi qua
+`:3000` (`/api/*` được web tier gắn service token):
 
 ```bash
 curl -sS http://localhost:3000/api/statistics/dashboard?chain=ethereum | head -c 200
 ```
 
-Hoặc xin token trực tiếp ở FastAPI:
-
-```bash
-TOKEN=$(curl -sS -X POST http://localhost:8000/auth/login \
-  -d 'username=sentinel_service&password=<SERVICE_PASSWORD>' \
-  | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/statistics/dashboard?chain=ethereum
-```
+Nếu cần xem log của từng tiến trình: `docker compose logs -f app`.
 
 Đăng ký công khai (`POST /auth/register`) luôn tạo role `user`; không có cách nào tự
 nâng quyền qua payload.
@@ -825,7 +820,7 @@ scripts/check_no_nextjs.sh
 
 ```
 ai/                  engine, feature extractor, training, model card, tests
-api/                 Rust gateway + event-service
+api/                 Rust single-port gateway
 backend/             FastAPI app, auth, case, audit, reporting, tests
 web/                 Rust + Leptos console, axum server, service identity proxy
 scripts/             injector, verify_model.py, backfill

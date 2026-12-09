@@ -1,3 +1,17 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """Background wallet scanner service for continuous risk monitoring.
 
 Enhanced with:
@@ -12,7 +26,6 @@ import time
 import random
 import signal
 import sys
-import threading
 from datetime import datetime, timezone
 from functools import wraps
 from typing import Optional, Callable, Any
@@ -21,7 +34,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.database import SessionLocal, engine, Base, ensure_schema
-from app.models.models import Wallet, Blacklist, Alert
+from app.models.models import Wallet, Blacklist
 from ai.ai_engine import MultiAgentDetectionEngine
 from app.services.persistence import persist_transactions
 import os
@@ -50,10 +63,6 @@ AUTO_STATUS_ENABLED = os.getenv("AUTO_STATUS_ENABLED", "false").lower() in (
 MAX_RETRIES = 3
 INITIAL_RETRY_DELAY = 1.0
 MAX_RETRY_DELAY = 30.0
-
-
-ALERT_SERVICE_URL = os.getenv("ALERT_SERVICE_URL", "http://127.0.0.1:8000")
-ANALYTICS_SERVICE_URL = os.getenv("ANALYTICS_SERVICE_URL", "http://127.0.0.1:8000")
 
 
 _shutdown_requested = False
@@ -138,7 +147,6 @@ def get_random_target_wallet(session: Session) -> str:
 def create_alert(session: Session, wallet_address: str, risk_score: float, risk_level: str) -> None:
     """
     Create alert record in database for high-risk wallet detection.
-    Also notifies the Alert Microservice for real-time broadcasting.
     """
     if not SCANNER_WRITE_ENABLED:
         logger.info(

@@ -4,22 +4,24 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 COPY api/gateway/ /app/gateway/
-COPY api/event-service/ /app/event-service/
 COPY web/ /app/web/
 ENV CARGO_HOME=/usr/local/cargo
 RUN cargo build --release --manifest-path /app/gateway/Cargo.toml \
-     && cargo build --release --manifest-path /app/event-service/Cargo.toml \
-     && ls -la /app/gateway/target/release/gateway /app/event-service/target/release/event-service
+     && ls -la /app/gateway/target/release/gateway
 RUN rustup target add wasm32-unknown-unknown
 ARG TRUNK_VERSION=0.22.2
-RUN curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" \
+RUN case "$(dpkg --print-architecture)" in \
+      arm64) TRUNK_ASSET=trunk-aarch64-unknown-linux-gnu.tar.gz ;; \
+      *) TRUNK_ASSET=trunk-x86_64-unknown-linux-gnu.tar.gz ;; \
+    esac \
+    && curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/${TRUNK_ASSET}" \
     | tar -xz -C /usr/local/bin trunk \
     && trunk --version
 RUN cd /app/web && ./build_css.sh
 RUN cargo build --release -p server --manifest-path /app/web/Cargo.toml
 RUN cd /app/web/ui && trunk build --release --dist /app/web/dist --public-url /
 
-FROM python:3.11-slim AS runtime
+FROM python:3.12-slim AS runtime
 
 RUN apt-get update && apt-get install --no-install-recommends -y \
    gcc libpq-dev curl \
@@ -37,7 +39,7 @@ RUN set -x; \
     install -D "$HOME/.foundry/bin/anvil" /usr/local/bin/anvil && \
     anvil --version && \
     rm -f /tmp/fu.sh || \
-    echo "WARN: Anvil install skipped — on-chain (/trace, STEP 7.5/8) stays disabled; DB-only+seeded mode runs."
+    echo "WARN: Anvil install skipped; chain features stay disabled."
 
 COPY backend/ ./backend/
 
@@ -53,7 +55,6 @@ fi
 EOF
 
 COPY --from=rust-builder /app/gateway/target/release/gateway /app/gateway/gateway
-COPY --from=rust-builder /app/event-service/target/release/event-service /app/event-service/event-service
 
 COPY scripts/ ./scripts/
 COPY scenarios/ ./scenarios/
@@ -67,10 +68,11 @@ RUN chmod +x /app/entrypoint.sh
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app/backend:/app
-EXPOSE 3000 7860 8000
+ENV PORT=7860
+EXPOSE 7860
 VOLUME ["/data"]
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=10 \
-  CMD curl -sf http://127.0.0.1:8000/ || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=300s --retries=6 \
+  CMD curl -sf "http://127.0.0.1:${PORT:-7860}/healthz" || exit 1
 
 CMD ["/app/entrypoint.sh"]

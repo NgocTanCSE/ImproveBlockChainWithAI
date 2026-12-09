@@ -1,9 +1,22 @@
+# Copyright 2026 Blockchain AI Sentinel contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 """FastAPI application for blockchain wallet risk assessment."""
 
 import logging
 import os
 import re
-import secrets
 from datetime import datetime, timezone
 from io import StringIO
 import csv
@@ -58,12 +71,10 @@ for handler in logging.root.handlers:
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func, case
 
-from app import schemas  # noqa: F401  # ensure schemas are imported for OpenAPI generation
 from app.core.database import get_db, ensure_schema
-from app.models.models import Wallet, Transaction, TokenTransfer, RiskAssessment, Blacklist, Alert, User, BlockedTransfer, UserWarning, AuditLog, FeedbackLabel, TransactionCase, NodeEndpoint, PipelineMetric, FeatureStoreConfig, ModelRegistry, PolicyRule, DiagnosticEvent, MoneyFlowSnapshot, Organization, ExchangeRate
+from app.models.models import Wallet, Transaction, Blacklist, Alert, User, BlockedTransfer, UserWarning, AuditLog, TransactionCase, NodeEndpoint, PipelineMetric, FeatureStoreConfig, ModelRegistry, PolicyRule, DiagnosticEvent, MoneyFlowSnapshot, Organization
 from app.decision_events import list_decision_events, verify_decision_event
 from app.scenario_loader import (
     SCENARIO_RE,
@@ -74,7 +85,6 @@ from app.scenario_loader import (
     reset_scenario,
 )
 from app.transfer_policy import resolve_transfer_policy
-from app.services.persistence import persist_transactions
 from app.admin_diagnostics import (
     diagnostic_logger,
     log_diagnostic,
@@ -91,39 +101,6 @@ from app.wallet_intelligence import (
 
 
 # --- DB Transaction Helper (DB-led only) ---
-def _fetch_db_transactions(database_session: Session, wallet_address: str,
-                           chain: str = "ethereum", max_count: int = 100) -> List[Dict[str, Any]]:
-    """Fetch transaction history from the database for a given wallet address.
-
-    Returns transactions in the same dict format previously produced by
-    fetch_wallet_history() so downstream AI analysis code requires no changes.
-    """
-    from app.models.models import Transaction as Tx
-    txs = (
-        database_session.query(Tx)
-        .filter(
-            ((Tx.from_address == wallet_address) | (Tx.to_address == wallet_address)) &
-            (Tx.chain_id == chain)
-        )
-        .order_by(Tx.timestamp.desc().nullslast(), Tx.created_at.desc())
-        .limit(max_count)
-        .all()
-    )
-    result = []
-    for tx in txs:
-        result.append({
-            "tx_hash": tx.tx_hash,
-            "from_address": tx.from_address,
-            "to_address": tx.to_address,
-            "value": int(tx.value or 0),
-            "block_number": tx.block_number,
-            "timestamp": tx.timestamp,
-            "category": "external",
-            "chain": tx.chain_id or "ethereum",
-        })
-    return result
-
-
 # --- Pydantic Request Schemas ---
 
 class ProtectedTransferRequest(BaseModel):
@@ -188,11 +165,6 @@ class BatchTransferItem(BaseModel):
 
 class BatchTransferRequest(BaseModel):
     transfers: List[BatchTransferItem] = []
-
-class ExchangeEstimateRequest(BaseModel):
-    from_currency: str = "ETH"
-    to_currency: str = "USD"
-    amount: float = 0
 
 
 def _get_or_create_wallet(database_session: Session, address: str) -> Wallet:
@@ -271,13 +243,6 @@ def _validate_ethereum_address(address: str) -> str:
     normalized = address.lower().strip()
     if not re.match(r"^0x[a-f0-9]{40}$", normalized):
         raise HTTPException(status_code=400, detail="Invalid wallet address: must be 0x + 40 hex characters")
-    return normalized
-
-
-def _validate_transaction_hash(tx_hash: str) -> str:
-    normalized = tx_hash.lower().strip()
-    if not re.match(r"^0x[a-f0-9]{64}$", normalized):
-        raise HTTPException(status_code=400, detail="Invalid transaction hash: must be 0x + 64 hex characters")
     return normalized
 
 
@@ -505,42 +470,86 @@ def _ensure_service_user(session) -> None:
     session.commit()
 
 
+def _database_reachable() -> bool:
+    from sqlalchemy import text
+
+    from app.core.database import engine
+
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
 def _initialize_database() -> None:
-    try:
-        ensure_schema()
-    except Exception as error:
-        logger.warning(f"Database schema initialization skipped or failed: {error}")
+    import time as _time
 
-    try:
-        from app.core.database import SessionLocal
-        from app.models.models import User
-        session = SessionLocal()
+    skip_seeding = (os.getenv("SKIP_SEEDING") or "0").strip().lower() in (
+        "1", "true", "yes", "on"
+    )
+
+    for attempt in range(1, 61):
+        if not _database_reachable():
+            logger.warning("Database not reachable yet (attempt %s/60)", attempt)
+            _time.sleep(2)
+            continue
+
         try:
-            # Always (re)seed demo compliance data — idempotent and independent of
-            # the 10K wallet seed (which only runs on a fully empty DB). HF Spaces
-            # has no live TX / ML model, so policy_rules + transactions stay empty
-            # and the Compliance / Security boards render "No matching ...".
-            from seed_10k_universe import seed_policy_rules, seed_investigation_cases
-            seed_policy_rules(session)
-            seed_investigation_cases(session)
+            ensure_schema()
 
-            _ensure_service_user(session)
+            from app.core.database import SessionLocal
+            from app.models.models import User as UserModel, Wallet as WalletModel
 
-            user_count = session.query(User).count()
-            if user_count == 0:
-                logger.info("Database is empty; running 10K wallet universe seed...")
-                try:
-                    from seed_10k_universe import seed_universe
-                    seed_universe()
-                    logger.info("10K wallet universe seed data inserted")
-                except Exception as seed_err:
-                    logger.warning(f"10K universe seed skipped: {seed_err}")
-            else:
-                logger.info(f"Database has {user_count} users; skipping seed")
-        finally:
-            session.close()
-    except Exception as seed_error:
-        logger.warning(f"Auto-seed failed (non-critical): {seed_error}")
+            session = SessionLocal()
+            try:
+                if not skip_seeding:
+                    wallet_count = session.query(WalletModel).count()
+                    if wallet_count < 10000:
+                        logger.info(
+                            "Wallet universe has %s rows; seeding 10,000 wallets",
+                            wallet_count,
+                        )
+                        from seed_10k_universe import seed_universe
+                        seed_universe()
+
+                    from seed_10k_universe import (
+                        seed_investigation_cases,
+                        seed_policy_rules,
+                    )
+                    seed_policy_rules(session)
+                    seed_investigation_cases(session)
+
+                _ensure_service_user(session)
+
+                user_count = session.query(UserModel).count()
+                logger.info("Database ready: %s users", user_count)
+            finally:
+                session.close()
+            return
+        except Exception as seed_error:
+            logger.warning("Auto-seed attempt %s failed: %s", attempt, seed_error)
+            _time.sleep(2)
+
+    logger.error("Auto-seed exhausted retries")
+
+
+def _warm_ml_model() -> None:
+    if (os.getenv("ENVIRONMENT") or "local").strip().lower() in ("test", "testing"):
+        return
+    try:
+        from ai.ai_engine import MLRiskPredictor
+
+        predictor = MLRiskPredictor()
+        logger.info(
+            "ML warm-up done: available=%s dir=%s",
+            predictor.is_available,
+            predictor.model_dir,
+        )
+    except Exception as error:
+        logger.warning("ML warm-up failed; heuristic scoring only: %s", error)
+
 
 _initialize_database()
 
@@ -555,30 +564,11 @@ if _sentry_dsn:
 
 import threading
 
-def _refresh_high_risk_wallets_loop():
-    import time
-    while True:
-        time.sleep(300)
-        try:
-            from app.core.database import engine
-            from sqlalchemy import text
-            with engine.connect() as conn:
-                exists = conn.execute(
-                    text("SELECT to_regclass('public.high_risk_wallets')")
-                ).scalar()
-                if exists is None:
-                    return
-                conn.execute(text("REFRESH MATERIALIZED VIEW CONCURRENTLY high_risk_wallets"))
-                conn.commit()
-            logger.info("Refreshed high_risk_wallets materialized view")
-        except Exception as e:
-            logger.warning(f"Failed to refresh high_risk_wallets: {e}")
-
 try:
-    _mv_thread = threading.Thread(target=_refresh_high_risk_wallets_loop, daemon=True)
-    _mv_thread.start()
+    _ml_thread = threading.Thread(target=_warm_ml_model, daemon=True)
+    _ml_thread.start()
 except Exception as e:
-    logger.warning(f"Could not start materialized view refresh thread: {e}")
+    logger.warning(f"Could not start ML warm-up thread: {e}")
 
 app = FastAPI(
     title="Blockchain Risk Assessment API",
@@ -710,7 +700,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(status_code=500, content=body)
 
 # Mount authentication router
-from app.auth import router as auth_router, optional_auth, require_admin, admin_or_analyst, require_csrf, verify_csrf_token
+from app.auth import router as auth_router, optional_auth, require_admin, admin_or_analyst, verify_csrf_token
 app.include_router(auth_router)
 
 # Mount case-management router
@@ -726,14 +716,12 @@ app.include_router(case_router, prefix="/api")
 from app.phase3_governance import router as phase3_governance_router
 app.include_router(phase3_governance_router)
 app.include_router(phase3_governance_router, prefix="/api")
-app.include_router(phase3_governance_router, prefix="/api/ops")
 
 # Mount Phase 4 reporting router (same /api/ops requirement: the dashboard calls
 # `/api/ops/compliance/reporting/...`).
 from app.phase4_reporting import router as phase4_reporting_router
 app.include_router(phase4_reporting_router)
 app.include_router(phase4_reporting_router, prefix="/api")
-app.include_router(phase4_reporting_router, prefix="/api/ops")
 
 # Mount on-chain trace router (drives the /tress site's on-chain injection)
 from app.trace_onchain import router as trace_router
@@ -1295,8 +1283,6 @@ def get_recent_alerts(
     Returns:
         Dictionary containing filtered alerts list and statistics
     """
-    from datetime import timedelta
-
     try:
         # Normalize chain parameter
         try:
@@ -1625,7 +1611,7 @@ def protected_transfer(
         )
 
     # Rate limiting check
-    from app.services.rate_limiter import check_transfer_rate_limit, record_transfer
+    from app.services.rate_limiter import check_transfer_rate_limit
     rate_allowed, rate_error, retry_after = check_transfer_rate_limit(from_wallet_id)
     if not rate_allowed:
         raise HTTPException(
